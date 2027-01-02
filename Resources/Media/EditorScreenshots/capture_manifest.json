@@ -1,0 +1,648 @@
+{
+  "target_count": 71,
+  "saved_count": 71,
+  "region": "full",
+  "audit_enabled": false,
+  "audit_failures": 0,
+  "captures": [
+    {
+      "id": "editor/AnimationStateMachine",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/AnimationStateMachine.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/AnimationStateMachine/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/AnimationStateMachine_Graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/AudioBusAsset",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/AudioBusAsset.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/CurveFloat",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/CurveFloat.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/CurveVector",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/CurveVector.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/CurveColor",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/CurveColor.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/DataTable",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/DataTable.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/FlipBookAnimation",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/FlipBookAnimation.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Font",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/Font.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/GameManager",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/GameManager.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/GameManager/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/GameManager_Graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/InputMappingContext",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/InputMappingContext.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/MarkdownAsset",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/MarkdownAsset.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Material",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/Material.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Material/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/Material_Graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Material/Variables",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/Material_Variables.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Material/Material",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/Material_Material.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Material/ModulesAndCollections",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/Material_ModulesAndCollections.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/MaterialModule",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/MaterialModule.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/MaterialModule/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/MaterialModule_Graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/MaterialInstance",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/MaterialInstance.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/MaterialParamCollection",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/MaterialParamCollection.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/MovementMode",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/MovementMode.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/MovementMode/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/MovementMode_Graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/AudioClip",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/AudioClip.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/UIAsset",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/UIAsset.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/UIAsset/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/UIAsset_Graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Player",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/Player.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Player/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/Player_Graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/PlayerController",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/PlayerController.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/PlayerController/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/PlayerController_Graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/SaveGame",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/SaveGame.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Sprite",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/Sprite.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/SpriteSheet",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/SpriteSheet.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/StateTreeAsset",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/StateTreeAsset.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/StringTable",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/StringTable.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/TScript",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/TScript.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/TScript/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/TScript_Graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Texture2D",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/Texture2D.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/TileSetAsset",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/TileSetAsset.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/DataAsset",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/DataAsset.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/UserEnum",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/UserEnum.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/UserStruct",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/UserStruct.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/ViewModelAsset",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/ViewModelAsset.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Dialogue",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/Dialogue.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/ParticleFX",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/ParticleFX.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/ParticleFX/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/ParticleFX_Graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/ParticleFX/Variables",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/ParticleFX_Variables.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/ParticleFX/Emitter",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/ParticleFX_Emitter.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/ParticleFX/ModulesAndChaining",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/ParticleFX_ModulesAndChaining.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/ParticleFX/Events",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/ParticleFX_Events.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/ParticleModule",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/ParticleModule.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/ParticleModule/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/ParticleModule_Graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/ParticleParamCollection",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/ParticleParamCollection.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/PCGAsset",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/PCGAsset.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/PCGAsset/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/PCGAsset_Graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/PCGModule",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/PCGModule.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/PCGModule/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/PCGModule_Graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/PCGParamCollection",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/PCGParamCollection.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/RichTextTable",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/RichTextTable.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/SkeletalData",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/SkeletalData.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/SoundSynth",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/SoundSynth.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/SoundSynth/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/SoundSynth_Graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/SoundScore",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/SoundScore.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/SoundScore/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/SoundScore_Graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/SoundModule",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/SoundModule.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/SoundModule/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/SoundModule_Graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/SoundParamCollection",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/SoundParamCollection.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/TTSAsset",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/TTSAsset.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/RichTextDataAsset",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/RichTextDataAsset.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Scene",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/DX11/Scene.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    }
+  ]
+}

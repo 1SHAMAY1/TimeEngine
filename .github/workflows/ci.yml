@@ -1,19 +1,48 @@
 name: CI Pipeline
 
 on:
-  push:
-    branches: [ main ]
   pull_request:
     branches: [ '**' ]
+    types: [ opened, synchronize, reopened ]
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: "Platforms to build"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - linux-macos
+          - linux-gcc
+          - linux-clang
+          - linux
+          - macos
+          - macos-apple-clang
+          - macos-xcode
+          - windows
+          - windows-msvc
+          - windows-clangcl
+          - windows-mingw
+      non_gated:
+        description: "Run all selected jobs without fail-fast gating"
+        required: false
+        default: false
+        type: boolean
+      skip_static_checks:
+        description: "Skip Stage 1 static checks on manual run"
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || (github.event_name == 'workflow_dispatch' && github.run_id) || github.ref }}
   cancel-in-progress: true
 
 jobs:
   static-checks:
     name: "Stage 1: Static Checks & Gating"
+    if: ${{ !(github.event_name == 'workflow_dispatch' && github.event.inputs.skip_static_checks == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -54,6 +83,7 @@ jobs:
 
       - name: Run Commit Guidelines Validator
         id: run-commit-check
+        continue-on-error: true
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
@@ -97,7 +127,7 @@ jobs:
           retention-days: 7
 
       - name: Post Comment on Pull Request
-        if: failure() && github.event_name == 'pull_request'
+        if: (failure() || steps.run-commit-check.outcome == 'failure') && github.event_name == 'pull_request'
         uses: actions/github-script@v7
         with:
           script: |
@@ -124,52 +154,15 @@ jobs:
   build-matrix:
     name: "Build: ${{ matrix.name }}"
     needs: [static-checks]
-    if: needs.static-checks.outputs.has_code_changes == 'true' || github.event_name == 'workflow_dispatch'
+    if: always() && !cancelled() && ((needs.static-checks.result == 'success' && needs.static-checks.outputs.has_code_changes == 'true') || (github.event_name == 'workflow_dispatch' && (needs.static-checks.result == 'success' || needs.static-checks.result == 'skipped')))
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 25
+    env:
+      TE_RULES_CHECKED: ${{ needs.static-checks.result == 'success' && '1' || '' }}
     strategy:
-      fail-fast: true
+      fail-fast: ${{ !(github.event_name == 'workflow_dispatch' && github.event.inputs.non_gated == 'true') }}
       matrix:
-        include:
-          - name: Linux (GCC)
-            os: ubuntu-latest
-            os_type: linux
-            compiler: gcc
-            cc: gcc
-            cxx: g++
-            use_ccache: true
-          - name: Linux (Clang)
-            os: ubuntu-latest
-            os_type: linux
-            compiler: clang
-            cc: clang
-            cxx: clang++
-            use_ccache: true
-          - name: Windows (MSVC)
-            os: windows-2022
-            os_type: windows
-            compiler: msvc
-            use_ccache: false
-          - name: Windows (ClangCL)
-            os: windows-2022
-            os_type: windows
-            compiler: clangcl
-            use_ccache: false
-          - name: Windows (MinGW)
-            os: windows-2022
-            os_type: windows
-            compiler: mingw
-            use_ccache: true
-          - name: macOS (Apple Clang)
-            os: macos-latest
-            os_type: macos
-            compiler: apple-clang
-            use_ccache: true
-          - name: macOS (Xcode)
-            os: macos-latest
-            os_type: macos
-            compiler: xcode
-            use_ccache: false
+        include: ${{ fromJSON(github.event_name == 'workflow_dispatch' && github.event.inputs.platforms == 'linux-gcc' && '[{"name":"Linux (GCC)","os":"ubuntu-latest","os_type":"linux","compiler":"gcc","cc":"gcc","cxx":"g++","use_ccache":true}]' || github.event_name == 'workflow_dispatch' && github.event.inputs.platforms == 'linux-clang' && '[{"name":"Linux (Clang)","os":"ubuntu-latest","os_type":"linux","compiler":"clang","cc":"clang","cxx":"clang++","use_ccache":true}]' || github.event_name == 'workflow_dispatch' && github.event.inputs.platforms == 'macos-apple-clang' && '[{"name":"macOS (Apple Clang)","os":"macos-latest","os_type":"macos","compiler":"apple-clang","use_ccache":true}]' || github.event_name == 'workflow_dispatch' && github.event.inputs.platforms == 'macos-xcode' && '[{"name":"macOS (Xcode)","os":"macos-latest","os_type":"macos","compiler":"xcode","use_ccache":true}]' || github.event_name == 'workflow_dispatch' && github.event.inputs.platforms == 'windows-msvc' && '[{"name":"Windows (MSVC)","os":"windows-2022","os_type":"windows","compiler":"msvc","use_ccache":true}]' || github.event_name == 'workflow_dispatch' && github.event.inputs.platforms == 'windows-clangcl' && '[{"name":"Windows (ClangCL)","os":"windows-2022","os_type":"windows","compiler":"clangcl","use_ccache":true}]' || github.event_name == 'workflow_dispatch' && github.event.inputs.platforms == 'windows-mingw' && '[{"name":"Windows (MinGW)","os":"windows-2022","os_type":"windows","compiler":"mingw","use_ccache":true}]' || github.event_name == 'workflow_dispatch' && github.event.inputs.platforms == 'linux-macos' && '[{"name":"Linux (GCC)","os":"ubuntu-latest","os_type":"linux","compiler":"gcc","cc":"gcc","cxx":"g++","use_ccache":true},{"name":"Linux (Clang)","os":"ubuntu-latest","os_type":"linux","compiler":"clang","cc":"clang","cxx":"clang++","use_ccache":true},{"name":"macOS (Apple Clang)","os":"macos-latest","os_type":"macos","compiler":"apple-clang","use_ccache":true},{"name":"macOS (Xcode)","os":"macos-latest","os_type":"macos","compiler":"xcode","use_ccache":true}]' || github.event_name == 'workflow_dispatch' && github.event.inputs.platforms == 'linux' && '[{"name":"Linux (GCC)","os":"ubuntu-latest","os_type":"linux","compiler":"gcc","cc":"gcc","cxx":"g++","use_ccache":true},{"name":"Linux (Clang)","os":"ubuntu-latest","os_type":"linux","compiler":"clang","cc":"clang","cxx":"clang++","use_ccache":true}]' || github.event_name == 'workflow_dispatch' && github.event.inputs.platforms == 'macos' && '[{"name":"macOS (Apple Clang)","os":"macos-latest","os_type":"macos","compiler":"apple-clang","use_ccache":true},{"name":"macOS (Xcode)","os":"macos-latest","os_type":"macos","compiler":"xcode","use_ccache":true}]' || github.event_name == 'workflow_dispatch' && github.event.inputs.platforms == 'windows' && '[{"name":"Windows (MSVC)","os":"windows-2022","os_type":"windows","compiler":"msvc","use_ccache":true},{"name":"Windows (ClangCL)","os":"windows-2022","os_type":"windows","compiler":"clangcl","use_ccache":true},{"name":"Windows (MinGW)","os":"windows-2022","os_type":"windows","compiler":"mingw","use_ccache":true}]' || '[{"name":"Linux (GCC)","os":"ubuntu-latest","os_type":"linux","compiler":"gcc","cc":"gcc","cxx":"g++","use_ccache":true},{"name":"Linux (Clang)","os":"ubuntu-latest","os_type":"linux","compiler":"clang","cc":"clang","cxx":"clang++","use_ccache":true},{"name":"Windows (MSVC)","os":"windows-2022","os_type":"windows","compiler":"msvc","use_ccache":true},{"name":"Windows (ClangCL)","os":"windows-2022","os_type":"windows","compiler":"clangcl","use_ccache":true},{"name":"Windows (MinGW)","os":"windows-2022","os_type":"windows","compiler":"mingw","use_ccache":true},{"name":"macOS (Apple Clang)","os":"macos-latest","os_type":"macos","compiler":"apple-clang","use_ccache":true},{"name":"macOS (Xcode)","os":"macos-latest","os_type":"macos","compiler":"xcode","use_ccache":true}]') }}
     steps:
       - name: Checkout code (shallow)
         uses: actions/checkout@v4
@@ -186,6 +179,15 @@ jobs:
             ccache-${{ matrix.os_type }}-${{ matrix.compiler }}-${{ github.event.repository.default_branch }}
             ccache-${{ matrix.os_type }}-${{ matrix.compiler }}-
           max-size: 1G
+
+      - name: Configure ccache environment
+        if: matrix.use_ccache
+        shell: bash
+        run: |
+          echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+          echo "CCACHE_NOHASHDIR=true" >> "$GITHUB_ENV"
+          echo "CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime" >> "$GITHUB_ENV"
+          echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
 
       - name: Cache Premake5 (Linux)
         if: matrix.os_type == 'linux'
@@ -215,7 +217,7 @@ jobs:
           path: |
             ThirdParty/Customizable_Logger/build
             ThirdParty/GLFW/build
-          key: deps-${{ matrix.os_type }}-${{ matrix.compiler }}-${{ hashFiles('ThirdParty/Customizable_Logger/**', 'ThirdParty/GLFW/**') }}
+          key: deps-v2-${{ matrix.os_type }}-${{ matrix.compiler }}-${{ hashFiles('ThirdParty/Customizable_Logger/**', 'ThirdParty/GLFW/**') }}
 
       # -------------------- LINUX --------------------
       - name: Install Linux System Dependencies
@@ -264,6 +266,17 @@ jobs:
           make -C Artifacts/Intermediate/ProjectFiles/gmake2 config=debug TEHT -j$(nproc) CC="ccache ${{ matrix.cc }}" CXX="ccache ${{ matrix.cxx }}"
           TEHT_BIN=$(find Artifacts/Bin -name TEHT -type f | head -n 1)
           "$TEHT_BIN" --root . --module Engine --include-root Engine/Source --scan Engine/Source/Runtime --scan Engine/Source/Framework --out-dir Artifacts/Generated/Reflection --cache Artifacts/Intermediate/TEHT/Engine.teht_cache
+          for p in Plugins/Shipping/*/*.teplugin Plugins/Experimental/*/*.teplugin; do
+            [ -f "$p" ] || continue
+            PDIR="$(dirname "$p")"
+            PNAME="$(basename "$p" .teplugin)"
+            PINC="$PDIR"
+            for sub in src Include Source; do [ -d "$PDIR/$sub" ] && PINC="$PDIR/$sub" && break; done
+            SCAN_ARGS=""
+            for sub in Include Source src; do [ -d "$PDIR/$sub" ] && SCAN_ARGS="$SCAN_ARGS --scan $PDIR/$sub"; done
+            [ -z "$SCAN_ARGS" ] && SCAN_ARGS="--scan $PDIR"
+            "$TEHT_BIN" --root . --module "$PNAME" --include-root "$PINC" $SCAN_ARGS --out-dir Artifacts/Generated/Reflection --cache "Artifacts/Intermediate/TEHT/$PNAME.teht_cache"
+          done
           make -C Artifacts/Intermediate/ProjectFiles/gmake2 config=debug -j$(nproc) CC="ccache ${{ matrix.cc }}" CXX="ccache ${{ matrix.cxx }}"
 
       - name: Run Headless Engine Tests (Linux)
@@ -282,7 +295,11 @@ jobs:
           cd ThirdParty\Customizable_Logger
           if not exist build mkdir build
           cd build
-          cmake .. -G "Visual Studio 17 2022" -A x64 -DCMAKE_C_FLAGS="/Z7" -DCMAKE_CXX_FLAGS="/Z7"
+          if "${{ matrix.compiler }}"=="clangcl" (
+            cmake .. -G "Visual Studio 17 2022" -T ClangCL -A x64
+          ) else (
+            cmake .. -G "Visual Studio 17 2022" -A x64 -DCMAKE_C_FLAGS="/Z7" -DCMAKE_CXX_FLAGS="/Z7"
+          )
           cmake --build . --config Debug -- /m
 
       - name: Build Logger Dependency (Windows MinGW)
@@ -302,7 +319,11 @@ jobs:
           cd ThirdParty\GLFW
           if not exist build mkdir build
           cd build
-          cmake ../glfw -G "Visual Studio 17 2022" -A x64 -DGLFW_BUILD_DOCS=OFF -DGLFW_BUILD_TESTS=OFF -DGLFW_BUILD_EXAMPLES=OFF -DCMAKE_C_FLAGS="/Z7 /FS" -DCMAKE_CXX_FLAGS="/Z7 /FS"
+          if "${{ matrix.compiler }}"=="clangcl" (
+            cmake ../glfw -G "Visual Studio 17 2022" -T ClangCL -A x64 -DGLFW_BUILD_DOCS=OFF -DGLFW_BUILD_TESTS=OFF -DGLFW_BUILD_EXAMPLES=OFF
+          ) else (
+            cmake ../glfw -G "Visual Studio 17 2022" -A x64 -DGLFW_BUILD_DOCS=OFF -DGLFW_BUILD_TESTS=OFF -DGLFW_BUILD_EXAMPLES=OFF -DCMAKE_C_FLAGS="/Z7 /FS" -DCMAKE_CXX_FLAGS="/Z7 /FS"
+          )
           cmake --build . --config Debug -- /m
 
       - name: Build GLFW Dependency (Windows MinGW)
@@ -347,6 +368,8 @@ jobs:
 
       - name: Generate Solution with Premake (VS2022)
         if: matrix.os_type == 'windows' && matrix.compiler != 'mingw'
+        env:
+          PlatformToolset: ${{ matrix.compiler == 'clangcl' && 'ClangCL' || '' }}
         shell: cmd
         run: ThirdParty\Premake\Windows\premake5.exe vs2022
 
@@ -359,82 +382,103 @@ jobs:
         if: matrix.os_type == 'windows' && matrix.compiler != 'mingw'
         uses: microsoft/setup-msbuild@v2
 
+      - name: Setup ccache shim for MSBuild (MSVC/ClangCL)
+        if: matrix.os_type == 'windows' && matrix.compiler != 'mingw'
+        shell: pwsh
+        run: |
+          $ccacheCmd = Get-Command ccache.exe -ErrorAction Stop
+          $shimDir = Join-Path $env:RUNNER_TEMP "ccache-shim"
+          New-Item -ItemType Directory -Force -Path $shimDir | Out-Null
+          $toolExe = if ("${{ matrix.compiler }}" -eq "clangcl") { "clang-cl.exe" } else { "cl.exe" }
+          Copy-Item -Path $ccacheCmd.Source -Destination (Join-Path $shimDir $toolExe) -Force
+          $extraClOptions = if ("${{ matrix.compiler }}" -eq "clangcl") { "      <AdditionalOptions>-Xclang -fno-pch-timestamp %(AdditionalOptions)</AdditionalOptions>" } else { "" }
+          $propsPath = "Artifacts\Intermediate\ProjectFiles\vs2022\Directory.Build.props"
+          @"
+          <Project>
+            <PropertyGroup>
+              <PreferredToolArchitecture>x64</PreferredToolArchitecture>
+            </PropertyGroup>
+            <ItemDefinitionGroup>
+              <ClCompile>
+                <DebugInformationFormat>OldStyle</DebugInformationFormat>
+          $extraClOptions
+              </ClCompile>
+            </ItemDefinitionGroup>
+          </Project>
+          "@ | Set-Content -Path $propsPath -Encoding UTF8
+          echo "MSBUILD_CCACHE_DIR=$shimDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          echo "MSBUILD_CCACHE_EXE=$toolExe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Build TEHT (MSVC)
+        if: matrix.compiler == 'msvc'
+        shell: cmd
+        run: msbuild Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln /t:Tools\TEHT /p:Configuration=Debug /p:Platform=x64 /p:PreferredToolArchitecture=x64 /p:CLToolExe=%MSBUILD_CCACHE_EXE% /p:CLToolPath="%MSBUILD_CCACHE_DIR%" /p:TrackFileAccess=false /p:DebugInformationFormat=OldStyle /p:UseMultiToolTask=true /p:EnforceProcessCountAcrossBuilds=true /p:CL_MPCount=%NUMBER_OF_PROCESSORS% /m /nr:false /v:minimal
+
+      - name: Build TEHT (ClangCL)
+        if: matrix.compiler == 'clangcl'
+        shell: cmd
+        run: msbuild Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln /t:Tools\TEHT /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=ClangCL /p:PreferredToolArchitecture=x64 /p:CLToolExe=%MSBUILD_CCACHE_EXE% /p:CLToolPath="%MSBUILD_CCACHE_DIR%" /p:TrackFileAccess=false /p:DebugInformationFormat=OldStyle /p:UseMultiToolTask=true /p:EnforceProcessCountAcrossBuilds=true /p:CL_MPCount=%NUMBER_OF_PROCESSORS% /m /nr:false /v:minimal
+
+      - name: Build TEHT (MinGW)
+        if: matrix.compiler == 'mingw'
+        shell: cmd
+        run: mingw32-make -C Artifacts\Intermediate\ProjectFiles\gmake2 config=debug TEHT -j%NUMBER_OF_PROCESSORS% SHELL=cmd.exe CC="ccache gcc" CXX="ccache g++ -fno-keep-inline-dllexport"
+
+      - name: Run Reflection (TEHT) (Windows)
+        if: matrix.os_type == 'windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $teht = Get-ChildItem -Path Artifacts\Bin -Filter TEHT.exe -Recurse -File | Select-Object -First 1
+          if (-not $teht) { throw "TEHT.exe not found under Artifacts\Bin" }
+          & $teht.FullName --root . --module Engine --include-root Engine\Source --scan Engine\Source\Runtime --scan Engine\Source\Framework --out-dir Artifacts\Generated\Reflection --cache Artifacts\Intermediate\TEHT\Engine.teht_cache
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $plugins = Get-ChildItem -Path Plugins\Shipping,Plugins\Experimental -Filter *.teplugin -Recurse -Depth 2 -File -ErrorAction SilentlyContinue
+          foreach ($p in $plugins) {
+            $pdir = $p.Directory.FullName
+            $pname = $p.BaseName
+            $pinc = $pdir
+            foreach ($sub in @('src','Include','Source')) {
+              $cand = Join-Path $pdir $sub
+              if (Test-Path $cand -PathType Container) { $pinc = $cand; break }
+            }
+            $scanArgs = @()
+            foreach ($sub in @('Include','Source','src')) {
+              $cand = Join-Path $pdir $sub
+              if (Test-Path $cand -PathType Container) { $scanArgs += @('--scan', $cand) }
+            }
+            if ($scanArgs.Count -eq 0) { $scanArgs = @('--scan', $pdir) }
+            & $teht.FullName --root . --module $pname --include-root $pinc @scanArgs --out-dir Artifacts\Generated\Reflection --cache "Artifacts\Intermediate\TEHT\$pname.teht_cache"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
       - name: Build Solution (MSVC)
         if: matrix.compiler == 'msvc'
         shell: cmd
-        run: |
-          msbuild Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln /t:TEHT /p:Configuration=Debug /p:Platform=x64 /m
-          for /r Artifacts\Bin %%f in (TEHT.exe) do set "TEHT_BIN=%%f"
-          "%TEHT_BIN%" --root . --module Engine --include-root Engine\Source --scan Engine\Source\Runtime --scan Engine\Source\Framework --out-dir Artifacts\Generated\Reflection --cache Artifacts\Intermediate\TEHT\Engine.teht_cache
-          msbuild Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln /p:Configuration=Debug /p:Platform=x64 /m
+        run: msbuild Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln /p:Configuration=Debug /p:Platform=x64 /p:PreferredToolArchitecture=x64 /p:CLToolExe=%MSBUILD_CCACHE_EXE% /p:CLToolPath="%MSBUILD_CCACHE_DIR%" /p:TrackFileAccess=false /p:DebugInformationFormat=OldStyle /p:UseMultiToolTask=true /p:EnforceProcessCountAcrossBuilds=true /p:CL_MPCount=%NUMBER_OF_PROCESSORS% /m /nr:false /v:minimal
 
       - name: Build Solution (ClangCL)
         if: matrix.compiler == 'clangcl'
         shell: cmd
         run: |
-          msbuild Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln /t:TEHT /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=ClangCL /m
-          for /r Artifacts\Bin %%f in (TEHT.exe) do set "TEHT_BIN=%%f"
-          "%TEHT_BIN%" --root . --module Engine --include-root Engine\Source --scan Engine\Source\Runtime --scan Engine\Source\Framework --out-dir Artifacts\Generated\Reflection --cache Artifacts\Intermediate\TEHT\Engine.teht_cache
-          msbuild Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=ClangCL /m
+          msbuild Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=ClangCL /p:PreferredToolArchitecture=x64 /p:CLToolExe=%MSBUILD_CCACHE_EXE% /p:CLToolPath="%MSBUILD_CCACHE_DIR%" /p:TrackFileAccess=false /p:DebugInformationFormat=OldStyle /p:UseMultiToolTask=true /p:EnforceProcessCountAcrossBuilds=true /p:CL_MPCount=%NUMBER_OF_PROCESSORS% /m /nr:false /v:minimal
+          if errorlevel 1 (
+            echo === DIAGNOSTIC: Engine.vcxproj Link command ===
+            echo LIB=%LIB%
+            msbuild Artifacts\Intermediate\ProjectFiles\vs2022\Engine.vcxproj /t:Link /p:BuildProjectReferences=false /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=ClangCL /p:PreferredToolArchitecture=x64 /p:CLToolExe=%MSBUILD_CCACHE_EXE% /p:CLToolPath="%MSBUILD_CCACHE_DIR%" /p:TrackFileAccess=false /p:DebugInformationFormat=OldStyle /nr:false /v:normal
+            exit /b 1
+          )
 
       - name: Build Solution (MinGW)
         if: matrix.compiler == 'mingw'
         shell: cmd
-        run: |
-          mingw32-make -C Artifacts\Intermediate\ProjectFiles\gmake2 config=debug TEHT -j%NUMBER_OF_PROCESSORS% SHELL=cmd.exe CC="ccache gcc" CXX="ccache g++"
-          for /r Artifacts\Bin %%f in (TEHT.exe) do set "TEHT_BIN=%%f"
-          "%TEHT_BIN%" --root . --module Engine --include-root Engine\Source --scan Engine\Source\Runtime --scan Engine\Source\Framework --out-dir Artifacts\Generated\Reflection --cache Artifacts\Intermediate\TEHT\Engine.teht_cache
-          mingw32-make -C Artifacts\Intermediate\ProjectFiles\gmake2 config=debug -j%NUMBER_OF_PROCESSORS% SHELL=cmd.exe CC="ccache gcc" CXX="ccache g++"
+        run: mingw32-make -C Artifacts\Intermediate\ProjectFiles\gmake2 config=debug -j%NUMBER_OF_PROCESSORS% SHELL=cmd.exe CC="ccache gcc" CXX="ccache g++ -fno-keep-inline-dllexport"
 
       - name: Run Headless Engine Tests (Windows)
-        if: matrix.os_type == 'windows' && matrix.compiler != 'mingw'
+        if: matrix.os_type == 'windows'
         timeout-minutes: 5
         shell: cmd
         run: Scripts\Windows\RunTests.bat
-
-      # Workaround for MinGW-specific exit hang: TimeEditor.exe completes all tests
-      # and PluginManager::Shutdown(), then deadlocks during CRT/DLL teardown
-      # (atexit / DLL_PROCESS_DETACH) after "Shutting down Plugin Manager...".
-      # Remove this watchdog once the MinGW shutdown deadlock is fixed.
-      - name: Run Headless Engine Tests (Windows MinGW)
-        if: matrix.compiler == 'mingw'
-        timeout-minutes: 5
-        shell: pwsh
-        run: |
-          $exe = "Artifacts\Bin\Debug-windows-x86_64-gmake2\TimeEditor\TimeEditor.exe"
-          $log = "mingw_test_output.log"
-          $err = "mingw_test_error.log"
-          if (Test-Path $log) { Remove-Item $log -Force }
-          if (Test-Path $err) { Remove-Item $err -Force }
-          $proc = Start-Process -FilePath $exe -ArgumentList "--headless","--test" -RedirectStandardOutput $log -RedirectStandardError $err -PassThru -NoNewWindow
-          $stuckAt = $null
-          $lastSize = -1
-          while (-not $proc.HasExited) {
-            Start-Sleep -Seconds 2
-            $size = if (Test-Path $log) { (Get-Item $log).Length } else { 0 }
-            if ($size -ne $lastSize) {
-              $lastSize = $size
-              $stuckAt = $null
-            } else {
-              $content = if (Test-Path $log) { Get-Content $log -Raw } else { "" }
-              if ($content -match "Shutting down Plugin Manager\.\.\.") {
-                if (-not $stuckAt) { $stuckAt = Get-Date }
-                elseif (((Get-Date) - $stuckAt).TotalSeconds -ge 20) {
-                  Write-Host "[WARN] MinGW process hung for 20s during shutdown after Plugin Manager. Killing process."
-                  Stop-Process -Id $proc.Id -Force
-                  if ($content -match "0 failed") {
-                    Get-Content $log
-                    exit 0
-                  }
-                  Get-Content $log
-                  exit 1
-                }
-              }
-            }
-          }
-          if (Test-Path $log) { Get-Content $log }
-          if (Test-Path $err) { Get-Content $err }
-          exit $proc.ExitCode
 
       # -------------------- MACOS --------------------
       - name: Install Premake5 (macOS)
@@ -476,6 +520,17 @@ jobs:
           make -C Artifacts/Intermediate/ProjectFiles/gmake2 config=debug TEHT -j$(sysctl -n hw.ncpu) CC="ccache clang" CXX="ccache clang++"
           TEHT_BIN=$(find Artifacts/Bin -name TEHT -type f | head -n 1)
           "$TEHT_BIN" --root . --module Engine --include-root Engine/Source --scan Engine/Source/Runtime --scan Engine/Source/Framework --out-dir Artifacts/Generated/Reflection --cache Artifacts/Intermediate/TEHT/Engine.teht_cache
+          for p in Plugins/Shipping/*/*.teplugin Plugins/Experimental/*/*.teplugin; do
+            [ -f "$p" ] || continue
+            PDIR="$(dirname "$p")"
+            PNAME="$(basename "$p" .teplugin)"
+            PINC="$PDIR"
+            for sub in src Include Source; do [ -d "$PDIR/$sub" ] && PINC="$PDIR/$sub" && break; done
+            SCAN_ARGS=""
+            for sub in Include Source src; do [ -d "$PDIR/$sub" ] && SCAN_ARGS="$SCAN_ARGS --scan $PDIR/$sub"; done
+            [ -z "$SCAN_ARGS" ] && SCAN_ARGS="--scan $PDIR"
+            "$TEHT_BIN" --root . --module "$PNAME" --include-root "$PINC" $SCAN_ARGS --out-dir Artifacts/Generated/Reflection --cache "Artifacts/Intermediate/TEHT/$PNAME.teht_cache"
+          done
           make -C Artifacts/Intermediate/ProjectFiles/gmake2 config=debug -j$(sysctl -n hw.ncpu) CC="ccache clang" CXX="ccache clang++"
 
       - name: Build with Xcode
@@ -483,10 +538,48 @@ jobs:
         shell: bash
         run: |
           premake5 xcode4 --file=Premake5.lua
-          xcodebuild -workspace Artifacts/Intermediate/ProjectFiles/xcode4/TimeEngine.xcworkspace -scheme TEHT -configuration Debug -destination 'platform=macOS' build
+          printf '#!/bin/sh\nexec ccache clang "$@"\n' > "$RUNNER_TEMP/ccache-clang"
+          printf '#!/bin/sh\nexec ccache clang++ "$@"\n' > "$RUNNER_TEMP/ccache-clang++"
+          chmod +x "$RUNNER_TEMP/ccache-clang" "$RUNNER_TEMP/ccache-clang++"
+          XC_ARGS=(
+            -workspace Artifacts/Intermediate/ProjectFiles/xcode4/TimeEngine.xcworkspace
+            -configuration Debug
+            -destination 'platform=macOS'
+            -derivedDataPath "$RUNNER_TEMP/DerivedData"
+            -jobs "$(sysctl -n hw.ncpu)"
+            -parallelizeTargets
+            -hideShellScriptEnvironment
+            -skipPackagePluginValidation
+            -skipMacroValidation
+            -disableAutomaticPackageResolution
+            -quiet
+            CC="$RUNNER_TEMP/ccache-clang"
+            CXX="$RUNNER_TEMP/ccache-clang++"
+            ONLY_ACTIVE_ARCH=YES
+            BUILD_ACTIVE_RESOURCES_ONLY=YES
+            COMPILER_INDEX_STORE_ENABLE=NO
+            DEBUG_INFORMATION_FORMAT=dwarf
+          )
+          xcodebuild "${XC_ARGS[@]}" -scheme TEHT build
           TEHT_BIN=$(find Artifacts/Bin -name TEHT -type f | head -n 1)
           "$TEHT_BIN" --root . --module Engine --include-root Engine/Source --scan Engine/Source/Runtime --scan Engine/Source/Framework --out-dir Artifacts/Generated/Reflection --cache Artifacts/Intermediate/TEHT/Engine.teht_cache
-          xcodebuild -workspace Artifacts/Intermediate/ProjectFiles/xcode4/TimeEngine.xcworkspace -scheme TimeEditor -configuration Debug -destination 'platform=macOS' build
+          for p in Plugins/Shipping/*/*.teplugin Plugins/Experimental/*/*.teplugin; do
+            [ -f "$p" ] || continue
+            PDIR="$(dirname "$p")"
+            PNAME="$(basename "$p" .teplugin)"
+            PINC="$PDIR"
+            for sub in src Include Source; do [ -d "$PDIR/$sub" ] && PINC="$PDIR/$sub" && break; done
+            SCAN_ARGS=""
+            for sub in Include Source src; do [ -d "$PDIR/$sub" ] && SCAN_ARGS="$SCAN_ARGS --scan $PDIR/$sub"; done
+            [ -z "$SCAN_ARGS" ] && SCAN_ARGS="--scan $PDIR"
+            "$TEHT_BIN" --root . --module "$PNAME" --include-root "$PINC" $SCAN_ARGS --out-dir Artifacts/Generated/Reflection --cache "Artifacts/Intermediate/TEHT/$PNAME.teht_cache"
+          done
+          xcodebuild "${XC_ARGS[@]}" -scheme TimeEditor build
+          for p in Plugins/Shipping/*/*.teplugin Plugins/Experimental/*/*.teplugin; do
+            [ -f "$p" ] || continue
+            PNAME="$(basename "$p" .teplugin)"
+            xcodebuild "${XC_ARGS[@]}" -scheme "$PNAME" build
+          done
 
       - name: Run Headless Engine Tests (macOS)
         if: matrix.os_type == 'macos'
@@ -494,7 +587,25 @@ jobs:
         shell: bash
         run: |
           chmod +x Scripts/Mac/RunTests.sh
+          set +e
           ./Scripts/Mac/RunTests.sh
+          TEST_EXIT=$?
+          set -e
+          if [ "$TEST_EXIT" -ne 0 ]; then
+            echo "=== macOS test exited with code $TEST_EXIT ==="
+            TARGET_EXE=$(find Artifacts/Bin -path "*/Debug-macosx*" -name "TimeEditor" -type f 2>/dev/null | head -n 1)
+            if [ -n "$TARGET_EXE" ] && command -v lldb >/dev/null 2>&1; then
+              echo "=== LLDB BACKTRACE ==="
+              ENGINE_DIR=$(find Artifacts/Bin -path "*/Debug-macosx*/Engine" -type d 2>/dev/null | head -n 1)
+              DYLD_PATHS=""
+              if [ -n "$ENGINE_DIR" ]; then
+                BIN_CONFIG_DIR=$(dirname "$ENGINE_DIR")
+                DYLD_PATHS=$(find "$BIN_CONFIG_DIR" -maxdepth 1 -type d | tr '\n' ':')
+              fi
+              lldb -b -o "env DYLD_LIBRARY_PATH=${DYLD_PATHS}${DYLD_LIBRARY_PATH:-}" -o "run --headless --test" -k "thread backtrace all" -k "quit" -- "$TARGET_EXE" || true
+            fi
+          fi
+          exit "$TEST_EXIT"
 
   build-gate:
     name: "Build Gate"
@@ -508,7 +619,7 @@ jobs:
         run: |
           echo "static-checks: ${{ needs.static-checks.result }}"
           echo "build-matrix: ${{ needs.build-matrix.result }}"
-          if [[ "${{ needs.static-checks.result }}" != "success" ]]; then
+          if [[ "${{ needs.static-checks.result }}" != "success" && !("${{ github.event_name }}" == "workflow_dispatch" && "${{ github.event.inputs.skip_static_checks }}" == "true" && "${{ needs.static-checks.result }}" == "skipped") ]]; then
             echo "::error::Static checks failed or were cancelled."
             exit 1
           fi

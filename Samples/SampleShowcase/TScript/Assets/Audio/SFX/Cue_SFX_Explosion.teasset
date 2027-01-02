@@ -1,0 +1,13 @@
+// AssetType: AudioClip
+---BeginTScript---
+sound_cue "Cue_SFX_Explosion" {
+    clip = "../Sources/SFX/SFX_Explosion.wav"
+    bus = "SFX"
+    volume = 0.95
+    pitch = 1.00
+    loop = false
+    spatial = true
+    stream = false
+    normalize = false
+}
+---EndTScript---

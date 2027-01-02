@@ -1,0 +1,14 @@
+// AssetType: MarkdownAsset
+# NewMarkdownAsset
+
+> [!NOTE]
+> Created documentation asset in TimeEngine.
+
+## Features
+
+- [ ] Write documentation
+- [ ] Define architecture flow
+
+```flowchart
+Client -> Engine -> Renderer -> GPU
+```

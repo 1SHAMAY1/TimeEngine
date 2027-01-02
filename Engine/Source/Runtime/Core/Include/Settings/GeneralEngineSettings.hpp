@@ -1,5 +1,6 @@
 #pragma once
 
+#include "IWindow.hpp"
 #include "Settings/EngineSettings.hpp"
 #include "Settings/EngineSettingsRegistry.hpp"
 
@@ -25,13 +26,17 @@ public:
     // ===== Frame Rate Settings =====
     void SetTargetFrameRate(float fps);
     void SetUnlimitedFrameRate(bool unlimited);
-    void SetVSync(bool enabled);
+    void SetVSyncMode(EVSyncMode mode);
     void SetFrameRateLimit(float fps);
+    void SetMinFrameRate(float fps);
+    void SetMaxFrameRate(float fps);
 
     float GetTargetFrameRate() const { return m_TargetFrameRate; }
     bool IsUnlimitedFrameRate() const { return m_UnlimitedFrameRate; }
-    bool IsVSyncEnabled() const { return m_VSyncEnabled; }
+    EVSyncMode GetVSyncMode() const { return m_VSyncMode; }
     float GetFrameRateLimit() const { return m_FrameRateLimit; }
+    float GetMinFrameRate() const { return m_MinFrameRate; }
+    float GetMaxFrameRate() const { return m_MaxFrameRate; }
 
     // ===== Logging Settings =====
     void SetLogToFile(bool enabled);
@@ -149,9 +154,11 @@ public:
 private:
     // ===== Frame Rate Settings =====
     float m_TargetFrameRate = 60.0f;
-    bool m_UnlimitedFrameRate = false;
-    bool m_VSyncEnabled = true;
-    float m_FrameRateLimit = 60.0f;
+    bool m_UnlimitedFrameRate = true;
+    EVSyncMode m_VSyncMode = EVSyncMode::Off;
+    float m_FrameRateLimit = 240.0f;
+    float m_MinFrameRate = 15.0f;
+    float m_MaxFrameRate = 240.0f;
 
     // ===== Logging Settings =====
     bool m_LogToFile = true;

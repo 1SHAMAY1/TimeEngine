@@ -13,6 +13,7 @@
 #include <unistd.h>
 #endif
 #include "NetworkManager.hpp"
+#include "EntityManager.hpp"
 #include "LaunchArgs.hpp"
 #include "UdpTransport.hpp"
 #include "BitStream.hpp"
@@ -855,7 +856,18 @@ bool NetworkManager::StartHost(uint16_t port, uint16_t maxClients)
     const LaunchArgs &args = LaunchArgs::Get();
     if (args.SimulatedLatencyMs > 0.0f || args.SimulatedJitterMs > 0.0f || args.PacketLossPercentage > 0.0f)
         SetSimulatedConditions(args.SimulatedLatencyMs, args.SimulatedJitterMs, args.PacketLossPercentage);
-    return m_Transport->StartServer(port, maxClients).IsOk();
+    bool ok = m_Transport->StartServer(port, maxClients).IsOk();
+    if (ok)
+    {
+        TEReflectionRegistry::Get().SetNetAuthorityHook(
+            [](TEFunctionAuthorityGuard guard, void *, const TEString &) -> bool
+            {
+                // Host is both server and local player machine
+                (void)guard;
+                return true;
+            });
+    }
+    return ok;
 }
 
 bool NetworkManager::StartServer(uint16_t port, uint16_t maxClients)
@@ -865,7 +877,21 @@ bool NetworkManager::StartServer(uint16_t port, uint16_t maxClients)
     const LaunchArgs &args = LaunchArgs::Get();
     if (args.SimulatedLatencyMs > 0.0f || args.SimulatedJitterMs > 0.0f || args.PacketLossPercentage > 0.0f)
         SetSimulatedConditions(args.SimulatedLatencyMs, args.SimulatedJitterMs, args.PacketLossPercentage);
-    return m_Transport->StartServer(port, maxClients).IsOk();
+    bool ok = m_Transport->StartServer(port, maxClients).IsOk();
+    if (ok)
+    {
+        TEReflectionRegistry::Get().SetNetAuthorityHook(
+            [](TEFunctionAuthorityGuard guard, void *, const TEString &funcName) -> bool
+            {
+                if (guard == TEFunctionAuthorityGuard::LocalOnly)
+                {
+                    TE_CORE_WARN("[Network] Blocked LocalOnly function '{}' on dedicated server", funcName.c_str());
+                    return false;
+                }
+                return true;
+            });
+    }
+    return ok;
 }
 
 bool NetworkManager::StartClient(const TEString &serverIp, uint16_t port)
@@ -875,7 +901,21 @@ bool NetworkManager::StartClient(const TEString &serverIp, uint16_t port)
     const LaunchArgs &args = LaunchArgs::Get();
     if (args.SimulatedLatencyMs > 0.0f || args.SimulatedJitterMs > 0.0f || args.PacketLossPercentage > 0.0f)
         SetSimulatedConditions(args.SimulatedLatencyMs, args.SimulatedJitterMs, args.PacketLossPercentage);
-    return m_Transport->ConnectClient(serverIp, port).IsOk();
+    bool ok = m_Transport->ConnectClient(serverIp, port).IsOk();
+    if (ok)
+    {
+        TEReflectionRegistry::Get().SetNetAuthorityHook(
+            [](TEFunctionAuthorityGuard guard, void *, const TEString &funcName) -> bool
+            {
+                if (guard == TEFunctionAuthorityGuard::ServerOnly)
+                {
+                    TE_CORE_WARN("[Network] Blocked ServerOnly function '{}' on client", funcName.c_str());
+                    return false;
+                }
+                return true;
+            });
+    }
+    return ok;
 }
 
 bool NetworkManager::StartFromLaunchArgs()
@@ -913,9 +953,10 @@ bool NetworkManager::StartFromLaunchArgs()
 
 void NetworkManager::Shutdown()
 {
+    TEReflectionRegistry::Get().SetNetAuthorityHook(nullptr);
     if (m_Transport)
         m_Transport->Shutdown();
-    m_NetworkObjects.Clear();
+    m_NetworkEntities.Clear();
     m_DirtyObjects.Clear();
     m_Clients.Clear();
 }
@@ -944,26 +985,28 @@ void NetworkManager::SetClientBandwidthBudget(ClientId clientId, size_t bytesPer
 
 void NetworkManager::UpdateObjectPosition(NetId netId, const TEVector2 &worldPos)
 {
-    if (auto *objPtr = m_NetworkObjects.Find(netId))
+    if (NetworkObjectComponent *obj = GetNetworkObject(netId))
     {
-        if (*objPtr)
-        {
-            (*objPtr)->WorldPosition = worldPos;
-            m_SpatialGrid.UpdateEntity(netId, worldPos);
-        }
+        obj->WorldPosition = worldPos;
+        m_SpatialGrid.UpdateEntity(netId, worldPos);
     }
 }
 
-void NetworkManager::MarkObjectDirty(NetworkObjectComponent *netObj)
+void NetworkManager::MarkObjectDirty(NetId netId)
 {
+    NetworkObjectComponent *netObj = GetNetworkObject(netId);
     if (!netObj || netObj->IsInDirtyList)
         return;
     netObj->IsInDirtyList = true;
-    m_DirtyObjects.Add(netObj);
+    m_DirtyObjects.Add(netId);
 }
 
-NetId NetworkManager::RegisterNetworkObject(NetworkObjectComponent *netObj, ClientId owner)
+NetId NetworkManager::RegisterNetworkEntity(EntityID entityId, ClientId owner)
 {
+    if (!m_EntityManager || entityId == NullEntity)
+        return 0;
+
+    NetworkObjectComponent *netObj = m_EntityManager->GetComponent<NetworkObjectComponent>(entityId);
     if (!netObj)
         return 0;
 
@@ -980,10 +1023,10 @@ NetId NetworkManager::RegisterNetworkObject(NetworkObjectComponent *netObj, Clie
                                                                                  : ENetworkRole::SimulatedProxy;
     }
 
-    m_NetworkObjects[assignedId] = netObj;
+    m_NetworkEntities[assignedId] = entityId;
     m_SpatialGrid.UpdateEntity(assignedId, netObj->WorldPosition);
     if (netObj->HasDirtyProperties())
-        MarkObjectDirty(netObj);
+        MarkObjectDirty(assignedId);
     return assignedId;
 }
 
@@ -1001,37 +1044,55 @@ void NetworkManager::UnregisterNetworkObject(NetId netId)
         }
     }
 
-    if (auto *objPtr = m_NetworkObjects.Find(netId))
+    if (NetworkObjectComponent *obj = GetNetworkObject(netId))
     {
-        if (*objPtr)
-            (*objPtr)->IsInDirtyList = false;
+        obj->IsInDirtyList = false;
     }
     for (size_t i = m_DirtyObjects.Num(); i > 0; --i)
     {
-        if (m_DirtyObjects[i - 1] && m_DirtyObjects[i - 1]->NetworkId == netId)
+        if (m_DirtyObjects[i - 1] == netId)
             m_DirtyObjects.RemoveAt(i - 1);
     }
-    m_NetworkObjects.Remove(netId);
+    m_NetworkEntities.Remove(netId);
     m_SpatialGrid.RemoveEntity(netId);
+}
+
+EntityID NetworkManager::GetNetworkEntity(NetId netId) const
+{
+    if (const EntityID *found = m_NetworkEntities.Find(netId))
+        return *found;
+    return NullEntity;
 }
 
 NetworkObjectComponent *NetworkManager::GetNetworkObject(NetId netId)
 {
-    if (auto *found = m_NetworkObjects.Find(netId))
-        return *found;
+    if (!m_EntityManager)
+        return nullptr;
+    if (const EntityID *found = m_NetworkEntities.Find(netId))
+    {
+        if (m_EntityManager->IsValid(*found))
+            return m_EntityManager->GetComponent<NetworkObjectComponent>(*found);
+    }
     return nullptr;
 }
 
-void NetworkManager::SendSpawnBaseline(ClientId clientId, NetworkObjectComponent *obj)
+void *NetworkManager::ResolveTargetInstance(EntityID entityId, const NetworkObjectComponent *obj) const
+{
+    if (!m_EntityManager || !obj || entityId == NullEntity || obj->GetTargetComponentID() == NullComponentID)
+        return nullptr;
+    return m_EntityManager->GetComponentRaw(entityId, obj->GetTargetComponentID());
+}
+
+void NetworkManager::SendSpawnBaseline(ClientId clientId, NetId netId, EntityID entityId, NetworkObjectComponent *obj)
 {
     if (!m_Transport || !obj)
         return;
     BitStreamWriter writer;
     writer.WriteValue<uint8_t>(static_cast<uint8_t>(ENetPacketKind::SpawnBaseline));
     writer.WriteValue<uint32_t>(m_CurrentTick);
-    writer.WriteValue<NetId>(obj->NetworkId);
+    writer.WriteValue<NetId>(netId);
     writer.WriteValue<ClientId>(obj->OwnerClientId);
-    obj->SerializeFiltered(writer, clientId, true);
+    obj->SerializeFiltered(writer, clientId, true, ResolveTargetInstance(entityId, obj));
     m_Transport->SendPacket(clientId, ENetChannel::ReliableOrdered, writer.GetData(), writer.GetByteLength());
 }
 
@@ -1053,9 +1114,10 @@ void NetworkManager::SyncClientRelevancyAndBaselines(NetClientState &client)
     for (size_t i = 0; i < spatialIds.Num(); ++i)
         nowRelevant.Add(spatialIds[i]);
 
-    for (auto &objPair : m_NetworkObjects)
+    for (auto &objPair : m_NetworkEntities)
     {
-        if (objPair.second && (objPair.second->AlwaysRelevant || objPair.second->OwnerClientId == client.Id))
+        NetworkObjectComponent *obj = GetNetworkObject(objPair.first);
+        if (obj && (obj->AlwaysRelevant || obj->OwnerClientId == client.Id))
             nowRelevant.Add(objPair.first);
     }
 
@@ -1064,9 +1126,10 @@ void NetworkManager::SyncClientRelevancyAndBaselines(NetClientState &client)
     {
         if (!client.RelevantObjects.Contains(id))
         {
+            EntityID ent = GetNetworkEntity(id);
             if (auto *obj = GetNetworkObject(id))
             {
-                SendSpawnBaseline(client.Id, obj);
+                SendSpawnBaseline(client.Id, id, ent, obj);
                 client.RelevantObjects.Add(id);
             }
         }
@@ -1126,14 +1189,16 @@ void NetworkManager::FlushDirtyBatches()
 
         for (size_t i = 0; i < m_DirtyObjects.Num(); ++i)
         {
-            NetworkObjectComponent *obj = m_DirtyObjects[i];
+            NetId netId = m_DirtyObjects[i];
+            EntityID ent = GetNetworkEntity(netId);
+            NetworkObjectComponent *obj = GetNetworkObject(netId);
             if (!obj || !obj->HasAuthority() || !obj->HasDirtyProperties())
                 continue;
-            if (!client.RelevantObjects.Contains(obj->NetworkId))
+            if (!client.RelevantObjects.Contains(netId))
                 continue;
 
             BitStreamWriter singleObj;
-            if (obj->SerializeFiltered(singleObj, client.Id, false) == 0)
+            if (obj->SerializeFiltered(singleObj, client.Id, false, ResolveTargetInstance(ent, obj)) == 0)
                 continue;
 
             size_t entryBytes = sizeof(NetId) + singleObj.GetByteLength();
@@ -1143,7 +1208,7 @@ void NetworkManager::FlushDirtyBatches()
             if (packedCount > 0 && (entriesBuf.GetByteLength() + entryBytes + 16) > kMaxBatchBytes)
                 flushBatch();
 
-            entriesBuf.WriteValue<NetId>(obj->NetworkId);
+            entriesBuf.WriteValue<NetId>(netId);
             const auto &objBuf = singleObj.GetBuffer();
             size_t objLen = singleObj.GetByteLength();
             for (size_t b = 0; b < objLen; ++b)
@@ -1155,10 +1220,10 @@ void NetworkManager::FlushDirtyBatches()
 
     for (size_t i = 0; i < m_DirtyObjects.Num(); ++i)
     {
-        if (m_DirtyObjects[i])
+        if (NetworkObjectComponent *obj = GetNetworkObject(m_DirtyObjects[i]))
         {
-            m_DirtyObjects[i]->ClearDirty();
-            m_DirtyObjects[i]->IsInDirtyList = false;
+            obj->ClearDirty();
+            obj->IsInDirtyList = false;
         }
     }
     m_DirtyObjects.Clear();
@@ -1330,10 +1395,11 @@ void NetworkManager::HandleInboundPacket(const NetEvent &evt)
     {
         NetId targetNetId = reader.ReadValue<NetId>();
         ClientId ownerId = reader.ReadValue<ClientId>();
+        EntityID ent = GetNetworkEntity(targetNetId);
         if (NetworkObjectComponent *targetObj = GetNetworkObject(targetNetId))
         {
             targetObj->OwnerClientId = ownerId;
-            targetObj->Deserialize(reader);
+            targetObj->Deserialize(reader, ResolveTargetInstance(ent, targetObj));
         }
         break;
     }
@@ -1343,8 +1409,9 @@ void NetworkManager::HandleInboundPacket(const NetEvent &evt)
         for (uint16_t i = 0; i < count; ++i)
         {
             NetId targetNetId = reader.ReadValue<NetId>();
+            EntityID ent = GetNetworkEntity(targetNetId);
             if (NetworkObjectComponent *targetObj = GetNetworkObject(targetNetId))
-                targetObj->Deserialize(reader);
+                targetObj->Deserialize(reader, ResolveTargetInstance(ent, targetObj));
             else
                 break;
         }
@@ -1353,7 +1420,7 @@ void NetworkManager::HandleInboundPacket(const NetEvent &evt)
     case ENetPacketKind::Despawn:
     {
         NetId targetNetId = reader.ReadValue<NetId>();
-        m_NetworkObjects.Remove(targetNetId);
+        m_NetworkEntities.Remove(targetNetId);
         m_SpatialGrid.RemoveEntity(targetNetId);
         break;
     }
@@ -1374,7 +1441,7 @@ void NetworkManager::HandleInboundPacket(const NetEvent &evt)
 
         if (m_Transport && m_Transport->IsServer())
         {
-            if ((fn->Flags & TEFunc_NetServer) == 0)
+            if (!fn->Net.IsServer() && (fn->Flags & TEFunc_NetServer) == 0)
                 return;
             if (targetObj && targetObj->OwnerClientId != evt.ClientId)
                 return; // Ownership validation
@@ -1382,7 +1449,8 @@ void NetworkManager::HandleInboundPacket(const NetEvent &evt)
         }
         else
         {
-            if ((fn->Flags & (TEFunc_NetClient | TEFunc_NetMulticast)) == 0)
+            if (!fn->Net.IsClient() && !fn->Net.IsMulticast() &&
+                (fn->Flags & (TEFunc_NetClient | TEFunc_NetMulticast)) == 0)
                 return;
             fn->CallOn(targetObj, TESpan<const TScriptValue>(args.Data(), args.Num()));
         }

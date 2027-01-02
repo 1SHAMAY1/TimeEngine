@@ -1,5 +1,5 @@
 #include "PreRequisites.h"
-#include "Application.h"
+#include "Application.hpp"
 #include "Log.h"
 #include "Settings/GeneralEngineSettings.hpp"
 #include "RendererContext.hpp"
@@ -46,27 +46,48 @@ void GeneralEngineSettings::SetUnlimitedFrameRate(bool unlimited)
     }
 }
 
-void GeneralEngineSettings::SetVSync(bool enabled)
+void GeneralEngineSettings::SetVSyncMode(EVSyncMode mode)
 {
-    m_VSyncEnabled = enabled;
-    if (Application::Get().GetWindow().IsVSync() != enabled)
+    m_VSyncMode = mode;
+    if (Application::HasInstance() && Application::Get().HasWindow() &&
+        Application::Get().GetWindow().GetVSyncMode() != mode)
     {
-        Application::Get().GetWindow().SetVSync(enabled);
-        TE_CORE_INFO("VSync {0}", enabled ? "enabled" : "disabled");
+        Application::Get().GetWindow().SetVSyncMode(mode);
+        TE_CORE_INFO("VSync mode set to: {0}", VSyncModeToString(mode));
     }
 }
 
 void GeneralEngineSettings::SetFrameRateLimit(float fps)
 {
-    if (fps > 0.0f)
+    if (fps >= 0.0f)
     {
         m_FrameRateLimit = fps;
+        m_MaxFrameRate = fps;
         ValidateFrameRateSettings();
         TE_CORE_INFO("Frame rate limit set to: {0} FPS", fps);
     }
     else
     {
-        TE_CORE_WARN("Invalid frame rate limit: {0}. Must be greater than 0.", fps);
+        TE_CORE_WARN("Invalid frame rate limit: {0}. Must be >= 0.", fps);
+    }
+}
+
+void GeneralEngineSettings::SetMinFrameRate(float fps)
+{
+    if (fps >= 1.0f && fps <= 120.0f)
+    {
+        m_MinFrameRate = fps;
+        TE_CORE_INFO("Min frame rate floor set to: {0} FPS", fps);
+    }
+}
+
+void GeneralEngineSettings::SetMaxFrameRate(float fps)
+{
+    if (fps >= 0.0f)
+    {
+        m_MaxFrameRate = fps;
+        m_FrameRateLimit = fps;
+        TE_CORE_INFO("Max frame rate cap set to: {0} FPS", fps);
     }
 }
 
@@ -400,9 +421,17 @@ void GeneralEngineSettings::LoadFromFile(const TEString &filename)
                                       {
                                           SetUnlimitedFrameRate(value == "true" || value == "1");
                                       }
-                                      else if (key == "VSync")
+                                      else if (key == "VSyncMode" || key == "VSync")
                                       {
-                                          SetVSync(value == "true" || value == "1");
+                                          SetVSyncMode(VSyncModeFromString(value));
+                                      }
+                                      else if (key == "MinFrameRate")
+                                      {
+                                          SetMinFrameRate(value.ToFloat());
+                                      }
+                                      else if (key == "MaxFrameRate" || key == "FrameRateLimit")
+                                      {
+                                          SetMaxFrameRate(value.ToFloat());
                                       }
                                       else if (key == "LogLevel")
                                       {
@@ -464,7 +493,9 @@ void GeneralEngineSettings::SaveToFile(const TEString &filename)
     content += "\n[Engine]\n";
     content += "TargetFrameRate=" + TEString::FromFloat(m_TargetFrameRate) + "\n";
     content += "UnlimitedFrameRate=" + TEString(m_UnlimitedFrameRate ? "true" : "false") + "\n";
-    content += "VSync=" + TEString(m_VSyncEnabled ? "true" : "false") + "\n";
+    content += "VSyncMode=" + TEString(VSyncModeToString(m_VSyncMode)) + "\n";
+    content += "MinFrameRate=" + TEString::FromFloat(m_MinFrameRate) + "\n";
+    content += "MaxFrameRate=" + TEString::FromFloat(m_MaxFrameRate) + "\n";
     content += "LogLevel=" + m_LogLevel + "\n";
     content += "WindowWidth=" + TEString::FromInt(m_WindowWidth) + "\n";
     content += "WindowHeight=" + TEString::FromInt(m_WindowHeight) + "\n";
@@ -483,9 +514,11 @@ void GeneralEngineSettings::SaveToFile(const TEString &filename)
 void GeneralEngineSettings::ResetToDefaults()
 {
     m_TargetFrameRate = 60.0f;
-    m_UnlimitedFrameRate = false;
-    m_VSyncEnabled = true;
-    m_FrameRateLimit = 60.0f;
+    m_UnlimitedFrameRate = true;
+    m_VSyncMode = EVSyncMode::Off;
+    m_FrameRateLimit = 240.0f;
+    m_MinFrameRate = 15.0f;
+    m_MaxFrameRate = 240.0f;
 
     m_LogToFile = true;
     m_LogToConsole = true;
@@ -551,7 +584,7 @@ void GeneralEngineSettings::ApplySettings()
     }
 
     // Apply VSync setting
-    SetVSync(m_VSyncEnabled);
+    SetVSyncMode(m_VSyncMode);
 
     // Apply logging settings
     if (m_LogToFile)

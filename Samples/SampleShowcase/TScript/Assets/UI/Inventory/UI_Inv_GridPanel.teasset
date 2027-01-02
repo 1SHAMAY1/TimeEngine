@@ -1,0 +1,293 @@
+UIAsset: UI_Inv_GridPanel
+# TimeEngine Pure-ECS UI Layout Asset (.teasset)
+DesignResolution: 1920.0 1080.0
+DPIScaleRule: 0
+InputConfig: 1|0|1|1|1|1
+ViewModel: Inv
+AttachedVM: Inv|UI/_Shared/ViewModels/VM_InventoryState.teasset|1
+ECSNode: 1|0|InvRoot|1
+ECSComp: 1|TagComponent
+ECSComp: 1|TransformComponent
+ECSComp: 1|HUDCanvasComponent
+ECSProp: ReferenceSize=1920.0 1080.0
+ECSProp: ScaleRule=0
+ECSProp: Visible=true
+ECSProp: Active=true
+ECSProp: IsModal=true
+ECSComp: 1|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=1.00 1.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=1920.0 1080.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=0
+ECSProp: Visible=true
+ECSNode: 2|1|InvPanel|1
+ECSComp: 2|TagComponent
+ECSComp: 2|TransformComponent
+ECSComp: 2|HUDRectComponent
+ECSProp: AnchorMin=0.50 0.50
+ECSProp: AnchorMax=0.50 0.50
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=520.0 440.0
+ECSProp: Pivot=0.50 0.50
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 2|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=1.00 1.00 1.00 1.00
+ECSProp: BorderColor=0.00 0.00 0.00 0.00
+ECSProp: BorderWidth=0.0
+ECSProp: NineSliceBordersPx=18.0 18.0 18.0 18.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_GoldFantasy.png
+ECSComp: 2|HUDLayoutGroupComponent
+ECSProp: Mode=2
+ECSProp: Spacing=12.0
+ECSProp: ContentPadding=24.0 20.0 24.0 20.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=0
+ECSProp: VAlign=0
+ECSNode: 3|2|Header|1
+ECSComp: 3|TagComponent
+ECSComp: 3|TransformComponent
+ECSComp: 3|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=472.0 42.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 3|HUDLayoutGroupComponent
+ECSProp: Mode=1
+ECSProp: Spacing=10.0
+ECSProp: ContentPadding=0.0 0.0 0.0 0.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=0
+ECSProp: VAlign=1
+ECSNode: 4|3|Title|1
+ECSComp: 4|TagComponent
+ECSComp: 4|TransformComponent
+ECSComp: 4|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=290.0 32.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 4|HUDTextComponent
+ECSProp: Text=INVENTORY
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_UncialAntiqua.teasset
+ECSProp: FontSize=22.0
+ECSProp: Color=1.00 0.86 0.42 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=0
+ECSProp: VAlign=1
+ECSNode: 5|3|Cur|1
+ECSComp: 5|TagComponent
+ECSComp: 5|TransformComponent
+ECSComp: 5|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=164.0 40.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 5|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Slots/W_CurrencyCounter.teasset
+ECSProp: InstanceOverrides=Amount=2,480
+ECSNode: 6|2|SlotGrid|1
+ECSComp: 6|TagComponent
+ECSComp: 6|TransformComponent
+ECSComp: 6|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=472.0 320.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 6|HUDLayoutGroupComponent
+ECSProp: Mode=3
+ECSProp: Spacing=10.0
+ECSProp: ContentPadding=4.0 4.0 4.0 4.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=0
+ECSProp: VAlign=0
+ECSNode: 7|6|ItemSlot_1|1
+ECSComp: 7|TagComponent
+ECSComp: 7|TransformComponent
+ECSComp: 7|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=72.0 72.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 7|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Slots/W_ItemSlot.teasset
+ECSNode: 8|6|ItemSlot_2|1
+ECSComp: 8|TagComponent
+ECSComp: 8|TransformComponent
+ECSComp: 8|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=72.0 72.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 8|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Slots/W_ItemSlot.teasset
+ECSNode: 9|6|ItemSlot_3|1
+ECSComp: 9|TagComponent
+ECSComp: 9|TransformComponent
+ECSComp: 9|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=72.0 72.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=3
+ECSProp: Visible=true
+ECSComp: 9|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Slots/W_ItemSlot.teasset
+ECSNode: 10|6|ItemSlot_4|1
+ECSComp: 10|TagComponent
+ECSComp: 10|TransformComponent
+ECSComp: 10|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=72.0 72.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=4
+ECSProp: Visible=true
+ECSComp: 10|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Slots/W_ItemSlot.teasset
+ECSNode: 11|6|ItemSlot_5|1
+ECSComp: 11|TagComponent
+ECSComp: 11|TransformComponent
+ECSComp: 11|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=72.0 72.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=5
+ECSProp: Visible=true
+ECSComp: 11|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Slots/W_ItemSlot.teasset
+ECSNode: 12|6|ItemSlot_6|1
+ECSComp: 12|TagComponent
+ECSComp: 12|TransformComponent
+ECSComp: 12|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=72.0 72.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=6
+ECSProp: Visible=true
+ECSComp: 12|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Slots/W_ItemSlot.teasset
+ECSNode: 13|6|ItemSlot_7|1
+ECSComp: 13|TagComponent
+ECSComp: 13|TransformComponent
+ECSComp: 13|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=72.0 72.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=7
+ECSProp: Visible=true
+ECSComp: 13|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Slots/W_ItemSlot.teasset
+ECSNode: 14|6|ItemSlot_8|1
+ECSComp: 14|TagComponent
+ECSComp: 14|TransformComponent
+ECSComp: 14|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=72.0 72.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=8
+ECSProp: Visible=true
+ECSComp: 14|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Slots/W_ItemSlot.teasset
+ECSNode: 15|6|ItemSlot_9|1
+ECSComp: 15|TagComponent
+ECSComp: 15|TransformComponent
+ECSComp: 15|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=72.0 72.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=9
+ECSProp: Visible=true
+ECSComp: 15|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Slots/W_ItemSlot.teasset
+ECSNode: 16|6|ItemSlot_10|1
+ECSComp: 16|TagComponent
+ECSComp: 16|TransformComponent
+ECSComp: 16|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=72.0 72.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=10
+ECSProp: Visible=true
+ECSComp: 16|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Slots/W_ItemSlot.teasset
+ECSNode: 17|6|ItemSlot_11|1
+ECSComp: 17|TagComponent
+ECSComp: 17|TransformComponent
+ECSComp: 17|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=72.0 72.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=11
+ECSProp: Visible=true
+ECSComp: 17|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Slots/W_ItemSlot.teasset
+ECSNode: 18|6|ItemSlot_12|1
+ECSComp: 18|TagComponent
+ECSComp: 18|TransformComponent
+ECSComp: 18|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=72.0 72.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=12
+ECSProp: Visible=true
+ECSComp: 18|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Slots/W_ItemSlot.teasset

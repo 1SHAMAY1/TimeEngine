@@ -1,0 +1,24 @@
+PCGAsset: PCG_OpenWorld_IslandMask
+ModeId: OpenWorldChunk
+GeneratorMode: 2
+QualityTier: 2
+Seed: 2048
+Chunk: 0|0
+Bounds: -256.00|-256.00|256.00|256.00
+Spacing: 28.00
+TargetCount: 220
+Noise: 0.00850|3|0.000
+Grid: 32|32
+UseNoiseTextureMask: 1
+AlphaMaskThreshold: 0.420
+FilterPointsByGrid: 1
+Module: ../_Shared/Modules/Mod_SpawnClearing.teasset
+TypedParam: ClearingRadius|0|52.0000|16.0000|128.0000
+Biome: DeepSea|0.000|0.400|0.000|1.000|2|0|4|Buoy|0.080|0.240|0.520|1.000
+Biome: Shore|0.400|0.520|0.000|1.000|1|1|1|Palm|0.790|0.730|0.480|1.000
+Biome: Grove|0.520|1.000|0.000|1.000|1|1|1|Fern|0.240|0.580|0.290|1.000
+Region: SpawnClear|0|0.00|0.00|48.00|0.00|0.00|0.00|0.00|0.00|1
+---TSCRIPT---
+on_generate() {
+    FilterPointsByAlphaMask(0.42);
+}

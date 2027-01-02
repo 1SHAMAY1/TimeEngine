@@ -159,7 +159,7 @@ TEVector4 AnimatedSpriteComponent::GetCurrentUVRect() const
 
     if (FlipX)
         Swap(u0, u1);
-    if (FlipY)
+    if (!FlipY)
         Swap(v0, v1);
     return {u0, v0, u1, v1};
 }
@@ -193,18 +193,6 @@ void AnimatedSpriteComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &wo
     if (tex)
     {
         TEVector4 uv = GetCurrentUVRect();
-        if (FlipX)
-        {
-            float tmp = uv.x;
-            uv.x = uv.z;
-            uv.z = tmp;
-        }
-        if (FlipY)
-        {
-            float tmp = uv.y;
-            uv.y = uv.w;
-            uv.w = tmp;
-        }
         TEVector2 pos(worldModel[3].x, worldModel[3].y);
         TEVector2 scale(TEVector::Length(TEVector(worldModel[0])), TEVector::Length(TEVector(worldModel[1])));
         float rot = Atan2(worldModel[0].y, worldModel[0].x);

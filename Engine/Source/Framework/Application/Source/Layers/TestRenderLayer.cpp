@@ -1,15 +1,34 @@
 #include "PreRequisites.h"
 #include "Layers/TestRenderLayer.hpp"
-#include "Application.h"
+#include "Application.hpp"
 #include "KeyCodes.hpp"
 #include "Log.h"
 #include "RenderCommand.hpp"
 #include "MathUtils.hpp"
 #include "TEColor.hpp"
 
-TestRenderLayer::TestRenderLayer(const TEString &name) : Layer(name) {}
+TestRenderLayer::TestRenderLayer(const TEString &name) : m_Name(name) {}
 
 TestRenderLayer::~TestRenderLayer() {}
+
+AppScreenComponent TestRenderLayer::BuildScreen(TERef<TestRenderLayer> self)
+{
+    if (!self)
+        self = CreateRef<TestRenderLayer>();
+
+    AppScreenComponent screen;
+    screen.Id = "TestRenderLayer";
+    screen.Priority = 20;
+    screen.OnAttachFn = [self]() { self->OnAttach(); };
+    screen.OnDetachFn = [self]() { self->OnDetach(); };
+    screen.OnUpdateFn = [self](Timestep ts) { self->OnUpdate(ts); };
+    screen.OnRenderFn = [self]() { self->OnRender(); };
+    screen.OnTimeGUIRenderFn = [self]() { self->OnTimeGUIRender(); };
+    screen.OnEventFn = [self](Event &e) { self->OnEvent(e); };
+    return screen;
+}
+
+TE_REGISTER_APP_SCREEN(TestRenderLayer, "TestRenderLayer", []() { return TestRenderLayer::BuildScreen(); })
 
 void TestRenderLayer::OnAttach() { TE_CORE_INFO("TestRenderLayer::OnAttach initialized."); }
 

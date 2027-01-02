@@ -20,10 +20,10 @@ static uint32_t CompileShader(uint32_t type, const TEString &source)
     glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
     if (!success)
     {
-        TEString infoLog;
-        infoLog.Reserve(512);
-        glGetShaderInfoLog(shader, 512, nullptr, infoLog.Data());
-        TE_CORE_ERROR("Shader compilation failed: {0}", infoLog.c_str());
+        TEArray<uint8> infoBuf;
+        infoBuf.Resize(512, 0);
+        glGetShaderInfoLog(shader, 511, nullptr, reinterpret_cast<GLchar *>(infoBuf.Data()));
+        TE_CORE_ERROR("Shader compilation failed: {0}", reinterpret_cast<const char *>(infoBuf.Data()));
     }
 
     return shader;
@@ -98,10 +98,11 @@ OpenGLShader::OpenGLShader(const TEString &filepath) : m_RendererID(0)
     glGetProgramiv(m_RendererID, GL_LINK_STATUS, &success);
     if (!success)
     {
-        TEString infoLog;
-        infoLog.Reserve(512);
-        glGetProgramInfoLog(m_RendererID, 512, nullptr, infoLog.Data());
-        TE_CORE_ERROR("Shader linking failed ({0}): {1}", filepath.c_str(), infoLog.c_str());
+        TEArray<uint8> infoBuf;
+        infoBuf.Resize(512, 0);
+        glGetProgramInfoLog(m_RendererID, 511, nullptr, reinterpret_cast<GLchar *>(infoBuf.Data()));
+        TE_CORE_ERROR("Shader linking failed ({0}): {1}", filepath.c_str(),
+                      reinterpret_cast<const char *>(infoBuf.Data()));
     }
 
     for (uint32_t id : shaderIDs)
@@ -131,10 +132,10 @@ OpenGLShader::OpenGLShader(const TEString &vertexSrc, const TEString &fragmentSr
     glGetProgramiv(m_RendererID, GL_LINK_STATUS, &success);
     if (!success)
     {
-        TEString infoLog;
-        infoLog.Reserve(512);
-        glGetProgramInfoLog(m_RendererID, 512, nullptr, infoLog.Data());
-        TE_CORE_ERROR("Shader linking failed: {0}", infoLog.c_str());
+        TEArray<uint8> infoBuf;
+        infoBuf.Resize(512, 0);
+        glGetProgramInfoLog(m_RendererID, 511, nullptr, reinterpret_cast<GLchar *>(infoBuf.Data()));
+        TE_CORE_ERROR("Shader linking failed: {0}", reinterpret_cast<const char *>(infoBuf.Data()));
     }
 
     glDeleteShader(vertexShader);
@@ -159,10 +160,10 @@ OpenGLShader::OpenGLShader(ComputeTag, const TEString &computeSrc)
     glGetProgramiv(m_RendererID, GL_LINK_STATUS, &success);
     if (!success)
     {
-        TEString infoLog;
-        infoLog.Reserve(512);
-        glGetProgramInfoLog(m_RendererID, 512, nullptr, infoLog.Data());
-        TE_CORE_ERROR("Compute shader linking failed: {0}", infoLog.c_str());
+        TEArray<uint8> infoBuf;
+        infoBuf.Resize(512, 0);
+        glGetProgramInfoLog(m_RendererID, 511, nullptr, reinterpret_cast<GLchar *>(infoBuf.Data()));
+        TE_CORE_ERROR("Compute shader linking failed: {0}", reinterpret_cast<const char *>(infoBuf.Data()));
     }
 
     glDeleteShader(computeShader);

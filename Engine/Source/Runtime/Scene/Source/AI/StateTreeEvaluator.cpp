@@ -10,8 +10,8 @@ void StateTreeEvaluator::Reset()
     {
         for (auto &task : m_ActiveNode->ExitTasks)
         {
-            if (task)
-                task->ExitState(m_Agent);
+            if (task.IsValid())
+                StateTreeNodeRegistry::ExitTask(task, m_Agent);
         }
     }
 
@@ -65,8 +65,8 @@ void StateTreeEvaluator::TransitionTo(uint64_t targetNodeId)
     {
         for (auto &task : m_ActiveNode->ExitTasks)
         {
-            if (task)
-                task->ExitState(m_Agent);
+            if (task.IsValid())
+                StateTreeNodeRegistry::ExitTask(task, m_Agent);
         }
     }
 
@@ -88,8 +88,8 @@ void StateTreeEvaluator::TransitionTo(uint64_t targetNodeId)
     {
         for (auto &task : m_ActiveNode->EnterTasks)
         {
-            if (task)
-                task->EnterState(m_Agent);
+            if (task.IsValid())
+                StateTreeNodeRegistry::EnterTask(task, m_Agent);
         }
     }
 }
@@ -120,9 +120,9 @@ void StateTreeEvaluator::EvaluateTransitions()
             continue;
 
         bool canTransition = true;
-        if (tr.Condition)
+        if (tr.Condition.IsValid())
         {
-            canTransition = tr.Condition->Evaluate(m_Agent);
+            canTransition = StateTreeNodeRegistry::EvaluateCondition(tr.Condition, m_Agent);
         }
 
         if (canTransition)
@@ -140,9 +140,9 @@ void StateTreeEvaluator::TickActiveTasks(float dt)
 
     for (auto &task : m_ActiveNode->TickTasks)
     {
-        if (task)
+        if (task.IsValid())
         {
-            task->TickState(m_Agent, dt);
+            StateTreeNodeRegistry::TickTask(task, m_Agent, dt);
         }
     }
 }

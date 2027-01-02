@@ -1,16 +1,23 @@
 #include "PreRequisites.h"
 #include "PhysicsWorld.hpp"
 #include "Log.h"
-#include "Layers/ProfilingLayer.hpp"
+#include "Threading/TaskSystem.hpp"
+#include "Time/Instrumentor.hpp"
 #include "MathUtils.hpp"
 #include <velox/VeloxAPI.h>
+
+// Velox's XPBD solver, sleep thresholds (4.0 px/s), contact slop (0.1 px), and
+// CCD offsets (0.5 px) are tuned for pixel units (~100 px = 1 m, gravity ~980).
+static constexpr float kVeloxPixelsPerMeter = 100.0f;
+static constexpr float kVeloxMetersPerPixel = 1.0f / kVeloxPixelsPerMeter;
 
 PhysicsWorld::PhysicsWorld()
 {
     m_VeloxWorld = Velox_CreateWorld();
     if (m_VeloxWorld)
     {
-        Velox_SetGravity((VeloxWorld *)m_VeloxWorld, m_Gravity.x, m_Gravity.y);
+        Velox_SetGravity((VeloxWorld *)m_VeloxWorld, m_Gravity.x * kVeloxPixelsPerMeter,
+                         m_Gravity.y * kVeloxPixelsPerMeter);
     }
 }
 
@@ -23,140 +30,218 @@ PhysicsWorld::~PhysicsWorld()
     }
 }
 
-void PhysicsWorld::AddBody(RigidBody *body)
+uint32 PhysicsWorld::AddBody(const RigidBody &bodyDesc)
 {
-    m_Bodies.Add(body);
+    RigidBody stored = bodyDesc;
+    uint32 id = 0;
 
-    if (!m_VeloxWorld)
+    if (m_VeloxWorld)
+    {
+        // 1. Create Velox Entity
+        id = Velox_CreateEntity((VeloxWorld *)m_VeloxWorld);
+        stored.m_VeloxEntityID = id;
+
+        // 2. Add Transform Component (converted to Velox pixel units)
+        Velox_AddTransform((VeloxWorld *)m_VeloxWorld, id, stored.Position.x * kVeloxPixelsPerMeter,
+                           stored.Position.y * kVeloxPixelsPerMeter, stored.Rotation);
+
+        // 3. Add RigidBody Component
+        Velox_AddRigidBody((VeloxWorld *)m_VeloxWorld, id, stored.Mass, stored.IsStatic);
+        Velox_SetFixedRotation((VeloxWorld *)m_VeloxWorld, id, stored.FixedRotation);
+
+        // 4. Add Movement Component (stores velocity & damping)
+        Velox_AddMovement((VeloxWorld *)m_VeloxWorld, id);
+        Velox_SetVelocity((VeloxWorld *)m_VeloxWorld, id, stored.Velocity.x * kVeloxPixelsPerMeter,
+                          stored.Velocity.y * kVeloxPixelsPerMeter);
+        Velox_SetDamping((VeloxWorld *)m_VeloxWorld, id, stored.LinearDamping, stored.AngularDamping);
+
+        // 5. Add Physical Material Component
+        Velox_AddPhysicalMaterial((VeloxWorld *)m_VeloxWorld, id, stored.StaticFriction, stored.DynamicFriction,
+                                  stored.Restitution);
+
+        // 6. Add Collider Component depending on shape (converted to Velox pixel units)
+        if (stored.Shape.type == CollisionType::AABB)
+        {
+            float width = (stored.Shape.aabb.max.x - stored.Shape.aabb.min.x) * kVeloxPixelsPerMeter;
+            float height = (stored.Shape.aabb.max.y - stored.Shape.aabb.min.y) * kVeloxPixelsPerMeter;
+            Velox_AddBoxCollider((VeloxWorld *)m_VeloxWorld, id, width, height);
+        }
+        else if (stored.Shape.type == CollisionType::Circle)
+        {
+            Velox_AddCircleCollider((VeloxWorld *)m_VeloxWorld, id, stored.Shape.circle.radius * kVeloxPixelsPerMeter);
+        }
+        else if (stored.Shape.type == CollisionType::Triangle)
+        {
+            float verticesX[3] = {stored.Shape.triangle.points[0].x * kVeloxPixelsPerMeter,
+                                  stored.Shape.triangle.points[1].x * kVeloxPixelsPerMeter,
+                                  stored.Shape.triangle.points[2].x * kVeloxPixelsPerMeter};
+            float verticesY[3] = {stored.Shape.triangle.points[0].y * kVeloxPixelsPerMeter,
+                                  stored.Shape.triangle.points[1].y * kVeloxPixelsPerMeter,
+                                  stored.Shape.triangle.points[2].y * kVeloxPixelsPerMeter};
+            Velox_AddPolygonCollider((VeloxWorld *)m_VeloxWorld, id, verticesX, verticesY, 3);
+        }
+        else if (stored.Shape.type == CollisionType::Polygon)
+        {
+            TEArray<float> verticesX;
+            TEArray<float> verticesY;
+            for (const auto &pt : stored.Shape.polygon.points)
+            {
+                verticesX.Add(pt.x * kVeloxPixelsPerMeter);
+                verticesY.Add(pt.y * kVeloxPixelsPerMeter);
+            }
+            if (!verticesX.IsEmpty())
+            {
+                Velox_AddPolygonCollider((VeloxWorld *)m_VeloxWorld, id, verticesX.Data(), verticesY.Data(),
+                                         (int)verticesX.Size());
+            }
+        }
+        else
+        {
+            TE_CORE_WARN("PhysicsWorld::AddBody: entity {} has no collider shape defined; skipping collider creation.",
+                         id);
+        }
+
+        if (!stored.IsStatic)
+        {
+            Velox_WakeBody((VeloxWorld *)m_VeloxWorld, id);
+        }
+    }
+
+    const size_t newIdx = m_Bodies.Num();
+    m_Bodies.Add(TEMove(stored));
+    if (id != 0)
+    {
+        m_VeloxToIndex[id] = newIdx;
+        if (m_Bodies[newIdx].OwnerEntityID != 0)
+            m_EntityToVelox[m_Bodies[newIdx].OwnerEntityID] = id;
+    }
+    return id;
+}
+
+void PhysicsWorld::RemoveBody(uint32 veloxEntityID)
+{
+    if (veloxEntityID == 0)
         return;
 
-    // 1. Create Velox Entity
-    uint32_t id = Velox_CreateEntity((VeloxWorld *)m_VeloxWorld);
-    body->m_VeloxEntityID = id;
-
-    // 2. Add Transform Component
-    Velox_AddTransform((VeloxWorld *)m_VeloxWorld, id, body->Position.x, body->Position.y, body->Rotation);
-
-    // 3. Add RigidBody Component
-    Velox_AddRigidBody((VeloxWorld *)m_VeloxWorld, id, body->Mass, body->IsStatic);
-    Velox_SetFixedRotation((VeloxWorld *)m_VeloxWorld, id, body->FixedRotation);
-
-    // 4. Add Movement Component (stores velocity)
-    Velox_AddMovement((VeloxWorld *)m_VeloxWorld, id);
-    Velox_SetVelocity((VeloxWorld *)m_VeloxWorld, id, body->Velocity.x, body->Velocity.y);
-
-    // 5. Add Physical Material Component
-    Velox_AddPhysicalMaterial((VeloxWorld *)m_VeloxWorld, id, body->StaticFriction, body->DynamicFriction,
-                              body->Restitution);
-
-    // 6. Add Collider Component depending on shape
-    if (body->Shape.type == CollisionType::AABB)
+    if (const size_t *idxPtr = m_VeloxToIndex.Find(veloxEntityID))
     {
-        float width = body->Shape.aabb.max.x - body->Shape.aabb.min.x;
-        float height = body->Shape.aabb.max.y - body->Shape.aabb.min.y;
-        Velox_AddBoxCollider((VeloxWorld *)m_VeloxWorld, id, width, height);
-    }
-    else if (body->Shape.type == CollisionType::Circle)
-    {
-        Velox_AddCircleCollider((VeloxWorld *)m_VeloxWorld, id, body->Shape.circle.radius);
-    }
-    else if (body->Shape.type == CollisionType::Triangle)
-    {
-        float verticesX[3] = {body->Shape.triangle.points[0].x, body->Shape.triangle.points[1].x,
-                              body->Shape.triangle.points[2].x};
-        float verticesY[3] = {body->Shape.triangle.points[0].y, body->Shape.triangle.points[1].y,
-                              body->Shape.triangle.points[2].y};
-        Velox_AddPolygonCollider((VeloxWorld *)m_VeloxWorld, id, verticesX, verticesY, 3);
-    }
-    else if (body->Shape.type == CollisionType::Polygon)
-    {
-        TEArray<float> verticesX;
-        TEArray<float> verticesY;
-        for (const auto &pt : body->Shape.polygon.points)
+        const size_t idx = *idxPtr;
+        const size_t lastIdx = m_Bodies.Num() - 1;
+        if (m_Bodies[idx].OwnerEntityID != 0)
+            m_EntityToVelox.Remove(m_Bodies[idx].OwnerEntityID);
+
+        if (idx != lastIdx)
         {
-            verticesX.Add(pt.x);
-            verticesY.Add(pt.y);
+            m_Bodies[idx] = TEMove(m_Bodies[lastIdx]);
+            if (m_Bodies[idx].m_VeloxEntityID != 0)
+                m_VeloxToIndex[m_Bodies[idx].m_VeloxEntityID] = idx;
         }
-        if (!verticesX.IsEmpty())
-        {
-            Velox_AddPolygonCollider((VeloxWorld *)m_VeloxWorld, id, verticesX.Data(), verticesY.Data(),
-                                     (int)verticesX.Size());
-        }
+        m_Bodies.PopBack();
+        m_VeloxToIndex.Remove(veloxEntityID);
     }
-    else
+
+    if (m_VeloxWorld)
     {
-        // Default to a fallback box collider if none defined
-        Velox_AddBoxCollider((VeloxWorld *)m_VeloxWorld, id, 50.0f, 50.0f);
+        Velox_DestroyEntity((VeloxWorld *)m_VeloxWorld, veloxEntityID);
     }
 }
 
-void PhysicsWorld::RemoveBody(RigidBody *body)
+RigidBody *PhysicsWorld::GetBody(uint32 veloxEntityID)
 {
-    m_Bodies.Remove(body);
-
-    if (m_VeloxWorld && body->m_VeloxEntityID != 0)
+    if (const size_t *idxPtr = m_VeloxToIndex.Find(veloxEntityID))
     {
-        Velox_DestroyEntity((VeloxWorld *)m_VeloxWorld, body->m_VeloxEntityID);
-        body->m_VeloxEntityID = 0;
+        if (*idxPtr < m_Bodies.Num())
+            return &m_Bodies[*idxPtr];
+    }
+    return nullptr;
+}
+
+const RigidBody *PhysicsWorld::GetBody(uint32 veloxEntityID) const
+{
+    if (const size_t *idxPtr = m_VeloxToIndex.Find(veloxEntityID))
+    {
+        if (*idxPtr < m_Bodies.Num())
+            return &m_Bodies[*idxPtr];
+    }
+    return nullptr;
+}
+
+uint32 PhysicsWorld::FindBodyByEntity(uint64 ownerEntityID) const
+{
+    if (const uint32 *found = m_EntityToVelox.Find(ownerEntityID))
+        return *found;
+    return 0;
+}
+
+void PhysicsWorld::ApplyForce(uint32 veloxEntityID, const TEVector2 &force)
+{
+    if (RigidBody *body = GetBody(veloxEntityID))
+    {
+        body->ApplyForce(force);
     }
 }
 
 void PhysicsWorld::Step(float dt)
 {
+    TE_PROFILE_CATEGORY("Physics", "PhysicsWorld::Step");
     if (!m_VeloxWorld)
         return;
-
-    StackProfileScope scope("PhysicsWorld::Step", sizeof(PhysicsWorld) + sizeof(dt));
 
     TETimePoint startTime = TETimePoint::Now();
 
     // 1. Sync manual forces/velocities for dynamic bodies
-    for (auto *body : m_Bodies)
+    for (size_t i = 0; i < m_Bodies.Num(); ++i)
     {
-        if (body->m_VeloxEntityID != 0 && !body->IsStatic && (body->Force.x != 0.0f || body->Force.y != 0.0f))
+        RigidBody &body = m_Bodies[i];
+        if (body.m_VeloxEntityID != 0 && !body.IsStatic && (body.Force.x != 0.0f || body.Force.y != 0.0f))
         {
-            if (body->Mass > 0.0f)
+            if (body.Mass > 0.0f)
             {
-                body->Velocity += (body->Force / body->Mass) * dt;
-                Velox_SetVelocity((VeloxWorld *)m_VeloxWorld, body->m_VeloxEntityID, body->Velocity.x,
-                                  body->Velocity.y);
+                body.Velocity += (body.Force / body.Mass) * dt;
+                Velox_SetVelocity((VeloxWorld *)m_VeloxWorld, body.m_VeloxEntityID,
+                                  body.Velocity.x * kVeloxPixelsPerMeter, body.Velocity.y * kVeloxPixelsPerMeter);
             }
-            body->Force = {0.0f, 0.0f};
+            body.Force = {0.0f, 0.0f};
         }
     }
 
-    // 2. Step Velox Simulation
-    Velox_Step((VeloxWorld *)m_VeloxWorld, dt);
-
-    // 3. Query simulated results back to RigidBody structures
-    for (auto *body : m_Bodies)
+    // 2. Step Velox Simulation (on dedicated PhysicsThread when active)
+    if (TaskSystem::IsPhysicsThreadRunning())
     {
-        if (body->m_VeloxEntityID != 0 && !body->IsStatic)
+        TaskSystem::ExecuteOnPhysicsThreadBlocking([this, dt]() { Velox_Step((VeloxWorld *)m_VeloxWorld, dt); });
+    }
+    else
+    {
+        Velox_Step((VeloxWorld *)m_VeloxWorld, dt);
+    }
+
+    // 3. Query simulated results back to contiguous RigidBody value storage
+    for (size_t i = 0; i < m_Bodies.Num(); ++i)
+    {
+        RigidBody &body = m_Bodies[i];
+        if (body.m_VeloxEntityID != 0 && !body.IsStatic)
         {
-            bool sleeping = Velox_IsSleeping((VeloxWorld *)m_VeloxWorld, body->m_VeloxEntityID);
-            if (!sleeping || !body->IsSleeping)
+            bool sleeping = Velox_IsSleeping((VeloxWorld *)m_VeloxWorld, body.m_VeloxEntityID);
+            if (!sleeping || !body.IsSleeping)
             {
                 float x = 0.0f, y = 0.0f, rot = 0.0f;
-                Velox_GetPosition((VeloxWorld *)m_VeloxWorld, body->m_VeloxEntityID, &x, &y, &rot);
-                body->Position = {x, y};
-                body->Rotation = rot;
+                Velox_GetPosition((VeloxWorld *)m_VeloxWorld, body.m_VeloxEntityID, &x, &y, &rot);
+                body.Position = {x * kVeloxMetersPerPixel, y * kVeloxMetersPerPixel};
+                body.Rotation = rot;
 
                 float vx = 0.0f, vy = 0.0f, angVel = 0.0f;
-                Velox_GetVelocity((VeloxWorld *)m_VeloxWorld, body->m_VeloxEntityID, &vx, &vy, &angVel);
-                body->Velocity = {vx, vy};
-                body->AngularVelocity = angVel;
+                Velox_GetVelocity((VeloxWorld *)m_VeloxWorld, body.m_VeloxEntityID, &vx, &vy, &angVel);
+                body.Velocity = {vx * kVeloxMetersPerPixel, vy * kVeloxMetersPerPixel};
+                body.AngularVelocity = angVel;
             }
-            body->IsSleeping = sleeping;
+            body.IsSleeping = sleeping;
         }
     }
 
     TETimePoint endTime = TETimePoint::Now();
     float durationMs = (endTime - startTime).AsMillisecondsF();
 
-    if (auto *profiler = ProfilingLayer::GetInstance())
-    {
-        profiler->RecordPhysicsTime(durationMs);
-    }
+    Instrumentor::Get().RecordPhysicsTime(durationMs);
 }
 
 void PhysicsWorld::ResolveCollisions()
@@ -169,28 +254,44 @@ void PhysicsWorld::SetGravity(const TEVector2 &gravity)
     m_Gravity = gravity;
     if (m_VeloxWorld)
     {
-        Velox_SetGravity((VeloxWorld *)m_VeloxWorld, m_Gravity.x, m_Gravity.y);
+        Velox_SetGravity((VeloxWorld *)m_VeloxWorld, m_Gravity.x * kVeloxPixelsPerMeter,
+                         m_Gravity.y * kVeloxPixelsPerMeter);
     }
 }
 
 void PhysicsWorld::SetBodyTransform(uint32_t veloxEntityID, const TEVector2 &position, float rotationRadians)
 {
+    if (RigidBody *body = GetBody(veloxEntityID))
+    {
+        body->Position = position;
+        body->Rotation = rotationRadians;
+    }
     if (m_VeloxWorld && veloxEntityID != 0)
     {
-        Velox_SetTransform((VeloxWorld *)m_VeloxWorld, veloxEntityID, position.x, position.y, rotationRadians);
+        Velox_SetTransform((VeloxWorld *)m_VeloxWorld, veloxEntityID, position.x * kVeloxPixelsPerMeter,
+                           position.y * kVeloxPixelsPerMeter, rotationRadians);
     }
 }
 
 void PhysicsWorld::SetBodyVelocity(uint32_t veloxEntityID, const TEVector2 &velocity)
 {
+    if (RigidBody *body = GetBody(veloxEntityID))
+    {
+        body->Velocity = velocity;
+    }
     if (m_VeloxWorld && veloxEntityID != 0)
     {
-        Velox_SetVelocity((VeloxWorld *)m_VeloxWorld, veloxEntityID, velocity.x, velocity.y);
+        Velox_SetVelocity((VeloxWorld *)m_VeloxWorld, veloxEntityID, velocity.x * kVeloxPixelsPerMeter,
+                          velocity.y * kVeloxPixelsPerMeter);
     }
 }
 
 void PhysicsWorld::SetBodyFixedRotation(uint32_t veloxEntityID, bool fixedRotation)
 {
+    if (RigidBody *body = GetBody(veloxEntityID))
+    {
+        body->FixedRotation = fixedRotation;
+    }
     if (m_VeloxWorld && veloxEntityID != 0)
     {
         Velox_SetFixedRotation((VeloxWorld *)m_VeloxWorld, veloxEntityID, fixedRotation);
@@ -206,9 +307,7 @@ TEArray<uint64_t> PhysicsWorld::OverlapBox(const TEVector2 &center, const TEVect
 
     for (size_t i = 0; i < m_Bodies.Num(); ++i)
     {
-        const RigidBody *body = m_Bodies[i];
-        if (!body)
-            continue;
+        const RigidBody *body = &m_Bodies[i];
 
         const uint64_t entityId = (body->OwnerEntityID != 0) ? body->OwnerEntityID : body->m_VeloxEntityID;
         if (ignoreEntityID != 0 && entityId == ignoreEntityID)
@@ -564,15 +663,12 @@ TEArray<TESpatialHitResult> PhysicsWorld::MultiSweepLine(const TEVector2 &start,
 
     for (size_t bIdx = 0; bIdx < m_Bodies.Num(); ++bIdx)
     {
-        RigidBody *body = m_Bodies[bIdx];
-        if (!body)
-            continue;
+        const RigidBody *body = &m_Bodies[bIdx];
 
         TESpatialHitResult hit;
         hit.EntityID = (body->OwnerEntityID != 0) ? static_cast<uint32_t>(body->OwnerEntityID) : body->m_VeloxEntityID;
         hit.EntityName = body->EntityName;
         hit.EntityTag = body->EntityTag;
-        hit.Component = body->Component;
         const auto &s = body->Shape;
 
         if (s.type == CollisionType::Circle)
@@ -647,15 +743,12 @@ TEArray<TESpatialHitResult> PhysicsWorld::MultiSweepCircle(const TEVector2 &star
 
     for (size_t bIdx = 0; bIdx < m_Bodies.Num(); ++bIdx)
     {
-        RigidBody *body = m_Bodies[bIdx];
-        if (!body)
-            continue;
+        const RigidBody *body = &m_Bodies[bIdx];
 
         TESpatialHitResult hit;
         hit.EntityID = (body->OwnerEntityID != 0) ? static_cast<uint32_t>(body->OwnerEntityID) : body->m_VeloxEntityID;
         hit.EntityName = body->EntityName;
         hit.EntityTag = body->EntityTag;
-        hit.Component = body->Component;
         const auto &s = body->Shape;
 
         if (s.type == CollisionType::Circle)
@@ -759,15 +852,12 @@ TEArray<TESpatialHitResult> PhysicsWorld::MultiSweepBox(const TEVector2 &start, 
 
     for (size_t bIdx = 0; bIdx < m_Bodies.Num(); ++bIdx)
     {
-        RigidBody *body = m_Bodies[bIdx];
-        if (!body)
-            continue;
+        const RigidBody *body = &m_Bodies[bIdx];
 
         TESpatialHitResult hit;
         hit.EntityID = (body->OwnerEntityID != 0) ? static_cast<uint32_t>(body->OwnerEntityID) : body->m_VeloxEntityID;
         hit.EntityName = body->EntityName;
         hit.EntityTag = body->EntityTag;
-        hit.Component = body->Component;
         const auto &s = body->Shape;
         float minT = 2.0f;
         TEVector2 bestNorm;
@@ -905,15 +995,12 @@ TEArray<TESpatialHitResult> PhysicsWorld::MultiSweepCustom(const TEVector2 &star
 
     for (size_t bIdx = 0; bIdx < m_Bodies.Num(); ++bIdx)
     {
-        RigidBody *body = m_Bodies[bIdx];
-        if (!body)
-            continue;
+        const RigidBody *body = &m_Bodies[bIdx];
 
         TESpatialHitResult hit;
         hit.EntityID = (body->OwnerEntityID != 0) ? static_cast<uint32_t>(body->OwnerEntityID) : body->m_VeloxEntityID;
         hit.EntityName = body->EntityName;
         hit.EntityTag = body->EntityTag;
-        hit.Component = body->Component;
         float minT = 2.0f;
         TEVector2 bestNorm;
 
@@ -977,4 +1064,114 @@ TEArray<TESpatialHitResult> PhysicsWorld::MultiSweepCustom(const TEVector2 &star
     hits.SortBy([](const TESpatialHitResult &a, const TESpatialHitResult &b) { return a.Fraction < b.Fraction; });
 
     return hits;
+}
+
+void PhysicsWorld::SetCollisionBeginCallback(PhysicsCollisionCallback callback, void *userData)
+{
+    m_CollisionBeginCallback = callback;
+    m_CollisionBeginUserData = userData;
+    if (!m_VeloxWorld)
+        return;
+
+    if (!callback)
+    {
+        Velox_SetCollisionBeginCallback((VeloxWorld *)m_VeloxWorld, nullptr, nullptr);
+        return;
+    }
+
+    auto trampoline = [](Velox::EntityID entityA, Velox::EntityID entityB, float normalX, float normalY, void *ud)
+    {
+        PhysicsWorld *self = static_cast<PhysicsWorld *>(ud);
+        if (self && self->m_CollisionBeginCallback)
+            self->m_CollisionBeginCallback(entityA, entityB, TEVector2(normalX, normalY),
+                                           self->m_CollisionBeginUserData);
+    };
+    Velox_SetCollisionBeginCallback((VeloxWorld *)m_VeloxWorld, trampoline, this);
+}
+
+uint32 PhysicsWorld::AddChainColliderBody(const TEVector2 &position, const TEArray<TEVector2> &points,
+                                          float restitution, float friction)
+{
+    if (!m_VeloxWorld || points.Num() < 2)
+        return 0;
+
+    uint32 id = Velox_CreateEntity((VeloxWorld *)m_VeloxWorld);
+    Velox_AddTransform((VeloxWorld *)m_VeloxWorld, id, position.x * kVeloxPixelsPerMeter,
+                       position.y * kVeloxPixelsPerMeter, 0.0f);
+    Velox_AddRigidBody((VeloxWorld *)m_VeloxWorld, id, 0.0f, true);
+    Velox_AddPhysicalMaterial((VeloxWorld *)m_VeloxWorld, id, friction, friction, restitution);
+
+    TEArray<float> px;
+    TEArray<float> py;
+    px.Resize(points.Num());
+    py.Resize(points.Num());
+    for (size_t i = 0; i < points.Num(); ++i)
+    {
+        px[i] = points[i].x * kVeloxPixelsPerMeter;
+        py[i] = points[i].y * kVeloxPixelsPerMeter;
+    }
+    Velox_AddChainCollider((VeloxWorld *)m_VeloxWorld, id, px.Data(), py.Data(), static_cast<int>(points.Num()));
+    return id;
+}
+
+uint32 PhysicsWorld::AddForceFieldPoint(const TEVector2 &position, int type, float strength, float radius)
+{
+    if (!m_VeloxWorld || radius <= 0.0f)
+        return 0;
+
+    uint32 id = Velox_CreateEntity((VeloxWorld *)m_VeloxWorld);
+    Velox_AddTransform((VeloxWorld *)m_VeloxWorld, id, position.x * kVeloxPixelsPerMeter,
+                       position.y * kVeloxPixelsPerMeter, 0.0f);
+    Velox_AddForceField((VeloxWorld *)m_VeloxWorld, id, type, strength * kVeloxPixelsPerMeter,
+                        radius * kVeloxPixelsPerMeter);
+    return id;
+}
+
+uint32 PhysicsWorld::AddCircleParticleBody(const TEVector2 &position, const TEVector2 &velocity, float radius,
+                                           float mass, float linearDamping, float restitution, float friction)
+{
+    if (!m_VeloxWorld)
+        return 0;
+
+    uint32 id = Velox_CreateEntity((VeloxWorld *)m_VeloxWorld);
+    Velox_AddTransform((VeloxWorld *)m_VeloxWorld, id, position.x * kVeloxPixelsPerMeter,
+                       position.y * kVeloxPixelsPerMeter, 0.0f);
+    Velox_AddRigidBody((VeloxWorld *)m_VeloxWorld, id, Max(0.01f, mass), false);
+    Velox_AddMovement((VeloxWorld *)m_VeloxWorld, id);
+    Velox_SetVelocity((VeloxWorld *)m_VeloxWorld, id, velocity.x * kVeloxPixelsPerMeter,
+                      velocity.y * kVeloxPixelsPerMeter);
+    Velox_SetDamping((VeloxWorld *)m_VeloxWorld, id, Max(0.0f, linearDamping), 0.1f);
+    Velox_AddPhysicalMaterial((VeloxWorld *)m_VeloxWorld, id, friction, friction, Clamp(restitution, 0.0f, 1.0f));
+    Velox_AddCircleCollider((VeloxWorld *)m_VeloxWorld, id, Max(0.005f, radius) * kVeloxPixelsPerMeter);
+    Velox_WakeBody((VeloxWorld *)m_VeloxWorld, id);
+    return id;
+}
+
+bool PhysicsWorld::GetRawBodyState(uint32 bodyID, TEVector2 &outPosition, TEVector2 &outVelocity) const
+{
+    if (!m_VeloxWorld || bodyID == 0)
+        return false;
+
+    float x = 0.0f, y = 0.0f, rot = 0.0f;
+    Velox_GetPosition((VeloxWorld *)m_VeloxWorld, bodyID, &x, &y, &rot);
+    float vx = 0.0f, vy = 0.0f, av = 0.0f;
+    Velox_GetVelocity((VeloxWorld *)m_VeloxWorld, bodyID, &vx, &vy, &av);
+    outPosition = {x * kVeloxMetersPerPixel, y * kVeloxMetersPerPixel};
+    outVelocity = {vx * kVeloxMetersPerPixel, vy * kVeloxMetersPerPixel};
+    return true;
+}
+
+void PhysicsWorld::SetRawBodyVelocity(uint32 bodyID, const TEVector2 &velocity)
+{
+    if (!m_VeloxWorld || bodyID == 0)
+        return;
+    Velox_SetVelocity((VeloxWorld *)m_VeloxWorld, bodyID, velocity.x * kVeloxPixelsPerMeter,
+                      velocity.y * kVeloxPixelsPerMeter);
+}
+
+void PhysicsWorld::RemoveRawBody(uint32 bodyID)
+{
+    if (!m_VeloxWorld || bodyID == 0)
+        return;
+    Velox_DestroyEntity((VeloxWorld *)m_VeloxWorld, bodyID);
 }

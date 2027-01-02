@@ -4,31 +4,31 @@
 #include "../Core/BoneHierarchy.hpp"
 #include "../Core/IKConstraint.hpp"
 #include "../Core/SkinTable.hpp"
-#include "Asset.hpp"
+#include "EngineTypes/TEString.hpp"
+#include "EngineTypes/SmartPointers.hpp"
 
 TE_CLASS()
-class SkeletalDataAsset : public Asset
+class SkeletalDataAsset
 {
 public:
     GENERATED_BODY(SkeletalDataAsset)
 
     SkeletalDataAsset();
-    virtual ~SkeletalDataAsset() = default;
+    ~SkeletalDataAsset() = default;
 
-    virtual AssetHandle GetHandle() const override { return m_Handle; }
-    virtual const TEString &GetType() const override { return m_AssetTypeName; }
-    virtual const TEString &GetName() const override { return m_Name; }
-    virtual const TEString &GetHoverDescription() const override { return m_Description; }
+    const TEString &GetType() const { return m_AssetTypeName; }
+    const TEString &GetName() const { return m_Name; }
+    const TEString &GetHoverDescription() const { return m_Description; }
 
-    virtual TEString GetDefaultIconPath() const override
+    TEString GetDefaultIconPath() const
     {
         return "Plugins/Experimental/Skeletal2DPlugin/Resources/Icons/PluginIcon.png";
     }
 
-    virtual TERef<Asset> Clone() const override;
-    virtual bool LoadFromFile(const TEString &path) override;
-    virtual bool SaveToFile(const TEString &path) override;
-    virtual void OnContentBrowserCreate(const TEString &path) override;
+    TERef<SkeletalDataAsset> Clone() const;
+    bool LoadFromFile(const TEString &path);
+    bool SaveToFile(const TEString &path);
+    void OnContentBrowserCreate(const TEString &path);
 
     // Rig Data
     BoneHierarchy &GetHierarchy() { return m_Hierarchy; }
@@ -58,18 +58,16 @@ public:
     const TEMap<TEString, TERef<AnimationClip>> &GetAnimations() const { return m_Animations; }
 
     void SetName(const TEString &name) { m_Name = name; }
-    void SetHandle(AssetHandle handle) { m_Handle = handle; }
     const TEString &GetSourcePath() const { return m_SourcePath; }
     void SetSourcePath(const TEString &path) { m_SourcePath = path; }
 
     static TEString BuildDefaultTemplateJson(const TEString &name);
 
 private:
-    AssetHandle m_Handle = 0;
     TEString m_Name = "NewSkeleton";
     TEString m_SourcePath;
     TEString m_AssetTypeName = "SkeletalData";
-    TEString m_Description = "TimeEngine Native 2D Skeletal Animation & Rig (.teskeleton)";
+    TEString m_Description = "TimeEngine Native 2D Skeletal Animation & Rig (.teasset)";
 
     BoneHierarchy m_Hierarchy;
     SkinData m_DefaultSkin;

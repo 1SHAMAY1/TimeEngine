@@ -17,7 +17,7 @@ TE_TEST_CASE(TScriptGameplayIntegration, TransformDirectMutationViaScript)
     tc->Transform.Position = TEVector(0.0f, 0.0f, 0.0f);
 
     TEString scriptCode = R"(
-        class PlayerMovement : TComponent
+        class PlayerMovement
             on_update(float dt) {
                 transform.position.x += 100.0 * dt
                 transform.position.y += 50.0 * dt
@@ -28,7 +28,7 @@ TE_TEST_CASE(TScriptGameplayIntegration, TransformDirectMutationViaScript)
     TE_CHECK(asset.ASTValid);
 
     TScriptInterpreter interpreter;
-    interpreter.LoadProgram(asset.CachedAST);
+    interpreter.LoadProgram(asset.GetSharedAST());
     interpreter.BindEntity(entity.GetID(), scene);
 
     interpreter.DispatchReady();
@@ -57,7 +57,7 @@ TE_TEST_CASE(TScriptGameplayIntegration, SpawningAndFindingEntitiesViaScript)
     Entity spawner = scene->CreateEntity("Spawner");
 
     TEString scriptCode = R"(
-        class SpawnerScript : TComponent
+        class SpawnerScript
             on_ready() {
                 var found = GameplayUtils.FindEntity(scene, "TargetPlayer")
                 if (found.is_valid) {
@@ -70,28 +70,28 @@ TE_TEST_CASE(TScriptGameplayIntegration, SpawningAndFindingEntitiesViaScript)
     TE_CHECK(asset.ASTValid);
 
     TScriptInterpreter interpreter;
-    interpreter.LoadProgram(asset.CachedAST);
+    interpreter.LoadProgram(asset.GetSharedAST());
     interpreter.BindEntity(spawner.GetID(), scene);
 
-    size_t countBefore = scene->GetEntityManager().GetAliveEntities().Num();
+    size_t countBefore = scene->GetEntityManager().GetAliveCount();
     interpreter.DispatchReady();
-    size_t countAfter = scene->GetEntityManager().GetAliveEntities().Num();
+    size_t countAfter = scene->GetEntityManager().GetAliveCount();
 
     // Spawner should have spawned Bullet, increasing alive count by 1
     TE_CHECK_EQ(countAfter, countBefore + 1);
 
     Entity bullet;
-    for (EntityID id : scene->GetEntityManager().GetAliveEntities())
-    {
-        if (id == player.GetID() || id == spawner.GetID())
-            continue;
-        auto *tc = scene->GetEntityManager().GetComponent<TransformComponent>(id);
-        if (tc && tc->Transform.Position.x == 150.0f && tc->Transform.Position.y == 75.0f)
+    scene->GetEntityManager().ForEachAliveEntity(
+        [&](EntityID id)
         {
-            bullet = Entity(id, &scene->GetEntityManager());
-            break;
-        }
-    }
+            if (bullet.IsValid() || id == player.GetID() || id == spawner.GetID())
+                return;
+            auto *tc = scene->GetEntityManager().GetComponent<TransformComponent>(id);
+            if (tc && tc->Transform.Position.x == 150.0f && tc->Transform.Position.y == 75.0f)
+            {
+                bullet = Entity(id, &scene->GetEntityManager());
+            }
+        });
     TE_CHECK(bullet.IsValid());
     auto *bulletTC = bullet.GetComponent<TransformComponent>();
     TE_CHECK(bulletTC != nullptr);

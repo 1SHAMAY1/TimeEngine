@@ -9,7 +9,7 @@
 class SkeletalAnimationGameplayLib : public TFunctionLibrary
 {
 public:
-    inline static const TEString StaticClassName = "SkeletalAnimationGameplayLib";
+    inline static const TEStringView StaticClassName = "SkeletalAnimationGameplayLib";
 
     static bool PlayAnimation(Entity entity, const TEString &animName, bool loop = true, float crossfade = 0.2f,
                               int track = 0);

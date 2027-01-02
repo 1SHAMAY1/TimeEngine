@@ -1,29 +1,34 @@
 #pragma once
-#include "Editor/Panels/IEditorPanel.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "Widgets/UICodeEdit.hpp"
 
 class Scene;
 
-class TE_API ViewportPanel : public IEditorPanel
+class TE_API ViewportPanel
 {
 public:
-    ViewportPanel() : IEditorPanel("Viewport") { m_SceneScriptEditor.SetLanguage(ECodeLanguage::TScript); }
-    TEString GetID() const override { return "Viewport"; }
-    TEString GetTitle() const override { return "Viewport"; }
-    bool IsWindowMenuExposed() const override { return false; }
-    bool IsDefaultOpen() const override { return true; }
-    EDockLocation GetDefaultDockLocation() const override { return EDockLocation::Center; }
-    int GetDefaultDockPriority() const override { return 0; }
-    void OnTimeGUIRender(TERef<EditorLayer> editor) override;
-    bool OnShortcut(const TEString &shortcutId, TERef<EditorLayer> editor) override;
+    ViewportPanel() { m_SceneScriptEditor.SetLanguage(ECodeLanguage::TScript); }
+    TEString GetID() const { return "Viewport"; }
+    TEString GetTitle() const { return "Viewport"; }
+    bool IsVisible() const { return m_Visible; }
+    void SetVisible(bool visible) { m_Visible = visible; }
+    bool IsWindowMenuExposed() const { return false; }
+    bool IsDefaultOpen() const { return true; }
+    EEditorDockSlot GetDefaultDockLocation() const { return EEditorDockSlot::Center; }
+    int GetDefaultDockPriority() const { return 0; }
+    void OnTimeGUIRender(TERef<EditorLayer> editor);
+    bool OnShortcut(const TEString &shortcutId, TERef<EditorLayer> editor);
 
     bool IsScriptSplitViewOpen() const { return m_ScriptSplitViewOpen; }
     void SetScriptSplitViewOpen(bool open) { m_ScriptSplitViewOpen = open; }
     void ToggleScriptSplitView() { m_ScriptSplitViewOpen = !m_ScriptSplitViewOpen; }
 
+    static bool ReadViewportPixels(TERef<EditorLayer> editor, TEArray<uint8> &outRGBA, uint32_t &outWidth,
+                                   uint32_t &outHeight);
     bool CaptureViewportToPNG(TERef<EditorLayer> editor, const TEString &outputPath) const;
 
 private:
+    bool m_Visible = true;
     bool m_ScriptSplitViewOpen = false;
     bool m_ScriptSourceInitialized = false;
     bool m_ScriptDirty = false;

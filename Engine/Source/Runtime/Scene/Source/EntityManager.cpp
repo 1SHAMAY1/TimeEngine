@@ -1,15 +1,12 @@
 #include "PreRequisites.h"
 #include "EntityManager.hpp"
-#include "TComponent.hpp"
 #include "TransformComponent.hpp"
 #include "ECS/ScriptComponent.hpp"
 #include "Reflection/TEReflection.hpp"
 
-Entity TComponent::GetOwnerEntity() const { return Entity((EntityID)Owner, Manager); }
-
 EntityManager::EntityManager()
 {
-    TEBitSet<MaxComponentTypes> emptyMask;
+    ComponentMask emptyMask;
     TEArray<ComponentTypeInfo> emptyTypes;
     m_Archetypes.Add(Archetype(emptyMask, emptyTypes));
     m_MaskToArchetype[emptyMask] = 0;
@@ -17,126 +14,138 @@ EntityManager::EntityManager()
 
 Entity EntityManager::CreateEntity()
 {
-    EntityID id = m_NextEntityID++;
-    m_AliveEntities.Add(id);
-
-    size_t row = m_Archetypes[0].AddEntity(id);
-    m_EntityLocations[id] = {0, row};
-
+    EntityID id = m_SlotTable.Allocate(0, 0, 0);
+    ChunkLocation loc = m_Archetypes[0].AddEntity(id);
+    m_SlotTable.UpdateLocation(id, 0, loc.ChunkIndex, loc.Row);
     return Entity(id, this);
 }
 
 Entity EntityManager::CreateEntityWithID(EntityID id)
 {
-    if (IsValid(id))
-        return CreateEntity();
-
-    if (id >= m_NextEntityID)
-        m_NextEntityID = id + 1;
-
-    m_AliveEntities.Add(id);
-
-    size_t row = m_Archetypes[0].AddEntity(id);
-    m_EntityLocations[id] = {0, row};
-
-    return Entity(id, this);
+    EntityID assigned = m_SlotTable.AllocateWithID(id, 0, 0, 0);
+    ChunkLocation loc = m_Archetypes[0].AddEntity(assigned);
+    m_SlotTable.UpdateLocation(assigned, 0, loc.ChunkIndex, loc.Row);
+    return Entity(assigned, this);
 }
 
 void EntityManager::DestroyEntity(Entity entity)
 {
     EntityID id = entity.GetID();
-    if (!IsValid(id))
+    const EntitySlot *slotPtr = m_SlotTable.GetSlot(id);
+    if (!slotPtr)
         return;
 
-    m_AliveEntities.Remove(id);
-    const EntityLocation *locPtr = m_EntityLocations.Find(id);
-    if (locPtr)
+    const uint32 archIdx = slotPtr->ArchetypeIndex;
+    const uint32 chunkIdx = slotPtr->ChunkIndex;
+    const uint32 row = slotPtr->Row;
+
+    EntityID movedEntity = m_Archetypes[archIdx].RemoveEntitySwapLast(chunkIdx, row);
+    if (movedEntity != NullEntity)
     {
-        EntityLocation loc = *locPtr;
-        EntityID movedEntity = m_Archetypes[loc.ArchetypeIndex].RemoveEntitySwapLast(loc.Row);
-        if (movedEntity != NullEntity)
-        {
-            m_EntityLocations[movedEntity].Row = loc.Row;
-        }
-        m_EntityLocations.Remove(id);
+        m_SlotTable.UpdateLocation(movedEntity, archIdx, chunkIdx, row);
     }
+
+    m_SlotTable.Free(id);
 }
 
 void EntityManager::RemoveAllComponents(EntityID entityID)
 {
-    if (!IsValid(entityID))
-        return;
-
-    const EntityLocation *locPtr = m_EntityLocations.Find(entityID);
-    if (!locPtr || locPtr->ArchetypeIndex == 0)
+    const EntitySlot *slotPtr = m_SlotTable.GetSlot(entityID);
+    if (!slotPtr || slotPtr->ArchetypeIndex == 0)
         return;
 
     MoveEntity(entityID, 0);
 }
 
-void EntityManager::RemoveComponentInstance(EntityID entityID, TComponent *instance)
+void EntityManager::GetAllComponentIDs(EntityID entityID, TEArray<ComponentID> &outIDs) const
 {
-    if (!instance || !IsValid(entityID))
+    outIDs.Clear();
+    const EntitySlot *slot = m_SlotTable.GetSlot(entityID);
+    if (!slot || slot->ArchetypeIndex >= m_Archetypes.Num())
         return;
 
-    const EntityLocation *locPtr = m_EntityLocations.Find(entityID);
-    if (!locPtr)
-        return;
-
-    EntityLocation loc = *locPtr;
-    Archetype &arch = m_Archetypes[loc.ArchetypeIndex];
-
-    for (const auto &typeInfo : arch.GetTypeInfos())
+    const auto &typeInfos = m_Archetypes[slot->ArchetypeIndex].GetTypeInfos();
+    outIDs.Reserve(typeInfos.Num());
+    for (size_t i = 0; i < typeInfos.Num(); ++i)
     {
-        void *compPtr = arch.GetComponentRaw(typeInfo.ID, loc.Row);
-        if (compPtr == static_cast<void *>(instance))
-        {
-            TEBitSet<MaxComponentTypes> newMask = arch.GetMask();
-            newMask.Reset(typeInfo.ID);
-
-            TEArray<ComponentTypeInfo> newTypes;
-            for (const auto &t : arch.GetTypeInfos())
-            {
-                if (t.ID != typeInfo.ID)
-                    newTypes.Add(t);
-            }
-
-            size_t targetIdx = GetOrCreateArchetype(newMask, newTypes);
-            MoveEntity(entityID, targetIdx);
-            break;
-        }
+        outIDs.Add(typeInfos[i].ID);
     }
 }
 
-TEArray<TComponent *> EntityManager::GetAllComponents(EntityID entityID) const
+void *EntityManager::GetComponentRaw(EntityID entityID, ComponentID compID)
 {
-    TEArray<TComponent *> results;
-    const EntityLocation *locPtr = m_EntityLocations.Find(entityID);
-    if (!locPtr)
-        return results;
+    const EntitySlot *slot = m_SlotTable.GetSlot(entityID);
+    if (!slot || slot->ArchetypeIndex >= m_Archetypes.Num())
+        return nullptr;
 
-    const EntityLocation &loc = *locPtr;
-    if (loc.ArchetypeIndex >= m_Archetypes.Num())
-        return results;
-
-    const auto &arch = m_Archetypes[loc.ArchetypeIndex];
-    for (const auto &typeInfo : arch.GetTypeInfos())
-    {
-        void *raw = const_cast<Archetype &>(arch).GetComponentRaw(typeInfo.ID, loc.Row);
-        if (raw)
-        {
-            results.Add(static_cast<TComponent *>(raw));
-        }
-    }
-    return results;
+    return m_Archetypes[slot->ArchetypeIndex].GetComponentRaw(compID, slot->ChunkIndex, slot->Row);
 }
 
-TEArray<Archetype *> EntityManager::GetArchetypesMatching(const TEBitSet<MaxComponentTypes> &mask)
+const void *EntityManager::GetComponentRaw(EntityID entityID, ComponentID compID) const
+{
+    const EntitySlot *slot = m_SlotTable.GetSlot(entityID);
+    if (!slot || slot->ArchetypeIndex >= m_Archetypes.Num())
+        return nullptr;
+
+    return m_Archetypes[slot->ArchetypeIndex].GetComponentRaw(compID, slot->ChunkIndex, slot->Row);
+}
+
+void *EntityManager::AddComponentByID(EntityID entityID, ComponentID compID)
+{
+    const EntitySlot *slot = m_SlotTable.GetSlot(entityID);
+    if (!slot || slot->ArchetypeIndex >= m_Archetypes.Num())
+        return nullptr;
+
+    const uint32 srcArchIdx = slot->ArchetypeIndex;
+    if (m_Archetypes[srcArchIdx].HasComponent(compID))
+    {
+        return m_Archetypes[srcArchIdx].GetComponentRaw(compID, slot->ChunkIndex, slot->Row);
+    }
+
+    const ComponentTypeInfo *info = m_RegisteredTypeInfos.Find(compID);
+    if (!info)
+        return nullptr;
+
+    size_t targetArchIdx = ResolveAddArchetype(srcArchIdx, compID, *info);
+    MoveEntity(entityID, targetArchIdx);
+
+    const EntitySlot *newSlot = m_SlotTable.GetSlot(entityID);
+    if (!newSlot)
+        return nullptr;
+    return m_Archetypes[newSlot->ArchetypeIndex].GetComponentRaw(compID, newSlot->ChunkIndex, newSlot->Row);
+}
+
+void EntityManager::RemoveComponentByID(EntityID entityID, ComponentID compID)
+{
+    const EntitySlot *slot = m_SlotTable.GetSlot(entityID);
+    if (!slot || slot->ArchetypeIndex >= m_Archetypes.Num())
+        return;
+
+    const uint32 srcArchIdx = slot->ArchetypeIndex;
+    if (!m_Archetypes[srcArchIdx].HasComponent(compID))
+        return;
+
+    size_t targetArchIdx = ResolveRemoveArchetype(srcArchIdx, compID);
+    MoveEntity(entityID, targetArchIdx);
+}
+
+void EntityManager::RegisterComponentTypeInfo(const ComponentTypeInfo &info)
+{
+    if (info.ID != NullComponentID)
+        m_RegisteredTypeInfos[info.ID] = info;
+}
+
+const ComponentTypeInfo *EntityManager::FindComponentTypeInfo(ComponentID compID) const
+{
+    return m_RegisteredTypeInfos.Find(compID);
+}
+
+TEArray<Archetype *> EntityManager::GetArchetypesMatching(const ComponentMask &mask)
 {
     TEArray<Archetype *> matches;
     for (auto &arch : m_Archetypes)
     {
-        if ((arch.GetMask() & mask) == mask)
+        if (arch.GetMask().ContainsAll(mask))
         {
             matches.Add(&arch);
         }
@@ -144,8 +153,7 @@ TEArray<Archetype *> EntityManager::GetArchetypesMatching(const TEBitSet<MaxComp
     return matches;
 }
 
-size_t EntityManager::GetOrCreateArchetype(const TEBitSet<MaxComponentTypes> &mask,
-                                           const TEArray<ComponentTypeInfo> &typeInfos)
+size_t EntityManager::GetOrCreateArchetype(const ComponentMask &mask, const TEArray<ComponentTypeInfo> &typeInfos)
 {
     if (const size_t *found = m_MaskToArchetype.Find(mask))
     {
@@ -155,44 +163,94 @@ size_t EntityManager::GetOrCreateArchetype(const TEBitSet<MaxComponentTypes> &ma
     size_t newIdx = m_Archetypes.Num();
     m_Archetypes.Add(Archetype(mask, typeInfos));
     m_MaskToArchetype[mask] = newIdx;
+    ++m_ArchetypeVersion;
     return newIdx;
 }
 
-void EntityManager::MoveEntity(EntityID entityID, size_t targetArchetypeIndex)
+size_t EntityManager::ResolveAddArchetype(size_t srcArchIdx, ComponentID compID, const ComponentTypeInfo &info)
 {
-    const EntityLocation *locPtr = m_EntityLocations.Find(entityID);
-    if (!locPtr)
+    size_t edge = m_Archetypes[srcArchIdx].FindAddEdge(compID);
+    if (edge != static_cast<size_t>(-1))
+        return edge;
+
+    ComponentMask newMask = m_Archetypes[srcArchIdx].GetMask();
+    newMask.Set(compID);
+
+    TEArray<ComponentTypeInfo> newTypes = m_Archetypes[srcArchIdx].GetTypeInfos();
+    newTypes.Add(info);
+
+    size_t targetIdx = GetOrCreateArchetype(newMask, newTypes);
+    m_Archetypes[srcArchIdx].SetAddEdge(compID, targetIdx);
+    m_Archetypes[targetIdx].SetRemoveEdge(compID, srcArchIdx);
+    return targetIdx;
+}
+
+size_t EntityManager::ResolveRemoveArchetype(size_t srcArchIdx, ComponentID compID)
+{
+    size_t edge = m_Archetypes[srcArchIdx].FindRemoveEdge(compID);
+    if (edge != static_cast<size_t>(-1))
+        return edge;
+
+    ComponentMask newMask = m_Archetypes[srcArchIdx].GetMask();
+    newMask.Reset(compID);
+
+    TEArray<ComponentTypeInfo> newTypes;
+    const auto &srcTypes = m_Archetypes[srcArchIdx].GetTypeInfos();
+    newTypes.Reserve(srcTypes.Num());
+    for (size_t i = 0; i < srcTypes.Num(); ++i)
+    {
+        if (srcTypes[i].ID != compID)
+            newTypes.Add(srcTypes[i]);
+    }
+
+    size_t targetIdx = GetOrCreateArchetype(newMask, newTypes);
+    m_Archetypes[srcArchIdx].SetRemoveEdge(compID, targetIdx);
+    m_Archetypes[targetIdx].SetAddEdge(compID, srcArchIdx);
+    return targetIdx;
+}
+
+void EntityManager::MoveEntity(EntityID entityID, size_t targetArchetypeIndex, ComponentID skipConstructID)
+{
+    const EntitySlot *slotPtr = m_SlotTable.GetSlot(entityID);
+    if (!slotPtr)
         return;
 
-    EntityLocation srcLoc = *locPtr;
-    if (srcLoc.ArchetypeIndex == targetArchetypeIndex)
+    const uint32 srcArchIdx = slotPtr->ArchetypeIndex;
+    const uint32 srcChunkIdx = slotPtr->ChunkIndex;
+    const uint32 srcRow = slotPtr->Row;
+
+    if (srcArchIdx == targetArchetypeIndex)
         return;
 
-    Archetype &srcArch = m_Archetypes[srcLoc.ArchetypeIndex];
+    Archetype &srcArch = m_Archetypes[srcArchIdx];
     Archetype &dstArch = m_Archetypes[targetArchetypeIndex];
 
-    size_t dstRow = dstArch.AddEntity(entityID);
+    ChunkLocation dstLoc = dstArch.AddEntityUninitialized(entityID);
 
-    for (const auto &srcType : srcArch.GetTypeInfos())
+    const auto &dstTypes = dstArch.GetTypeInfos();
+    for (size_t i = 0; i < dstTypes.Num(); ++i)
     {
-        if (dstArch.HasComponent(srcType.ID))
+        const ComponentTypeInfo &dstType = dstTypes[i];
+        void *dstPtr = dstArch.GetComponentRaw(dstType.ID, dstLoc.ChunkIndex, dstLoc.Row);
+
+        if (srcArch.HasComponent(dstType.ID))
         {
-            void *srcPtr = srcArch.GetComponentRaw(srcType.ID, srcLoc.Row);
-            void *dstPtr = dstArch.GetComponentRaw(srcType.ID, dstRow);
-            if (srcType.MoveConstructFn)
-            {
-                srcType.MoveConstructFn(dstPtr, srcPtr);
-            }
+            void *srcPtr = srcArch.GetComponentRaw(dstType.ID, srcChunkIdx, srcRow);
+            dstType.MoveConstruct(dstPtr, srcPtr);
+        }
+        else if (dstType.ID != skipConstructID)
+        {
+            dstType.Construct(dstPtr);
         }
     }
 
-    EntityID movedEntity = srcArch.RemoveEntitySwapLast(srcLoc.Row);
+    EntityID movedEntity = srcArch.RemoveEntitySwapLast(srcChunkIdx, srcRow);
     if (movedEntity != NullEntity)
     {
-        m_EntityLocations[movedEntity].Row = srcLoc.Row;
+        m_SlotTable.UpdateLocation(movedEntity, srcArchIdx, srcChunkIdx, srcRow);
     }
 
-    m_EntityLocations[entityID] = {targetArchetypeIndex, dstRow};
+    m_SlotTable.UpdateLocation(entityID, static_cast<uint32>(targetArchetypeIndex), dstLoc.ChunkIndex, dstLoc.Row);
 }
 
 TETransform &Entity::GetTransform()
@@ -247,22 +305,27 @@ const TEArray<TScriptInstance> &Entity::GetScripts() const
     return s_Empty;
 }
 
-void TEBridgeRegisterEnum(const TEString &name, const TEArray<TEPair<TEString, int>> &values, bool isBitmask,
-                          bool isPlugin)
+bool TEBridgeGetEnumMetadata(const TEString &name, TEArray<TEPair<TEString, int>> &outValues, bool &outIsBitmask)
 {
-    TEReflectedEnum reflected(name, isPlugin ? TETypeSource::Plugin : TETypeSource::Native);
-    reflected.IsBitmask = isBitmask;
-    for (size_t i = 0; i < values.Num(); ++i)
+    const TEReflectedEnum *reflected = TEReflectionRegistry::Get().FindEnum(name);
+    if (!reflected)
+        return false;
+    outIsBitmask = reflected->IsBitmask;
+    outValues.Clear();
+    for (size_t i = 0; i < reflected->Entries.Num(); ++i)
     {
-        reflected.AddEntry(values[i].Key, static_cast<int64_t>(values[i].Value), values[i].Key);
+        outValues.Add({reflected->Entries[i].Name, static_cast<int>(reflected->Entries[i].Value)});
     }
-    TEReflectionRegistry::Get().RegisterEnum(reflected);
+    return !outValues.IsEmpty();
 }
 
 void TEBridgeRegisterComponent(const TEString &className, size_t sizeBytes, bool isPlugin)
 {
-    TEClass cls(className, "TComponent", sizeBytes, nullptr, isPlugin ? TETypeSource::Plugin : TETypeSource::Native);
-    TEReflectionRegistry::Get().RegisterType(cls);
+    auto &reg = TEReflectionRegistry::Get();
+    if (reg.FindClass(className) != nullptr)
+        return; // Preserve TEHT-generated TEClass with native member offsets, codecs, and UI metadata
+    TEClass cls(className, "", sizeBytes, nullptr, isPlugin ? TETypeSource::Plugin : TETypeSource::Native);
+    reg.RegisterType(cls);
 }
 
 void TEBridgeRegisterComponentProperty(const TEString &className, const TEString &propName, const TEString &displayName,
@@ -276,8 +339,21 @@ void TEBridgeRegisterComponentProperty(const TEString &className, const TEString
     if (!cls)
         return;
 
-    if (cls->FindProperty(propName) != nullptr)
+    if (TEProperty *existing = cls->FindPropertyMutable(propName))
+    {
+        if (onRepFn && !existing->HasOnRep())
+            existing->SetOnRepCallback(TEMove(onRepFn));
+#if !defined(TE_SHIPPING)
+        if (condition)
+            existing->SetEditCondition(TEMove(condition));
+        if (drawFn && !existing->HasDrawFunc())
+            existing->SetDrawFunc(TEMove(drawFn));
+#else
+        (void)condition;
+        (void)drawFn;
+#endif
         return;
+    }
 
     TEProperty prop(propName, typeName, 0, sizeBytes, nullptr, nullptr, container, "", flags, displayName);
     if (!typeName.IsEmpty())
@@ -294,105 +370,4 @@ void TEBridgeRegisterComponentProperty(const TEString &className, const TEString
     (void)drawFn;
 #endif
     cls->AddProperty(prop);
-}
-
-TEPropertyDrawerRegistry &TEPropertyDrawerRegistry::Get()
-{
-    static TEPropertyDrawerRegistry s_Instance;
-    static bool s_BuiltinsRegistered = false;
-    if (!s_BuiltinsRegistered)
-    {
-        s_BuiltinsRegistered = true;
-        s_Instance.RegisterTypeDrawerByName("TEString", &TEPropertyDrawer<TEString>::Draw);
-        s_Instance.RegisterTypeDrawerByName("bool", &TEPropertyDrawer<bool>::Draw);
-        s_Instance.RegisterTypeDrawerByName("float", &TEPropertyDrawer<float32>::Draw);
-        s_Instance.RegisterTypeDrawerByName("float32", &TEPropertyDrawer<float32>::Draw);
-        s_Instance.RegisterTypeDrawerByName("int", &TEPropertyDrawer<int32>::Draw);
-        s_Instance.RegisterTypeDrawerByName("int32", &TEPropertyDrawer<int32>::Draw);
-        s_Instance.RegisterTypeDrawerByName("uint64", &TEPropertyDrawer<uint64>::Draw);
-        s_Instance.RegisterTypeDrawerByName("TEVector2", &TEPropertyDrawer<TEVector2>::Draw);
-        s_Instance.RegisterTypeDrawerByName("TEVector", &TEPropertyDrawer<TEVector>::Draw);
-        s_Instance.RegisterTypeDrawerByName("TEVector4", &TEPropertyDrawer<TEVector4>::Draw);
-        s_Instance.RegisterTypeDrawerByName("TEColor", &TEPropertyDrawer<TEColor>::Draw);
-    }
-    return s_Instance;
-}
-
-void TEPropertyDrawerRegistry::RegisterTypeDrawer(TETypeId typeId, TEPropertyDrawFn drawFn)
-{
-    if (typeId == TE_INVALID_TYPE_ID)
-        return;
-    if (typeId >= m_DrawersByTypeId.Num())
-        m_DrawersByTypeId.Resize(typeId + 1);
-    m_DrawersByTypeId[typeId] = TEMove(drawFn);
-}
-
-void TEPropertyDrawerRegistry::RegisterTypeDrawerByName(const TEString &typeName, TEPropertyDrawFn drawFn)
-{
-    if (typeName.IsEmpty())
-        return;
-    TETypeId id = TEReflectionRegistry::Get().InternTypeId(typeName);
-    RegisterTypeDrawer(id, TEMove(drawFn));
-}
-
-void TEPropertyDrawerRegistry::RegisterKindDrawer(uint8_t typeKind, TEPropertyKindDrawFn drawFn)
-{
-    if (typeKind < 5)
-        m_KindDrawers[typeKind] = TEMove(drawFn);
-}
-
-void TEPropertyDrawerRegistry::RegisterContainerDrawer(TEContainerKind containerKind, TEPropertyContainerDrawFn drawFn)
-{
-    uint8_t idx = static_cast<uint8_t>(containerKind);
-    if (idx < 4)
-        m_ContainerDrawers[idx] = TEMove(drawFn);
-}
-
-bool TEPropertyDrawerRegistry::DrawByTypeId(TETypeId typeId, void *addr, const TEString &displayName,
-                                            TEContainerKind container, TETypeId keyTypeId) const
-{
-    if (container != TEContainerKind::Single)
-    {
-        uint8_t cIdx = static_cast<uint8_t>(container);
-        if (cIdx < 4 && m_ContainerDrawers[cIdx])
-            return m_ContainerDrawers[cIdx](keyTypeId, typeId, addr, displayName);
-        return false;
-    }
-
-    if (typeId > 0 && typeId < m_DrawersByTypeId.Num() && m_DrawersByTypeId[typeId])
-        return m_DrawersByTypeId[typeId](addr, displayName);
-
-    const TETypeDescriptor *desc = TEReflectionRegistry::Get().FindDescriptor(typeId);
-    if (desc)
-    {
-        uint8_t kIdx = static_cast<uint8_t>(desc->Kind);
-        if (kIdx < 5 && m_KindDrawers[kIdx])
-            return m_KindDrawers[kIdx](typeId, addr, displayName);
-    }
-    return false;
-}
-
-bool TEPropertyDrawerRegistry::DrawByTypeName(const TEString &typeName, void *addr, const TEString &displayName,
-                                              TEContainerKind container) const
-{
-    if (typeName.IsEmpty())
-        return false;
-    TETypeId id = TEReflectionRegistry::Get().FindTypeId(typeName);
-    if (id == TE_INVALID_TYPE_ID)
-        return false;
-    return DrawByTypeId(id, addr, displayName, container);
-}
-
-bool TEPropertyDrawerRegistry::HasTypeDrawer(TETypeId typeId) const
-{
-    return typeId > 0 && typeId < m_DrawersByTypeId.Num() && m_DrawersByTypeId[typeId] != nullptr;
-}
-
-void TEPropertyDrawerRegistry::Clear()
-{
-    m_DrawersByTypeId.Clear();
-    for (int i = 0; i < 5; ++i)
-        m_KindDrawers[i] = nullptr;
-    for (int i = 0; i < 4; ++i)
-        m_ContainerDrawers[i] = nullptr;
 }

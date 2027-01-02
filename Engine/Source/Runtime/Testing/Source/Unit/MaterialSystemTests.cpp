@@ -1,4 +1,5 @@
 #include "PreRequisites.h"
+#include "DataAsset.hpp"
 #include "Material.hpp"
 #include "MaterialInstance.hpp"
 #include "MaterialLibrary.hpp"
@@ -74,7 +75,16 @@ TE_TEST_CASE(MaterialSystem, MaterialParamCollection_RoundTripAndVersioning)
     col.SetName("MPC_Test");
     uint64 v0 = col.GetVersion();
     col.SetFloat("RainWetness", 0.8f);
+    col.SetInt("RippleLayers", 3);
+    col.SetBool("EnableFog", true);
+    col.SetVec2("WindDir", TEVector2(0.5f, -0.25f));
+    col.SetVec3("SunDir", TEVector(0.1f, 0.9f, -0.4f));
+    col.SetVec4("ClipRect", TEVector4(1.0f, 2.0f, 3.0f, 4.0f));
     col.SetColor("AmbientTint", TEColor(0.5f, 0.6f, 0.8f, 1.0f));
+    TEMatrix4 m(1.0f);
+    m[3] = TEVector4(10.0f, 20.0f, 30.0f, 1.0f);
+    col.SetMat4("WorldMatrix", m);
+    col.SetTexture("NoiseMap", "Resources/Assets/Textures/Noise.png");
     TE_CHECK(col.GetVersion() > v0);
 
     TE_CHECK(MaterialSerializer::SerializeCollection(path, col));
@@ -83,6 +93,21 @@ TE_TEST_CASE(MaterialSystem, MaterialParamCollection_RoundTripAndVersioning)
     TE_CHECK(MaterialSerializer::DeserializeCollection(path, loaded));
     TE_CHECK_EQ(loaded.GetName(), "MPC_Test");
     TE_CHECK(fabsf(loaded.GetFloat("RainWetness", 0.0f) - 0.8f) < 0.001f);
+    TE_CHECK_EQ(loaded.GetInt("RippleLayers", 0), 3);
+    TE_CHECK(loaded.GetBool("EnableFog", false));
+    TE_CHECK(fabsf(loaded.GetVec2("WindDir").x - 0.5f) < 0.001f);
+    TE_CHECK(fabsf(loaded.GetVec3("SunDir").z + 0.4f) < 0.001f);
+    TE_CHECK(fabsf(loaded.GetVec4("ClipRect").w - 4.0f) < 0.001f);
+    TE_CHECK(fabsf(loaded.GetColor("AmbientTint").GetValue().r - 0.5f) < 0.001f);
+    TE_CHECK(fabsf(loaded.GetMat4("WorldMatrix")[3].y - 20.0f) < 0.001f);
+    TE_CHECK_EQ(loaded.GetTexturePath("NoiseMap"), TEString("Resources/Assets/Textures/Noise.png"));
+
+    // Verify 100% DataAsset editor parity on the exact same file
+    DataAsset da;
+    TE_CHECK(da.LoadFromFile(path));
+    TE_CHECK(fabsf(da.GetFloat("RainWetness", 0.0f) - 0.8f) < 0.001f);
+    TE_CHECK_EQ(da.GetInt("RippleLayers", 0), 3);
+    TE_CHECK(da.GetBool("EnableFog", false));
 
     TEFileSystem::Remove(path);
 }

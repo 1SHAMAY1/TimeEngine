@@ -2,6 +2,7 @@
 #include "Widgets/UISearchBar.hpp"
 #include "MathUtils.hpp"
 #include "TimeGUI.hpp"
+#include "TimeGUIScopes.hpp"
 
 int UISearchBar::ComputeLevenshteinDistance(const TEString &s1, const TEString &s2)
 {
@@ -134,8 +135,7 @@ bool UISearchBar::FuzzyMatch(const TEString &pattern, const TEString &target, fl
     return false;
 }
 
-UISearchBar::UISearchBar(const TEString &placeholder, const TEString &id)
-    : UIWidget(id), m_TextBox(placeholder, id + "_tb")
+UISearchBar::UISearchBar(const TEString &placeholder, const TEString &id) : m_ID(id), m_TextBox(placeholder, id + "_tb")
 {
     m_TextBox.OnTextChanged = [this](const TEString &query)
     {
@@ -170,44 +170,39 @@ bool UISearchBar::Matches(const TEString &text) const { return FuzzyMatch(m_Text
 
 void UISearchBar::DrawAutocompletePopup(const TEVector2 &anchorPos, const TEVector2 &anchorSize)
 {
+    (void)anchorPos;
+    (void)anchorSize;
     if (m_ActivePredictions.IsEmpty())
         return;
 
-    TEVector2 pos = anchorPos;
-    pos.y += anchorSize.y + 2.0f;
+    const TEString popupId = "##SearchPredictionsPopup_" + m_ID;
+    if (!TimeGUI::IsPopupOpen(popupId))
+        TimeGUI::OpenPopup(popupId);
 
-    TimeGUI::SetNextWindowPos(pos);
-    TimeGUI::SetNextWindowSize(TEVector2(anchorSize.x, 0.0f));
-
-    TimeGUIWindowFlags popupFlags = TimeGUIWindowFlags_NoTitleBar | TimeGUIWindowFlags_NoResize |
-                                    TimeGUIWindowFlags_NoMove | TimeGUIWindowFlags_NoSavedSettings |
-                                    TimeGUIWindowFlags_AlwaysAutoResize | TimeGUIWindowFlags_NoFocusOnAppearing;
-
-    TEString popupId = "##SearchPredictionsPopup_" + m_ID;
-    bool popupHovered = false;
-    if (TimeGUI::Begin(popupId, nullptr, popupFlags))
+    bool anyItemHovered = false;
+    if (ScopedPopup popup{popupId})
     {
-        popupHovered = TimeGUI::IsWindowHovered(TimeGUIHoveredFlags_RootAndChildWindows);
         for (int i = 0; i < (int)m_ActivePredictions.Num(); ++i)
         {
-            bool isSelected = (i == m_SelectedPredictionIndex);
+            const bool isSelected = (i == m_SelectedPredictionIndex);
             const auto &pred = m_ActivePredictions[i];
 
             if (TimeGUI::Selectable(pred.Candidate, isSelected))
             {
                 SetQuery(pred.Candidate);
                 m_ShowPopup = false;
+                TimeGUI::CloseCurrentPopup();
             }
 
             if (TimeGUI::IsItemHovered())
             {
                 m_SelectedPredictionIndex = i;
+                anyItemHovered = true;
             }
         }
-        TimeGUI::End();
     }
 
-    if (!m_TextBox.IsFocused() && !popupHovered)
+    if (!m_TextBox.IsFocused() && !anyItemHovered)
     {
         m_ShowPopup = false;
     }
@@ -215,20 +210,26 @@ void UISearchBar::DrawAutocompletePopup(const TEVector2 &anchorPos, const TEVect
 
 void UISearchBar::DrawSelf()
 {
-    m_TextBox.SetSize(m_Size);
-    m_TextBox.Draw();
-
-    TEVector2 textBoxPos = TimeGUI::GetItemRectMin();
-    TEVector2 textBoxSize = TimeGUI::GetItemRectSize();
-
-    // Clear Button (X)
-    if (!GetQuery().IsEmpty())
+    TEVector2 textBoxPos(0.0f, 0.0f);
+    TEVector2 textBoxSize(0.0f, 0.0f);
     {
-        TimeGUI::SameLine(0, 4.0f);
-        TEString clearBtnId = "X##Clear_" + m_ID;
-        if (TimeGUI::SmallButton(clearBtnId))
+        ScopedRow row(4.0f, 0.0f, UIAlign::Center);
+
+        m_TextBox.SetSize(m_Size);
+        m_TextBox.Draw();
+
+        const TimeGUIRect textBoxRect = TimeGUI::GetItemRect();
+        textBoxPos = TEVector2(textBoxRect.X, textBoxRect.Y);
+        textBoxSize = TEVector2(textBoxRect.W, textBoxRect.H);
+
+        // Clear Button (X)
+        if (!GetQuery().IsEmpty())
         {
-            Clear();
+            TEString clearBtnId = "X##Clear_" + m_ID;
+            if (TimeGUI::Button(clearBtnId, TimeGUIDimension::Px(24.0f), TimeGUIDimension::Px(24.0f)))
+            {
+                Clear();
+            }
         }
     }
 

@@ -43,13 +43,15 @@ DirectX11VertexBuffer::~DirectX11VertexBuffer()
     }
 }
 
-void DirectX11VertexBuffer::Bind() const
+void DirectX11VertexBuffer::Bind() const { BindToSlot(0); }
+
+void DirectX11VertexBuffer::BindToSlot(uint32_t slot) const
 {
     DX11Context &ctx = DX11Context::Get();
     if (!ctx.DeviceContext || !m_Buffer)
         return;
     UINT offset = 0;
-    ctx.DeviceContext->IASetVertexBuffers(0, 1, &m_Buffer, &m_Stride, &offset);
+    ctx.DeviceContext->IASetVertexBuffers(slot, 1, &m_Buffer, &m_Stride, &offset);
 }
 
 void DirectX11VertexBuffer::Unbind() const

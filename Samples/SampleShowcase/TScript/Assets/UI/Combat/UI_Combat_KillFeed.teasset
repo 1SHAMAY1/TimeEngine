@@ -1,0 +1,162 @@
+UIAsset: UI_Combat_KillFeed
+# TimeEngine Pure-ECS UI Layout Asset (.teasset)
+DesignResolution: 1920.0 1080.0
+DPIScaleRule: 0
+InputConfig: 0|0|0|0|0|0
+ECSNode: 1|0|FeedRoot|1
+ECSComp: 1|TagComponent
+ECSComp: 1|TransformComponent
+ECSComp: 1|HUDCanvasComponent
+ECSProp: ReferenceSize=1920.0 1080.0
+ECSProp: ScaleRule=0
+ECSProp: Visible=true
+ECSProp: Active=true
+ECSProp: IsModal=false
+ECSComp: 1|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=1.00 1.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=1920.0 1080.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=0
+ECSProp: Visible=true
+ECSNode: 2|1|Entries|1
+ECSComp: 2|TagComponent
+ECSComp: 2|TransformComponent
+ECSComp: 2|HUDRectComponent
+ECSProp: AnchorMin=1.00 0.00
+ECSProp: AnchorMax=1.00 0.00
+ECSProp: Offset=-24.0 140.0
+ECSProp: Size=340.0 130.0
+ECSProp: Pivot=1.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 2|HUDLayoutGroupComponent
+ECSProp: Mode=2
+ECSProp: Spacing=6.0
+ECSProp: ContentPadding=0.0 0.0 0.0 0.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=2
+ECSProp: VAlign=0
+ECSNode: 3|2|Entry1|1
+ECSComp: 3|TagComponent
+ECSComp: 3|TransformComponent
+ECSComp: 3|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=320.0 34.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 3|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=0.06 0.08 0.14 0.82
+ECSProp: BorderColor=0.00 0.00 0.00 0.00
+ECSProp: BorderWidth=0.0
+ECSProp: NineSliceBordersPx=10.0 10.0 10.0 10.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_DarkGlass.png
+ECSNode: 4|3|Msg1|1
+ECSComp: 4|TagComponent
+ECSComp: 4|TransformComponent
+ECSComp: 4|HUDRectComponent
+ECSProp: AnchorMin=0.50 0.50
+ECSProp: AnchorMax=0.50 0.50
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=296.0 26.0
+ECSProp: Pivot=0.50 0.50
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 4|HUDTextComponent
+ECSProp: Text=VALKYRIE-07  »  DRONE-42
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_Silkscreen.teasset
+ECSProp: FontSize=12.0
+ECSProp: Color=0.94 0.96 1.00 0.95
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=2
+ECSProp: VAlign=1
+ECSNode: 5|2|Entry2|1
+ECSComp: 5|TagComponent
+ECSComp: 5|TransformComponent
+ECSComp: 5|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=320.0 34.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 5|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=0.06 0.08 0.14 0.82
+ECSProp: BorderColor=0.00 0.00 0.00 0.00
+ECSProp: BorderWidth=0.0
+ECSProp: NineSliceBordersPx=10.0 10.0 10.0 10.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_DarkGlass.png
+ECSNode: 6|5|Msg2|1
+ECSComp: 6|TagComponent
+ECSComp: 6|TransformComponent
+ECSComp: 6|HUDRectComponent
+ECSProp: AnchorMin=0.50 0.50
+ECSProp: AnchorMax=0.50 0.50
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=296.0 26.0
+ECSProp: Pivot=0.50 0.50
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 6|HUDTextComponent
+ECSProp: Text=VALKYRIE-07  »  TURRET-09
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_Silkscreen.teasset
+ECSProp: FontSize=12.0
+ECSProp: Color=0.94 0.96 1.00 0.95
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=2
+ECSProp: VAlign=1
+ECSNode: 7|2|Entry3|1
+ECSComp: 7|TagComponent
+ECSComp: 7|TransformComponent
+ECSComp: 7|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=320.0 34.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=3
+ECSProp: Visible=true
+ECSComp: 7|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=0.06 0.08 0.14 0.82
+ECSProp: BorderColor=0.00 0.00 0.00 0.00
+ECSProp: BorderWidth=0.0
+ECSProp: NineSliceBordersPx=10.0 10.0 10.0 10.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_DarkGlass.png
+ECSNode: 8|7|Msg3|1
+ECSComp: 8|TagComponent
+ECSComp: 8|TransformComponent
+ECSComp: 8|HUDRectComponent
+ECSProp: AnchorMin=0.50 0.50
+ECSProp: AnchorMax=0.50 0.50
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=296.0 26.0
+ECSProp: Pivot=0.50 0.50
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 8|HUDTextComponent
+ECSProp: Text=HEADSHOT +250
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_Silkscreen.teasset
+ECSProp: FontSize=12.0
+ECSProp: Color=0.94 0.96 1.00 0.95
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=2
+ECSProp: VAlign=1

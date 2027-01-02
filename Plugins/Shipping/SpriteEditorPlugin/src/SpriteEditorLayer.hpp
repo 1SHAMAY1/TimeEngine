@@ -1,20 +1,22 @@
 #pragma once
 
-#include "Layers/Layer.hpp"
+#include "PreRequisites.h"
+#include "Events/Event.h"
+#include "Time/Timestep.hpp"
 
 class SpriteMode;
 
-class SpriteEditorLayer : public Layer
+class SpriteEditorLayer
 {
 public:
     SpriteEditorLayer(const TEString &name = "SpriteEditorLayer");
-    virtual ~SpriteEditorLayer();
+    ~SpriteEditorLayer();
 
-    virtual void OnAttach() override;
-    virtual void OnDetach() override;
-    virtual void OnUpdate(Timestep ts) override;
-    virtual void OnTimeGUIRender() override;
-    virtual void OnEvent(Event &event) override;
+    void OnAttach();
+    void OnDetach();
+    void OnUpdate(Timestep ts);
+    void OnTimeGUIRender();
+    void OnEvent(Event &event);
 
     bool OnShortcut(const TEString &shortcutId);
 

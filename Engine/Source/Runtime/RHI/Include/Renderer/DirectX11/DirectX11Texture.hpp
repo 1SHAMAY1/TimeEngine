@@ -11,5 +11,6 @@ void DirectX11BindTexture(void *srv, uint32_t slot);
 void DirectX11UnbindTexture(uint32_t slot);
 void DirectX11UpdateTextureParameters(void *texture, void *srv, void **ioSampler, int filterMode, int wrapMode,
                                       bool generateMipmaps);
+void DirectX11ShutdownTextureSamplers();
 
 #endif

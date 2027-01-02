@@ -8,283 +8,280 @@
 #include "NavigationAgent2DComponent.hpp"
 #include "TagComponent.hpp"
 
-// STMoveToPositionTask
-void STMoveToPositionTask::EnterState(Entity agent)
+#if defined(TE_HAS_PLUGIN_GAMEPLAYTAGPLUGIN) || defined(TE_PLUGIN_GAMEPLAYTAGPLUGIN)
+#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTag.hpp"
+#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagComponent.hpp"
+#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagContainer.hpp"
+#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagManager.hpp"
+#endif
+
+// =============================================================================
+// 1. STMoveToPositionTask
+// =============================================================================
+static void STMoveToPosition_Enter(STMoveToPositionTask &p, Entity agent)
 {
     if (!agent.IsValid())
         return;
-
-    auto nav = agent.GetComponent<NavigationAgent2DComponent>();
-    if (nav)
-    {
-        nav->SetTarget(TargetPosition);
-    }
+    if (auto *nav = agent.GetComponent<NavigationAgent2DComponent>())
+        nav->SetTarget(p.TargetPosition);
 }
 
-StateTaskStatus STMoveToPositionTask::TickState(Entity agent, float dt)
+static StateTaskStatus STMoveToPosition_Tick(STMoveToPositionTask &, Entity agent, float)
 {
     if (!agent.IsValid())
         return StateTaskStatus::Failed;
-
-    auto nav = agent.GetComponent<NavigationAgent2DComponent>();
+    auto *nav = agent.GetComponent<NavigationAgent2DComponent>();
     if (!nav)
         return StateTaskStatus::Failed;
-
-    if (nav->HasReachedTarget())
-        return StateTaskStatus::Succeeded;
-
-    return StateTaskStatus::Running;
+    return nav->HasReachedTarget() ? StateTaskStatus::Succeeded : StateTaskStatus::Running;
 }
 
-void STMoveToPositionTask::ExitState(Entity agent)
+static void STMoveToPosition_Exit(STMoveToPositionTask &, Entity agent)
 {
     if (agent.IsValid())
     {
-        auto nav = agent.GetComponent<NavigationAgent2DComponent>();
-        if (nav)
+        if (auto *nav = agent.GetComponent<NavigationAgent2DComponent>())
             nav->StopNavigation();
     }
 }
 
-// STMoveToEntityTask
-void STMoveToEntityTask::EnterState(Entity agent)
+TE_REGISTER_STATETREE_TASK(STMoveToPositionTask,
+                           MakeStateTreeTaskDesc<STMoveToPositionTask>("STMoveToPositionTask", "Move To Position",
+                                                                       "Navigation", "STMoveToPositionTask",
+                                                                       &STMoveToPosition_Enter, &STMoveToPosition_Tick,
+                                                                       &STMoveToPosition_Exit))
+
+// =============================================================================
+// 2. STMoveToEntityTask
+// =============================================================================
+static void STMoveToEntity_Enter(STMoveToEntityTask &p, Entity agent)
 {
     if (!agent.IsValid())
         return;
+    auto *nav = agent.GetComponent<NavigationAgent2DComponent>();
+    if (!nav)
+        return;
 
-    auto nav = agent.GetComponent<NavigationAgent2DComponent>();
-    if (nav)
+    if (p.TargetEntityID != 0)
     {
-        if (TargetEntityID != 0)
+        nav->SetTargetEntity(p.TargetEntityID);
+    }
+    else if (!p.TargetEntityName.IsEmpty())
+    {
+        if (auto *em = agent.GetEntityManager())
         {
-            nav->SetTargetEntity(TargetEntityID);
-        }
-        else if (!TargetEntityName.IsEmpty())
-        {
-            auto em = agent.GetEntityManager();
-            if (em)
-            {
-                auto tags = em->GetAllComponents<TagComponent>();
-                for (auto *tagComp : tags)
+            bool found = false;
+            ComponentQuery<TagComponent> tagQuery(*em);
+            tagQuery.ForEach(
+                [&](EntityID id, TagComponent &tagComp)
                 {
-                    if (tagComp && tagComp->Tag == TargetEntityName)
+                    if (!found && tagComp.Tag == p.TargetEntityName)
                     {
-                        EntityID entId = tagComp->GetOwner();
-                        TargetEntityID = entId;
-                        nav->SetTargetEntity(entId);
-                        break;
+                        p.TargetEntityID = id;
+                        nav->SetTargetEntity(id);
+                        found = true;
                     }
-                }
-            }
+                });
         }
     }
 }
 
-StateTaskStatus STMoveToEntityTask::TickState(Entity agent, float dt)
+static StateTaskStatus STMoveToEntity_Tick(STMoveToEntityTask &, Entity agent, float)
 {
     if (!agent.IsValid())
         return StateTaskStatus::Failed;
-
-    auto nav = agent.GetComponent<NavigationAgent2DComponent>();
+    auto *nav = agent.GetComponent<NavigationAgent2DComponent>();
     if (!nav)
         return StateTaskStatus::Failed;
-
-    if (nav->HasReachedTarget())
-        return StateTaskStatus::Succeeded;
-
-    return StateTaskStatus::Running;
+    return nav->HasReachedTarget() ? StateTaskStatus::Succeeded : StateTaskStatus::Running;
 }
 
-void STMoveToEntityTask::ExitState(Entity agent)
+static void STMoveToEntity_Exit(STMoveToEntityTask &, Entity agent)
 {
     if (agent.IsValid())
     {
-        auto nav = agent.GetComponent<NavigationAgent2DComponent>();
-        if (nav)
+        if (auto *nav = agent.GetComponent<NavigationAgent2DComponent>())
             nav->StopNavigation();
     }
 }
 
-// STPlayAnimationTask
-void STPlayAnimationTask::EnterState(Entity agent)
+TE_REGISTER_STATETREE_TASK(STMoveToEntityTask,
+                           MakeStateTreeTaskDesc<STMoveToEntityTask>("STMoveToEntityTask", "Move To Entity",
+                                                                     "Navigation", "STMoveToEntityTask",
+                                                                     &STMoveToEntity_Enter, &STMoveToEntity_Tick,
+                                                                     &STMoveToEntity_Exit))
+
+// =============================================================================
+// 3. STPlayAnimationTask
+// =============================================================================
+static void STPlayAnimation_Enter(STPlayAnimationTask &p, Entity agent)
 {
     if (!agent.IsValid())
         return;
-
-    auto anim = agent.GetComponent<AnimatedSpriteComponent>();
-    if (anim)
-    {
-        anim->Play(ClipName);
-    }
+    if (auto *anim = agent.GetComponent<AnimatedSpriteComponent>())
+        anim->Play(p.ClipName);
 }
 
-StateTaskStatus STPlayAnimationTask::TickState(Entity agent, float dt) { return StateTaskStatus::Running; }
+static StateTaskStatus STPlayAnimation_Tick(STPlayAnimationTask &, Entity, float) { return StateTaskStatus::Running; }
 
-void STPlayAnimationTask::ExitState(Entity agent) {}
+TE_REGISTER_STATETREE_TASK(STPlayAnimationTask,
+                           MakeStateTreeTaskDesc<STPlayAnimationTask>("STPlayAnimationTask", "Play Animation",
+                                                                      "Animation", "STPlayAnimationTask",
+                                                                      &STPlayAnimation_Enter, &STPlayAnimation_Tick,
+                                                                      nullptr))
 
-// STWaitTask
-void STWaitTask::EnterState(Entity agent) { Elapsed = 0.0f; }
+// =============================================================================
+// 4. STWaitTask
+// =============================================================================
+static void STWait_Enter(STWaitTask &p, Entity) { p.Elapsed = 0.0f; }
 
-StateTaskStatus STWaitTask::TickState(Entity agent, float dt)
+static StateTaskStatus STWait_Tick(STWaitTask &p, Entity, float dt)
 {
-    Elapsed += dt;
-    if (Elapsed >= Duration)
-        return StateTaskStatus::Succeeded;
-    return StateTaskStatus::Running;
+    p.Elapsed += dt;
+    return (p.Elapsed >= p.Duration) ? StateTaskStatus::Succeeded : StateTaskStatus::Running;
 }
 
-void STWaitTask::ExitState(Entity agent) { Elapsed = 0.0f; }
+static void STWait_Exit(STWaitTask &p, Entity) { p.Elapsed = 0.0f; }
 
-// STLookAtTask
-void STLookAtTask::EnterState(Entity agent) {}
+TE_REGISTER_STATETREE_TASK(STWaitTask, MakeStateTreeTaskDesc<STWaitTask>("STWaitTask", "Wait", "Timing", "STWaitTask",
+                                                                         &STWait_Enter, &STWait_Tick, &STWait_Exit))
 
-StateTaskStatus STLookAtTask::TickState(Entity agent, float dt)
+// =============================================================================
+// 5. STLookAtTask
+// =============================================================================
+static StateTaskStatus STLookAt_Tick(STLookAtTask &p, Entity agent, float)
 {
-    if (!agent.IsValid() || TargetEntityID == 0)
+    if (!agent.IsValid() || p.TargetEntityID == 0)
         return StateTaskStatus::Failed;
 
-    Entity target(TargetEntityID, agent.GetEntityManager());
+    Entity target(p.TargetEntityID, agent.GetEntityManager());
     if (!target.IsValid())
         return StateTaskStatus::Failed;
 
     const auto &agentT = agent.GetTransform();
     const auto &targetT = target.GetTransform();
-
     float dx = targetT.Position.x - agentT.Position.x;
     float dy = targetT.Position.y - agentT.Position.y;
     float angle = Atan2(dy, dx) * (180.0f / 3.14159265f);
-
     agent.GetTransform().Rotation.Yaw = angle;
-
     return StateTaskStatus::Running;
 }
 
-void STLookAtTask::ExitState(Entity agent) {}
+TE_REGISTER_STATETREE_TASK(STLookAtTask,
+                           MakeStateTreeTaskDesc<STLookAtTask>("STLookAtTask", "Look At Entity", "Transform",
+                                                               "STLookAtTask", nullptr, &STLookAt_Tick, nullptr))
 
-// STPlaySoundTask
-void STPlaySoundTask::EnterState(Entity agent)
+// =============================================================================
+// 6. STPlaySoundTask
+// =============================================================================
+static void STPlaySound_Enter(STPlaySoundTask &p, Entity agent)
 {
-    if (!agent.IsValid() || SoundClip.IsEmpty())
+    if (!agent.IsValid() || p.SoundClip.IsEmpty())
         return;
-
-    auto audio = agent.GetComponent<AudioSource2DComponent>();
-    if (audio)
-    {
+    if (auto *audio = agent.GetComponent<AudioSource2DComponent>())
         audio->Play();
-    }
 }
 
-StateTaskStatus STPlaySoundTask::TickState(Entity agent, float dt) { return StateTaskStatus::Succeeded; }
+static StateTaskStatus STPlaySound_Tick(STPlaySoundTask &, Entity, float) { return StateTaskStatus::Succeeded; }
 
-void STPlaySoundTask::ExitState(Entity agent) {}
+TE_REGISTER_STATETREE_TASK(STPlaySoundTask,
+                           MakeStateTreeTaskDesc<STPlaySoundTask>("STPlaySoundTask", "Play Sound", "Audio",
+                                                                  "STPlaySoundTask", &STPlaySound_Enter,
+                                                                  &STPlaySound_Tick, nullptr))
 
-// STExecuteTScriptTask
-void STExecuteTScriptTask::EnterState(Entity agent)
+// =============================================================================
+// 7. STExecuteTScriptTask
+// =============================================================================
+static void STExecuteTScript_Enter(STExecuteTScriptTask &, Entity agent)
 {
     if (agent.IsValid())
     {
         for (auto &script : agent.GetScripts())
-        {
             script.DispatchTimer("on_state_enter");
-        }
     }
 }
 
-StateTaskStatus STExecuteTScriptTask::TickState(Entity agent, float dt)
+static StateTaskStatus STExecuteTScript_Tick(STExecuteTScriptTask &p, Entity agent, float)
 {
     if (agent.IsValid())
     {
         for (auto &script : agent.GetScripts())
-        {
-            script.DispatchTimer(FunctionName);
-        }
+            script.DispatchTimer(p.FunctionName);
     }
     return StateTaskStatus::Running;
 }
 
-void STExecuteTScriptTask::ExitState(Entity agent)
+static void STExecuteTScript_Exit(STExecuteTScriptTask &, Entity agent)
 {
     if (agent.IsValid())
     {
         for (auto &script : agent.GetScripts())
-        {
             script.DispatchTimer("on_state_exit");
-        }
     }
 }
 
-// STSetTagTask
-void STSetTagTask::EnterState(Entity agent)
+TE_REGISTER_STATETREE_TASK(STExecuteTScriptTask,
+                           MakeStateTreeTaskDesc<STExecuteTScriptTask>("STExecuteTScriptTask", "Execute TScript",
+                                                                       "Scripting", "STExecuteTScriptTask",
+                                                                       &STExecuteTScript_Enter, &STExecuteTScript_Tick,
+                                                                       &STExecuteTScript_Exit))
+
+// =============================================================================
+// 8. STSetTagTask
+// =============================================================================
+static void STSetTag_Enter(STSetTagTask &p, Entity agent)
 {
+    (void)p;
+    (void)agent;
 #if defined(TE_HAS_PLUGIN_GAMEPLAYTAGPLUGIN) || defined(TE_PLUGIN_GAMEPLAYTAGPLUGIN)
     if (agent.IsValid())
     {
-        auto tagComp = agent.GetComponent<GameplayTagComponent>();
-        if (tagComp)
+        if (auto *tagComp = agent.GetComponent<GameplayTagComponent>())
         {
-            if (!AddTag.IsEmpty())
-                tagComp->has_tag(AddTag.c_str());
+            if (!p.AddTag.IsEmpty())
+                tagComp->has_tag(p.AddTag.c_str());
         }
     }
 #endif
 }
 
-StateTaskStatus STSetTagTask::TickState(Entity agent, float dt) { return StateTaskStatus::Succeeded; }
+static StateTaskStatus STSetTag_Tick(STSetTagTask &, Entity, float) { return StateTaskStatus::Succeeded; }
 
-void STSetTagTask::ExitState(Entity agent)
+static void STSetTag_Exit(STSetTagTask &, Entity agent)
 {
+    (void)agent;
 #if defined(TE_HAS_PLUGIN_GAMEPLAYTAGPLUGIN) || defined(TE_PLUGIN_GAMEPLAYTAGPLUGIN)
     if (agent.IsValid())
     {
-        auto tagComp = agent.GetComponent<GameplayTagComponent>();
-        if (tagComp)
+        if (auto *tagComp = agent.GetComponent<GameplayTagComponent>())
         {
-            // Optional remove on exit
+            (void)tagComp;
         }
     }
 #endif
 }
 
-void STDebugLogTask::EnterState(Entity agent)
-{
-    (void)agent;
-    TE_CORE_INFO("[StateTree] {0}", Message.c_str());
-}
+TE_REGISTER_STATETREE_TASK(STSetTagTask, MakeStateTreeTaskDesc<STSetTagTask>("STSetTagTask", "Set Gameplay Tag", "Tags",
+                                                                             "STSetTagTask", &STSetTag_Enter,
+                                                                             &STSetTag_Tick, &STSetTag_Exit))
 
-StateTaskStatus STDebugLogTask::TickState(Entity agent, float dt)
-{
-    (void)agent;
-    (void)dt;
-    return StateTaskStatus::Succeeded;
-}
+// =============================================================================
+// 9. STDebugLogTask
+// =============================================================================
+static void STDebugLog_Enter(STDebugLogTask &p, Entity) { TE_CORE_INFO("[StateTree] {0}", p.Message.c_str()); }
 
-void STDebugLogTask::ExitState(Entity agent) { (void)agent; }
+static StateTaskStatus STDebugLog_Tick(STDebugLogTask &, Entity, float) { return StateTaskStatus::Succeeded; }
 
-TEArray<TEString> GetRegisteredStateTaskTypes()
-{
-    return {"STWaitTask",   "STDebugLogTask",  "STMoveToPositionTask", "STMoveToEntityTask", "STPlayAnimationTask",
-            "STLookAtTask", "STPlaySoundTask", "STExecuteTScriptTask", "STSetTagTask"};
-}
+TE_REGISTER_STATETREE_TASK(STDebugLogTask, MakeStateTreeTaskDesc<STDebugLogTask>("STDebugLogTask", "Debug Log", "Debug",
+                                                                                 "STDebugLogTask", &STDebugLog_Enter,
+                                                                                 &STDebugLog_Tick, nullptr))
 
-TERef<IStateTask> CreateStateTaskByType(const TEString &typeName)
+// =============================================================================
+// Zero-Hardcode Table-Driven Wrappers
+// =============================================================================
+TEArray<TEString> GetRegisteredStateTaskTypes() { return StateTreeNodeRegistry::GetRegisteredTaskTypes(); }
+
+StateTreeTaskInstance CreateStateTaskByType(const TEString &typeName)
 {
-    if (typeName == "STWaitTask")
-        return CreateRef<STWaitTask>();
-    if (typeName == "STDebugLogTask")
-        return CreateRef<STDebugLogTask>();
-    if (typeName == "STMoveToPositionTask")
-        return CreateRef<STMoveToPositionTask>();
-    if (typeName == "STMoveToEntityTask")
-        return CreateRef<STMoveToEntityTask>();
-    if (typeName == "STPlayAnimationTask")
-        return CreateRef<STPlayAnimationTask>();
-    if (typeName == "STLookAtTask")
-        return CreateRef<STLookAtTask>();
-    if (typeName == "STPlaySoundTask")
-        return CreateRef<STPlaySoundTask>();
-    if (typeName == "STExecuteTScriptTask")
-        return CreateRef<STExecuteTScriptTask>();
-    if (typeName == "STSetTagTask")
-        return CreateRef<STSetTagTask>();
-    return nullptr;
+    return StateTreeNodeRegistry::CreateTaskInstance(typeName);
 }

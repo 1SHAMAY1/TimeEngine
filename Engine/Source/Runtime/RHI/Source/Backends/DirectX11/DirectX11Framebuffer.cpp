@@ -10,7 +10,28 @@
 
 #include "Renderer/DirectX11/DirectX11Framebuffer.hpp"
 #include "Renderer/DirectX11/DirectX11RendererAPI.hpp"
+#include "RHIDeferredDestroyQueue.hpp"
 #include "Log.h"
+
+static void ReleaseDX11FramebufferCOM(uint64_t handle, uint64_t /*aux*/)
+{
+    IUnknown *unk = reinterpret_cast<IUnknown *>(static_cast<uintptr_t>(handle));
+    if (unk)
+        unk->Release();
+}
+
+static void DeferReleaseCOM(IUnknown *unk)
+{
+    if (!unk)
+        return;
+    if (!DX11Context::Get().Device)
+    {
+        unk->Release();
+        return;
+    }
+    RHIDeferredDestroyQueue::Enqueue(ReleaseDX11FramebufferCOM,
+                                     static_cast<uint64_t>(reinterpret_cast<uintptr_t>(unk)));
+}
 
 DirectX11Framebuffer::DirectX11Framebuffer(const FramebufferSpecification &spec) : m_Specification(spec)
 {
@@ -23,27 +44,27 @@ void DirectX11Framebuffer::Release()
 {
     if (m_DepthStencilView)
     {
-        m_DepthStencilView->Release();
+        DeferReleaseCOM(m_DepthStencilView);
         m_DepthStencilView = nullptr;
     }
     if (m_DepthStencilTexture)
     {
-        m_DepthStencilTexture->Release();
+        DeferReleaseCOM(m_DepthStencilTexture);
         m_DepthStencilTexture = nullptr;
     }
     if (m_ShaderResourceView)
     {
-        m_ShaderResourceView->Release();
+        DeferReleaseCOM(m_ShaderResourceView);
         m_ShaderResourceView = nullptr;
     }
     if (m_RenderTargetView)
     {
-        m_RenderTargetView->Release();
+        DeferReleaseCOM(m_RenderTargetView);
         m_RenderTargetView = nullptr;
     }
     if (m_ColorTexture)
     {
-        m_ColorTexture->Release();
+        DeferReleaseCOM(m_ColorTexture);
         m_ColorTexture = nullptr;
     }
 }

@@ -1,0 +1,281 @@
+/* Minimal layout helpers on top of VitePress DefaultTheme (no custom theming overrides) */
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+/* Keep 6-link navbar compact on tablet viewports (768px-1099px) to prevent horizontal overflow */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .VPNavBar .wrapper {
+    padding: 0 16px !important;
+  }
+
+  .VPNavBar .VPNavBarMenuLink {
+    padding: 0 7px !important;
+    font-size: 12.5px !important;
+  }
+
+  .VPNavBar .DocSearch-Button-Placeholder,
+  .VPNavBar .DocSearch-Button-Keys {
+    display: none !important;
+  }
+
+  .VPNavBar .DocSearch-Button {
+    padding: 0 8px !important;
+    width: auto !important;
+    min-width: 36px;
+  }
+}
+
+.vp-doc video {
+  width: 100%;
+  max-width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--vp-c-divider);
+  margin: 12px 0;
+  background: #000;
+}
+
+.vp-doc img {
+  border-radius: 6px;
+}
+
+.te-media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 16px;
+  margin: 16px 0;
+}
+
+.te-media-card {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--vp-c-bg-soft);
+}
+
+.te-media-card p {
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+}
+
+.te-plugin-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.te-plugin-header img {
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  margin: 0;
+}
+
+/* Prevent Mermaid v11 multi-line foreignObject node label clipping and narrow-viewport overflow */
+.vp-doc .mermaid {
+  max-width: 100%;
+  overflow-x: auto;
+  text-align: center;
+}
+
+.vp-doc .mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.vp-doc .mermaid foreignObject {
+  overflow: visible;
+}
+
+.vp-doc .mermaid .nodeLabel,
+.vp-doc .mermaid .label {
+  line-height: 1.35 !important;
+  font-size: 13px;
+}
+
+/* Download Portal cards (uses DefaultTheme CSS variables across System/Light/Dark modes) */
+.te-dl-card {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 10px;
+  padding: 20px;
+  margin: 16px 0;
+  background: var(--vp-c-bg-soft);
+}
+
+.te-dl-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.te-dl-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.te-dl-version {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 0;
+  color: var(--vp-c-text-1);
+}
+
+.te-dl-badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+}
+
+.te-dl-badge.prerelease {
+  border-color: var(--vp-c-warning-1);
+  color: var(--vp-c-warning-1);
+  background: var(--vp-c-warning-soft);
+}
+
+.te-dl-date {
+  font-size: 0.875rem;
+  color: var(--vp-c-text-2);
+}
+
+.te-dl-assets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.te-dl-asset {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+  padding: 12px 14px;
+  background: var(--vp-c-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.te-dl-asset-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.te-dl-platform {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--vp-c-text-1);
+}
+
+.te-dl-size {
+  font-size: 0.8rem;
+  color: var(--vp-c-text-2);
+}
+
+.te-dl-filename {
+  font-family: var(--vp-font-family-mono);
+  font-size: 0.8rem;
+  color: var(--vp-c-text-2);
+  word-break: break-all;
+}
+
+.te-dl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.te-dl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none !important;
+  cursor: pointer;
+  border: 1px solid var(--vp-button-brand-border);
+  background: var(--vp-button-brand-bg);
+  color: var(--vp-button-brand-text) !important;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.te-dl-btn:hover {
+  background: var(--vp-button-brand-hover-bg);
+  border-color: var(--vp-button-brand-hover-border);
+  color: var(--vp-button-brand-hover-text) !important;
+}
+
+.te-dl-btn.secondary {
+  background: transparent;
+  color: var(--vp-c-text-1) !important;
+  border-color: var(--vp-c-divider);
+}
+
+.te-dl-btn.secondary:hover {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1) !important;
+}
+
+.te-dl-checksum {
+  font-family: var(--vp-font-family-mono);
+  font-size: 0.75rem;
+  color: var(--vp-c-text-2);
+  word-break: break-all;
+  margin: 4px 0 0;
+}
+
+.te-dl-notes {
+  margin-top: 12px;
+  border-top: 1px solid var(--vp-c-divider);
+  padding-top: 10px;
+}
+
+.te-dl-notes summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--vp-c-text-1);
+}
+
+.te-dl-notes pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--vp-c-bg);
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 6px;
+  padding: 12px;
+  font-size: 0.82rem;
+  margin: 8px 0 0;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.te-dl-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.te-dl-meta {
+  font-size: 0.82rem;
+  color: var(--vp-c-text-2);
+  margin: 8px 0 0;
+}

@@ -1,20 +1,25 @@
 #pragma once
 
-#include "Layers/Layer.hpp"
+#include "PreRequisites.h"
+#include "AppWorld.hpp"
 
-class TE_API TimeGUILayer : public Layer
+class TE_API TimeGUILayer
 {
 public:
-    TimeGUILayer(const TEString &name = "Editor Layer");
+    TimeGUILayer(const TEString &name = "TimeGUILayer");
     ~TimeGUILayer();
 
-    virtual void OnAttach() override;
-    virtual void OnDetach() override;
-    virtual void OnTimeGUIRender() override;
+    static AppScreenComponent BuildScreen(TERef<TimeGUILayer> self = nullptr);
+
+    void OnAttach();
+    void OnDetach();
+    void OnEvent(Event &e);
+    void OnTimeGUIRender();
 
     void Begin();
     void *End();
 
 private:
+    TEString m_Name;
     bool m_Initialized = false;
 };

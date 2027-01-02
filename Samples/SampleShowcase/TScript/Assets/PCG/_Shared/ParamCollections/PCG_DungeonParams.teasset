@@ -1,0 +1,8 @@
+PCGParamCollection: PCG_DungeonParams
+Type: PCGParamCollection
+PropertyCount: 4
+Property: DungeonSeed|Int|Single|777
+Property: RoomCount|Int|Single|6
+Property: BranchChance|Float|Single|0.4500
+Property: EncounterDifficulty|Float|Single|0.5000
+Trigger: OnRebuildDungeon

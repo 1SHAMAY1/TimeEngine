@@ -1,12 +1,12 @@
 #pragma once
 #include "PreRequisites.h"
-#include "EditorMode.hpp"
-#include "Editor/History/IEditorCommand.hpp"
+#include "Editor/ECS/EditorComponents.hpp"
 #include "TilemapComponent.hpp"
 #include "EngineTypes/TEArray.hpp"
+#include "EngineTypes/TEMap.hpp"
 #include "EngineTypes/TEString.hpp"
 
-class TileSetAsset;
+struct TileSetAsset;
 class Texture;
 class Scene;
 
@@ -30,41 +30,30 @@ struct TileChangeEntry
     TileData After;
 };
 
-class TE_API TilemapStrokeCommand : public IEditorCommand
-{
-public:
-    TilemapStrokeCommand(const TERef<Scene> &scene, EntityID entityID, const TEString &description,
-                         const TEArray<TileChangeEntry> &changes);
-
-    virtual void Execute() override;
-    virtual void Undo() override;
-    virtual TEString GetDescription() const override { return m_Description; }
-
-private:
-    TERef<Scene> m_Scene;
-    EntityID m_EntityID = 0;
-    TEString m_Description;
-    TEArray<TileChangeEntry> m_Changes;
-};
-
-class TE_API TilemapPainterMode : public EditorMode
+class TE_API TilemapPainterMode
 {
 public:
     TilemapPainterMode() = default;
-    virtual ~TilemapPainterMode() override = default;
+    ~TilemapPainterMode() = default;
 
-    virtual TEString GetName() const override { return "Tilemap Painter"; }
-    virtual TEString GetIcon() const override { return ""; }
+    static EditorModeComponent BuildDescriptor();
 
-    virtual bool ShouldHideStandardPanels() const override { return false; }
-    virtual bool IsPanelAllowed(const TEString &panelId) const override { return true; }
-    virtual bool WantsFullscreenWorkspace() const override { return false; }
+    TEString GetName() const { return "Tilemap Painter"; }
+    TEString GetIcon() const { return ""; }
 
-    virtual void OnEnter() override;
-    virtual void OnUpdate(float dt) override;
-    virtual void OnTimeGUIRender() override;
-    virtual void OnViewportOverlayRender(EditorLayer *editor, const TEVector2 &vpMin, const TEVector2 &vpSize) override;
-    virtual void OnExit() override;
+    bool ShouldHideStandardPanels() const { return false; }
+    bool IsPanelAllowed(const TEString & /*panelId*/) const { return true; }
+    bool WantsFullscreenWorkspace() const { return false; }
+
+    void OnEnter();
+    void OnUpdate(float dt);
+    void OnTimeGUIRender();
+    void OnViewportOverlayRender(EditorLayer *editor, const TEVector2 &vpMin, const TEVector2 &vpSize);
+    bool WantsViewportSplitView() const { return m_PanelOpen; }
+    float GetViewportLeftInset(float viewportWidth) const;
+    void OnViewportSplitViewRender(EditorLayer *editor, const TEVector2 &vpMin, const TEVector2 &vpSize);
+    bool CanSelectEntity(const Entity &entity) const;
+    void OnExit();
 
     void SetActiveTool(TilemapBrushTool tool) { m_ActiveTool = tool; }
     TilemapBrushTool GetActiveTool() const { return m_ActiveTool; }
@@ -81,17 +70,24 @@ public:
     void SetSelectedPropID(int propID) { m_SelectedPropID = propID; }
     int GetSelectedPropID() const { return m_SelectedPropID; }
 
+    static bool DrawTileSetAssetPicker(const char *label, TilemapComponent *tilemap, const TERef<Scene> &scene);
+    static bool DrawMaterialAssetPicker(const char *label, TilemapComponent *tilemap, const TERef<Scene> &scene);
+
 private:
+    TilemapComponent *ResolveTargetTilemap(EditorLayer *editor, EntityID &outEntityID) const;
+    void DrawTargetTilemapPicker(EditorLayer *editor, const TERef<Scene> &scene, EntityID &inOutTargetEntity,
+                                 TilemapComponent *&inOutTilemap);
     void DrawToolStrip();
     void DrawBrushTransformBar();
-    void DrawLayersList(TilemapComponent *tilemap);
-    void DrawTilesPalette(const TERef<TileSetAsset> &tileSet, const TERef<Texture> &atlasTex);
-    void DrawTerrainPalette(const TERef<TileSetAsset> &tileSet, const TERef<Texture> &atlasTex);
-    void DrawPropsPalette(const TERef<TileSetAsset> &tileSet, const TERef<Texture> &atlasTex);
-    TEVector4 ResolvePreviewUV(const TERef<TileSetAsset> &tileSet, int tileID) const;
+    void DrawLayersList(TilemapComponent *tilemap, const TERef<Scene> &scene);
+    void DrawTilesPalette(const TileSetAsset *tileSet, const TERef<Texture> &atlasTex);
+    void DrawTerrainPalette(const TileSetAsset *tileSet, const TERef<Texture> &atlasTex);
+    void DrawPropsPalette(const TileSetAsset *tileSet, const TERef<Texture> &atlasTex);
+    TEVector4 ResolvePreviewUV(const TileSetAsset *tileSet, int tileID) const;
 
     TilemapBrushTool m_ActiveTool = TilemapBrushTool::Brush;
     size_t m_ActiveLayer = 0;
+    EntityID m_LastTargetEntity = 0;
     int m_SelectedTileID = 0;
     int m_SelectedTerrainID = 0;
     int m_SelectedPropID = 0;
@@ -115,5 +111,5 @@ private:
     int m_LastPaintedX = -99999;
     int m_LastPaintedY = -99999;
     size_t m_StrokeLayerIndex = 0;
-    TEArray<TileData> m_StrokeBeforeSnapshot;
+    TEMap<int64_t, TileChunk> m_StrokeBeforeChunks;
 };

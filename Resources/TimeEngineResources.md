@@ -13,20 +13,31 @@ Ready-to-use **44.1 kHz, 16-bit PCM WAV** starter audio library:
 - **UI (`/Audio/UI`)** — 5 tactile UI interaction sounds
 - **Footsteps (`/Audio/Footsteps`)** — Grass & Stone footsteps
 
-### 2. Starter Engine Assets (`/Assets`)
-Core engine `.te*` / `.teasset` starter assets organized by subsystem (plugin-specific `.teasset` libraries and plugin showcases live inside `Plugins/<Category>/<PluginName>/Resources/`):
-- **Audio (`/Assets/Audio`)** — child `.teaudiobus` mixers (under built-in `Master`) and spatial & non-spatial `.teaudio` cues
-- **Sprites (`/Assets/Sprites`)**, **Animations (`/Assets/Animations`)**, & **Tilesets (`/Assets/Tilesets`)** — `.tetexture`, `.tesheet`, `.tesprite`, `.teflipbook`, `.teanimstate`, and `.tetileset` wired to `StandardAssets/Mannequin2D/` and starter collectibles/terrain
-- **Materials (`/Assets/Materials`)** — 2D sprite, post-process, parameter collection, and module `.teasset` presets (`Mat_*`, `PP_*`, `MPC_*`, `Modules/`)
-- **Input (`/Assets/Input`)**, **Game (`/Assets/Game`)**, & **AI (`/Assets/AI`)** — `.teimc`, `.tegamemanager`, `.teplayer`, `.tecontroller`, `.temovemode`, and `.testatetree`
-- **Data (`/Assets/Data`)** & **UI (`/Assets/UI`)** — `.tedataasset`, `.tedatatable`, `.testringtable`, `.tesave`, and `.teui` canvases
-- **Showcase Scenes (`/Assets/Scenes`)** — ready-to-open `.tescene` demos (`Showcase_2D_BasicLighting`, `Showcase_2D_Physics`, `Showcase_2D_SpatialAudio`, `Showcase_2D_Platformer_Playground`, `Showcase_2D_UI_HUD`)
+### 2. Starter Media Assets (`/Assets`)
+Raw starter PNG textures used by the editor and sample projects:
+- **Sprites (`/Assets/Sprites`)** — `Starter_Collectibles.png`
+- **Tilesets (`/Assets/Tilesets`)** — `Starter_Terrain_Tiles.png`
+- **UI Skins (`/Assets/UI/Skins`)** — 9-slice button, panel, checkbox, toggle, slider, tab, and input box textures
+
+All serialized `.teasset` showcase scenes and assets live inside [`../Samples/SampleShowcase/TScript/Assets/`](../Samples/SampleShowcase/TScript/Assets/).
 
 ### 3. Standard Assets (`/StandardAssets`)
-Neutral articulated pixel-art `Mannequin2D` character sheets (`32×32` cells) for SideScroller and TopDown prototyping.
+Neutral articulated pixel-art `Mannequin2D` character sheets (`32×32` cells) for prototyping.
 
-### 4. Curated TScripts (`/Scripts`)
-10 modern `.tscript` components using the current `TComponent` / `T_REGISTER_PROPERTY` API. See [`Scripts/README.md`](Scripts/README.md).
+### 4. Script Guide (`/Scripts`)
+Documentation for TimeEngine's pure-ECS TScript API in [`Resources/Scripts/README.md`](Scripts/README.md). Runnable serialized TScript `.teasset` files live in `Samples/SampleShowcase/TScript/Assets/Scripting/` and `Samples/SampleShowcase/TScript/Assets/PCG/`.
 
-### 5. Branding (`/Branding`) & Editor (`/Editor`)
-Official TimeEngine icons, UI textures, and font assets (`/Fonts`).
+### 5. Media (`/Media`)
+Captured showcase media referenced by `README.md` and [`Docs/getting-started/showcase.md`](../Docs/getting-started/showcase.md):
+- **Screenshots (`/Media/Screenshots`)** — editor captures (`Editor_SplashScreen.png`, `Editor_ProjectLauncher.png`, `Editor_Viewport_Scene.png`, `screen/ProjectHub_CreateNewProject.png`) and showcase captures (`Showcase_2D_Physics.png`, `Showcase_Lighting_PostProcess.png`, `Showcase_Material.png`, `Showcase_ParticleFX.png`, `Showcase_PCG.png`, `Showcase_UI_HUD.png`)
+- **EditorScreenshots (`/Media/EditorScreenshots`)** — 71 flattened asset-editor captures at the root plus the full `EditorUI/` suite (`editor/`, `panel/`, `mode/`, `modal/`, `popup/`, `settings/`)
+- **Recordings (`/Media/Recordings`)** — H.264 MP4 gameplay recordings (`Showcase_2D_Physics.mp4`, `Showcase_ParticleFX.mp4`)
+
+| Physics | ParticleFX | Lighting & Post-Process |
+| :---: | :---: | :---: |
+| <img src="Media/Screenshots/Showcase_2D_Physics.png" alt="Physics" width="100%" /> | <img src="Media/Screenshots/Showcase_ParticleFX.png" alt="ParticleFX" width="100%" /> | <img src="Media/Screenshots/Showcase_Lighting_PostProcess.png" alt="Lighting and Post-Process" width="100%" /> |
+| **Material** | **PCG** | **UI & HUD** |
+| <img src="Media/Screenshots/Showcase_Material.png" alt="Material" width="100%" /> | <img src="Media/Screenshots/Showcase_PCG.png" alt="PCG" width="100%" /> | <img src="Media/Screenshots/Showcase_UI_HUD.png" alt="UI and HUD" width="100%" /> |
+
+### 6. Branding (`/Branding`), Editor (`/Editor`) & Templates (`/Templates`)
+Official TimeEngine icons, UI textures, font assets (`/Fonts`), and C++ scaffolding templates (`/Templates/CppClasses`, `.hpp.tpl` / `.cpp.tpl` used by `CppClassScaffolder` and the Editor's New C++ Class modal). The openable showcase project lives at `Samples/SampleShowcase/TScript/SampleShowcase.teproj`.

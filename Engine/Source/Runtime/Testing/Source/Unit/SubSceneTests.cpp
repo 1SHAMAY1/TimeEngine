@@ -23,7 +23,7 @@ TE_TEST_CASE(SubSceneSystem, SubScene_InstantiateRemapClearAndSaveSkip)
 {
     const TEString tempDir = "Artifacts/Intermediate/TempTest_SubScene";
     TEFileSystem::CreateDirectories(tempDir);
-    const TEString subScenePath = tempDir + "/EnemyTemplate.tescene";
+    const TEString subScenePath = tempDir + "/EnemyTemplate.teasset";
 
     // Create a minimal sub-scene with a root and child
     {
@@ -48,7 +48,7 @@ TE_TEST_CASE(SubSceneSystem, SubScene_InstantiateRemapClearAndSaveSkip)
     auto *subA = em.AddComponent<SubSceneComponent>(spawnerA.GetID());
     subA->ScenePath = subScenePath;
     subA->bAutoLoad = false;
-    TE_CHECK(subA->Instantiate());
+    TE_CHECK(subA->Instantiate(&em, spawnerA.GetID()));
     TE_CHECK_EQ(subA->GetSpawnedRoots().Num(), 1u);
     TE_CHECK_EQ(subA->GetAllSpawnedEntities().Num(), 2u);
 
@@ -56,7 +56,7 @@ TE_TEST_CASE(SubSceneSystem, SubScene_InstantiateRemapClearAndSaveSkip)
     auto *subB = em.AddComponent<SubSceneComponent>(spawnerB.GetID());
     subB->ScenePath = subScenePath;
     subB->bAutoLoad = false;
-    TE_CHECK(subB->Instantiate());
+    TE_CHECK(subB->Instantiate(&em, spawnerB.GetID()));
     TE_CHECK_EQ(subB->GetSpawnedRoots().Num(), 1u);
     TE_CHECK_EQ(subB->GetAllSpawnedEntities().Num(), 2u);
 
@@ -73,7 +73,7 @@ TE_TEST_CASE(SubSceneSystem, SubScene_InstantiateRemapClearAndSaveSkip)
     TE_CHECK(savedParent.Find("EnemyWeapon") < 0);
 
     // ClearInstance removes only spawned entities
-    subA->ClearInstance();
+    subA->ClearInstance(&em);
     TE_CHECK(!subA->IsInstantiated());
     TE_CHECK(em.IsValid(spawnerA.GetID()));
     TE_CHECK(subB->IsInstantiated());
@@ -154,13 +154,13 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
                                              "User-authored inventory container plugin", "Script", false,
                                              inventoryDescPath));
 
-    // Author custom designer .tecomp component schemas inside each user plugin
+    // Author custom designer ComponentSchema (.teasset) files inside each user plugin
     const TEString abilityCompSchema = "Component: UserAbilityCaster\n"
                                        "DisplayName: Ability Caster\n"
                                        "Category: User Gameplay\n"
                                        "Prop: Mana|float|Current Mana|100.0\n"
                                        "Prop: ActiveSkill|string|Active Skill|Fireball\n";
-    TE_CHECK(TEFileSystem::WriteAllText(userPluginsRoot + "/UserAbilityPlugin/Components/UserAbilityCaster.tecomp",
+    TE_CHECK(TEFileSystem::WriteAllText(userPluginsRoot + "/UserAbilityPlugin/Components/UserAbilityCaster.teasset",
                                         abilityCompSchema));
 
     const TEString inventoryCompSchema = "Component: UserItemBag\n"
@@ -168,7 +168,7 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
                                          "Category: User Gameplay\n"
                                          "Prop: Gold|int|Gold Coins|250\n"
                                          "Prop: ManaPotions|int|Mana Potions|3\n";
-    TE_CHECK(TEFileSystem::WriteAllText(userPluginsRoot + "/UserInventoryPlugin/Components/UserItemBag.tecomp",
+    TE_CHECK(TEFileSystem::WriteAllText(userPluginsRoot + "/UserInventoryPlugin/Components/UserItemBag.teasset",
                                         inventoryCompSchema));
 
     // 2. Hot-load both zero-C++ user plugins
@@ -185,7 +185,7 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
     srcScene->GetEntityManager().AddComponent<AmbientLightComponent>(hero.GetID());
 
     const TEString gameplayScript =
-        "class HeroAbilityProof : TComponent\n"
+        "class HeroAbilityProof\n"
         "    on_ready() {\n"
         "        GameplayUtils.AddComponentByName(scene, self_entity, \"UserAbilityCaster\")\n"
         "        GameplayUtils.AddComponentByName(scene, self_entity, \"UserItemBag\")\n"
@@ -202,8 +202,8 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
         "duskIntensity)\n"
         "    }\n";
 
-    TScriptProgram prog;
-    TE_CHECK(TScriptParser::ValidateSource(gameplayScript, nullptr, &prog));
+    auto prog = CreateRef<TScriptProgram>();
+    TE_CHECK(TScriptParser::ValidateSource(gameplayScript, nullptr, prog.get()));
     TScriptInterpreter interp;
     interp.LoadProgram(prog);
     interp.BindEntity(hero.GetID(), srcScene);
@@ -220,7 +220,8 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
     TE_CHECK_EQ(msg.GetString("skill"), TEString("Fireball"));
     TE_CHECK_EQ(msg.GetInt("potions_left"), 2);
 
-    // 4. Serialize & reload scene -> verify user-created .tecomp components persist identically in .tescene!
+    // 4. Serialize & reload scene -> verify user-created ComponentSchema (.teasset) components persist identically in
+    // Scene .teasset!
     TEString savedScene;
     SceneSerializer writer(srcScene);
     TE_CHECK(writer.SerializeToString(savedScene));
@@ -232,20 +233,22 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
     TE_CHECK(reader.DeserializeFromString(savedScene));
 
     EntityID loadedHeroID = 0;
-    for (EntityID id : loadedScene->GetEntityManager().GetAliveEntities())
-    {
-        auto *tag = loadedScene->GetEntityManager().GetComponent<TagComponent>(id);
-        if (tag && tag->Tag == "Hero")
+    loadedScene->GetEntityManager().ForEachAliveEntity(
+        [&](EntityID id)
         {
-            loadedHeroID = id;
-            break;
-        }
-    }
+            if (loadedHeroID != 0)
+                return;
+            auto *tag = loadedScene->GetEntityManager().GetComponent<TagComponent>(id);
+            if (tag && tag->Tag == "Hero")
+            {
+                loadedHeroID = id;
+            }
+        });
     TE_CHECK(loadedHeroID != 0);
 
     // Read persisted properties back via TScript on the reloaded entity
     const TEString verifyScript =
-        "class VerifyProof : TComponent\n"
+        "class VerifyProof\n"
         "    float outMana = 0\n"
         "    float outPots = 0\n"
         "    float outAmb = 0\n"
@@ -255,16 +258,16 @@ TE_TEST_CASE(UserPluginSDK, DesignerCreated_AbilityAndInventoryPlugins_EndToEnd)
         "        outAmb  = GameplayUtils.GetComponentProperty(scene, self_entity, \"AmbientLightComponent\", "
         "\"Intensity\")\n"
         "    }\n";
-    TScriptProgram verifyProg;
-    TE_CHECK(TScriptParser::ValidateSource(verifyScript, nullptr, &verifyProg));
+    auto verifyProg = CreateRef<TScriptProgram>();
+    TE_CHECK(TScriptParser::ValidateSource(verifyScript, nullptr, verifyProg.get()));
     TScriptInterpreter verifyInterp;
     verifyInterp.LoadProgram(verifyProg);
     verifyInterp.BindEntity(loadedHeroID, loadedScene);
     verifyInterp.DispatchReady();
-    TE_CHECK_EQ(static_cast<int>(verifyInterp.GetGlobals().Find("outMana")->AsNumber()), 120);
-    TE_CHECK_EQ(static_cast<int>(verifyInterp.GetGlobals().Find("outPots")->AsNumber()), 2);
-    TE_CHECK(verifyInterp.GetGlobals().Find("outAmb")->AsNumber() > 0.56 &&
-             verifyInterp.GetGlobals().Find("outAmb")->AsNumber() < 0.59);
+    TE_CHECK_EQ(static_cast<int>(verifyInterp.GetPropertyValue("outMana").AsNumber()), 120);
+    TE_CHECK_EQ(static_cast<int>(verifyInterp.GetPropertyValue("outPots").AsNumber()), 2);
+    TE_CHECK(verifyInterp.GetPropertyValue("outAmb").AsNumber() > 0.56 &&
+             verifyInterp.GetPropertyValue("outAmb").AsNumber() < 0.59);
 
     // 5. Scoped hot-unload: unloading UserInventoryPlugin removes ONLY UserItemBag, leaving UserAbilityCaster intact!
     PluginManager::UnloadPlugin("UserInventoryPlugin");

@@ -4,34 +4,34 @@
 #include "EntityManager.hpp"
 #include "Scene.hpp"
 
-void StateTreeComponent::OnAttach()
+void StateTreeComponent::OnAttach(EntityManager *em, EntityID ownerID)
 {
     if (StateTreeAssetHandle != 0)
     {
-        m_Asset = AssetManager::GetAsset<StateTreeAsset>(StateTreeAssetHandle);
-        if (m_Asset && m_Asset->GetGraph())
+        if (auto *asset = AssetManager::GetAssetData<StateTreeAsset>(StateTreeAssetHandle))
         {
-            Entity agent = GetOwnerEntity();
-            m_Evaluator.Initialize(m_Asset->GetGraph(), agent);
+            if (asset->Graph)
+            {
+                Entity agent(ownerID, em);
+                m_Evaluator.Initialize(asset->Graph, agent);
+            }
         }
     }
 }
 
-void StateTreeComponent::SetStateTree(TERef<StateTreeGraph> graph)
-{
-    Entity agent = GetOwnerEntity();
-    m_Evaluator.Initialize(graph, agent);
-}
+void StateTreeComponent::SetStateTree(TERef<StateTreeGraph> graph) { m_Evaluator.Initialize(graph, Entity()); }
 
-void StateTreeComponent::Tick(float deltaTime)
+void StateTreeComponent::Tick(float deltaTime, EntityManager *em, EntityID ownerID)
 {
     if (!m_Evaluator.GetGraph() && StateTreeAssetHandle != 0)
     {
-        m_Asset = AssetManager::GetAsset<StateTreeAsset>(StateTreeAssetHandle);
-        if (m_Asset && m_Asset->GetGraph())
+        if (auto *asset = AssetManager::GetAssetData<StateTreeAsset>(StateTreeAssetHandle))
         {
-            Entity agent = GetOwnerEntity();
-            m_Evaluator.Initialize(m_Asset->GetGraph(), agent);
+            if (asset->Graph)
+            {
+                Entity agent(ownerID, em);
+                m_Evaluator.Initialize(asset->Graph, agent);
+            }
         }
     }
 

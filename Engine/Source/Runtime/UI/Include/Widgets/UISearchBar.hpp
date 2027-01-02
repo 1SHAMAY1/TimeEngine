@@ -1,6 +1,7 @@
 #pragma once
 
-#include "UIWidget.hpp"
+#include "PreRequisites.h"
+#include "EngineTypes/TEArray.hpp"
 #include "Widgets/UITextBox.hpp"
 
 struct PredictiveMatchResult
@@ -10,13 +11,24 @@ struct PredictiveMatchResult
     bool IsDirectMatch = false;
 };
 
-class TE_API UISearchBar : public UIWidget
+class TE_API UISearchBar
 {
 public:
     UISearchBar(const TEString &placeholder = "Search...", const TEString &id = "##UISearchBar");
-    virtual ~UISearchBar() = default;
+    ~UISearchBar() = default;
 
-    void DrawSelf() override;
+    void Draw()
+    {
+        if (m_Visible)
+            DrawSelf();
+    }
+    void DrawSelf();
+
+    const TEString &GetID() const { return m_ID; }
+    void SetSize(const TEVector2 &size) { m_Size = size; }
+    const TEVector2 &GetSize() const { return m_Size; }
+    void SetVisible(bool visible) { m_Visible = visible; }
+    bool IsVisible() const { return m_Visible; }
 
     // Fuzzy & Predictive Typo-Tolerant Matching
     bool Matches(const TEString &text) const;
@@ -59,6 +71,9 @@ public:
 private:
     void DrawAutocompletePopup(const TEVector2 &anchorPos, const TEVector2 &anchorSize);
 
+    TEString m_ID;
+    TEVector2 m_Size = {0.0f, 0.0f};
+    bool m_Visible = true;
     UITextBox m_TextBox;
     TEArray<TEString> m_Candidates;
     TEArray<PredictiveMatchResult> m_ActivePredictions;

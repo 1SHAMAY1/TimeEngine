@@ -1,0 +1,1737 @@
+{
+  "target_count": 192,
+  "saved_count": 192,
+  "region": "full",
+  "audit_enabled": true,
+  "audit_failures": 1,
+  "captures": [
+    {
+      "id": "panel/ContentBrowser",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ContentBrowser.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/ActionHistory",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ActionHistory.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/Inspector",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/Inspector.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/Plugins",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/Plugins.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/SceneHierarchy",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/SceneHierarchy.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/EditorSettings",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/EditorSettings.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/EditorSettings/Editor.General.Appearance",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/EditorSettings_EditorGeneralAppearance.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/EditorSettings/Editor.Viewport.GizmoGrid",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/EditorSettings_EditorViewportGizmoGrid.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/EditorSettings/Editor.Viewport.Camera",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/EditorSettings_EditorViewportCamera.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/EditorSettings/Editor.Tooling.Logging",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/EditorSettings_EditorToolingLogging.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/ProjectSettings",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ProjectSettings.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/ProjectSettings/Project.General",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ProjectSettings_ProjectGeneral.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/ProjectSettings/Project.Network.Multiplayer",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ProjectSettings_ProjectNetworkMultiplayer.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/ProjectSettings/Project.GameplayTags",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ProjectSettings_ProjectGameplayTags.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/ProjectSettings/Project.Engine.Performance",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ProjectSettings_ProjectEnginePerformance.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/ProjectSettings/Project.Rendering.Display",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ProjectSettings_ProjectRenderingDisplay.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/ProjectSettings/Project.Rendering.Lighting2D",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ProjectSettings_ProjectRenderingLighting2D.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/ProjectSettings/Project.Physics.2D",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ProjectSettings_ProjectPhysics2D.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/ProjectSettings/Project.Audio.Master",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ProjectSettings_ProjectAudioMaster.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/ProjectSettings/Project.UI.Engine",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ProjectSettings_ProjectUIEngine.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/ProjectSettings/Project.Core.Math",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ProjectSettings_ProjectCoreMath.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/ProjectSettings/Project.Animation.IK",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ProjectSettings_ProjectAnimationIK.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/Terminal",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/Terminal.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/Terminal/ConsoleLogs",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/Terminal_ConsoleLogs.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/Terminal/TerminalShell",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/Terminal_TerminalShell.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/Viewport",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/Viewport.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/ProfilerPanel",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ProfilerPanel.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/ProfilerPanel/CPUProfiler",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ProfilerPanel_CPUProfiler.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/ProfilerPanel/Overview",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ProfilerPanel_Overview.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/ProfilerPanel/Rendering",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ProfilerPanel_Rendering.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/ProfilerPanel/Memory",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ProfilerPanel_Memory.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/ProfilerPanel/Subsystems",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ProfilerPanel_Subsystems.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "panel/ProfilerPanel/Graphs",
+      "category": "panel",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/panel/ProfilerPanel_Graphs.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/AnimationStateMachine",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/AnimationStateMachine.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/AnimationStateMachine/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/AnimationStateMachine_graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/AudioBusAsset",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/AudioBusAsset.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/CurveFloat",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/CurveFloat.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/CurveVector",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/CurveVector.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/CurveColor",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/CurveColor.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/DataTable",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/DataTable.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/FlipBookAnimation",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/FlipBookAnimation.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Font",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/Font.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/GameManager",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/GameManager.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/GameManager/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/GameManager_graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/InputMappingContext",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/InputMappingContext.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/MarkdownAsset",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/MarkdownAsset.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Material",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/Material.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Material/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/Material_graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Material/Variables",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/Material_Variables.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Material/Material",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/Material_Material.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Material/ModulesAndCollections",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/Material_ModulesAndCollections.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/MaterialModule",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/MaterialModule.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/MaterialModule/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/MaterialModule_graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/MaterialInstance",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/MaterialInstance.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/MaterialParamCollection",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/MaterialParamCollection.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/MovementMode",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/MovementMode.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/MovementMode/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/MovementMode_graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/AudioClip",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/AudioClip.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/UIAsset",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/UIAsset.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/UIAsset/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/UIAsset_graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Player",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/Player.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Player/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/Player_graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/PlayerController",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/PlayerController.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/PlayerController/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/PlayerController_graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/SaveGame",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/SaveGame.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Sprite",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/Sprite.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/SpriteSheet",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/SpriteSheet.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/StateTreeAsset",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/StateTreeAsset.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/StringTable",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/StringTable.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/TScript",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/TScript.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/TScript/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/TScript_graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Texture2D",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/Texture2D.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/TileSetAsset",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/TileSetAsset.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/DataAsset",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/DataAsset.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/UserEnum",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/UserEnum.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/UserStruct",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/UserStruct.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/ViewModelAsset",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/ViewModelAsset.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Dialogue",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/Dialogue.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/ParticleFX",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/ParticleFX.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/ParticleFX/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/ParticleFX_graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/ParticleFX/Variables",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/ParticleFX_Variables.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/ParticleFX/Emitter",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/ParticleFX_Emitter.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/ParticleFX/ModulesAndChaining",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/ParticleFX_ModulesAndChaining.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/ParticleFX/Events",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/ParticleFX_Events.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/ParticleModule",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/ParticleModule.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/ParticleModule/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/ParticleModule_graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/ParticleParamCollection",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/ParticleParamCollection.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/PCGAsset",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/PCGAsset.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/PCGAsset/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/PCGAsset_graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/PCGModule",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/PCGModule.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/PCGModule/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/PCGModule_graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/PCGParamCollection",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/PCGParamCollection.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/RichTextTable",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/RichTextTable.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/SkeletalData",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/SkeletalData.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/SoundSynth",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/SoundSynth.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/SoundSynth/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/SoundSynth_graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/SoundScore",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/SoundScore.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/SoundScore/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/SoundScore_graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/SoundModule",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/SoundModule.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/SoundModule/graph",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/SoundModule_graph.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/SoundParamCollection",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/SoundParamCollection.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/TTSAsset",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/TTSAsset.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/RichTextDataAsset",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/RichTextDataAsset.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "editor/Scene",
+      "category": "editor",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/editor/Scene.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "mode/Selection Mode",
+      "category": "mode",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/mode/Selection_Mode.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "mode/Tilemap Painter",
+      "category": "mode",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/mode/Tilemap_Painter.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "mode/Skeletal Rig",
+      "category": "mode",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/mode/Skeletal_Rig.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "mode/Sprite Mode",
+      "category": "mode",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/mode/Sprite_Mode.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "mode/Tilemap Painter/Brush",
+      "category": "mode",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/mode/Tilemap_Painter_Brush.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "mode/Tilemap Painter/Erase",
+      "category": "mode",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/mode/Tilemap_Painter_Erase.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "mode/Tilemap Painter/RectFill",
+      "category": "mode",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/mode/Tilemap_Painter_RectFill.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "mode/Tilemap Painter/FloodFill",
+      "category": "mode",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/mode/Tilemap_Painter_FloodFill.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "mode/Tilemap Painter/Autotile",
+      "category": "mode",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/mode/Tilemap_Painter_Autotile.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "mode/Tilemap Painter/Eyedropper",
+      "category": "mode",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/mode/Tilemap_Painter_Eyedropper.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "mode/Tilemap Painter/Prop",
+      "category": "mode",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/mode/Tilemap_Painter_Prop.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "mode/Sprite Mode/Pixel Paint",
+      "category": "mode",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/mode/Sprite_Mode_Pixel_Paint.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "mode/Sprite Mode/Vector Editor",
+      "category": "mode",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/mode/Sprite_Mode_Vector_Editor.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "mode/Sprite Mode/TScript",
+      "category": "mode",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/mode/Sprite_Mode_TScript.png",
+      "region": "full",
+      "audit_checked": false,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "modal/save",
+      "category": "modal",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/modal/save.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "modal/vcs",
+      "category": "modal",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/modal/vcs.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "modal/vcs/changes",
+      "category": "modal",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/modal/vcs_changes.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "modal/vcs/log",
+      "category": "modal",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/modal/vcs_log.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "modal/vcs/branches",
+      "category": "modal",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/modal/vcs_branches.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "modal/vcs/diff",
+      "category": "modal",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/modal/vcs_diff.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "modal/vcs/history",
+      "category": "modal",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/modal/vcs_history.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "modal/package",
+      "category": "modal",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/modal/package.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "modal/live_compile",
+      "category": "modal",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/modal/live_compile.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "modal/new_cpp_class",
+      "category": "modal",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/modal/new_cpp_class.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "modal/create_entity",
+      "category": "modal",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/modal/create_entity.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "modal/rename_asset",
+      "category": "modal",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/modal/rename_asset.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "modal/asset_picker",
+      "category": "modal",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/modal/asset_picker.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "modal/import_asset",
+      "category": "modal",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/modal/import_asset.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "modal/batch_import",
+      "category": "modal",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/modal/batch_import.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "modal/file_browser",
+      "category": "modal",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/modal/file_browser.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "modal/sprite_export",
+      "category": "modal",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/modal/sprite_export.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "modal/sprite_export/single_frame",
+      "category": "modal",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/modal/sprite_export_single_frame.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "modal/sprite_export/spritesheet",
+      "category": "modal",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/modal/sprite_export_spritesheet.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "modal/resize_canvas",
+      "category": "modal",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/modal/resize_canvas.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "popup/content_browser_context",
+      "category": "popup",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/popup/content_browser_context.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "popup/add_component",
+      "category": "popup",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/popup/add_component.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "popup/hierarchy_context",
+      "category": "popup",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/popup/hierarchy_context.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "popup/play_config",
+      "category": "popup",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/popup/play_config.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "popup/viewport_context",
+      "category": "popup",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/popup/viewport_context.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "popup/viewport_options",
+      "category": "popup",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/popup/viewport_options.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "settings/Editor/Editor.General.Appearance",
+      "category": "settings",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/settings/Editor_EditorGeneralAppearance.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "settings/Project/Project.General",
+      "category": "settings",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/settings/Project_ProjectGeneral.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "settings/Editor/Editor.Viewport.GizmoGrid",
+      "category": "settings",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/settings/Editor_EditorViewportGizmoGrid.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "settings/Project/Project.Network.Multiplayer",
+      "category": "settings",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/settings/Project_ProjectNetworkMultiplayer.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "settings/Project/Project.GameplayTags",
+      "category": "settings",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/settings/Project_ProjectGameplayTags.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "settings/Editor/Editor.Viewport.Camera",
+      "category": "settings",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/settings/Editor_EditorViewportCamera.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "settings/Project/Project.Engine.Performance",
+      "category": "settings",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/settings/Project_ProjectEnginePerformance.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "settings/Editor/Editor.Tooling.Logging",
+      "category": "settings",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/settings/Editor_EditorToolingLogging.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "settings/Project/Project.Rendering.Display",
+      "category": "settings",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/settings/Project_ProjectRenderingDisplay.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "settings/Project/Project.Physics.2D",
+      "category": "settings",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/settings/Project_ProjectPhysics2D.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "settings/Project/Project.Audio.Master",
+      "category": "settings",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/settings/Project_ProjectAudioMaster.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "settings/Project/Project.UI.Engine",
+      "category": "settings",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/settings/Project_ProjectUIEngine.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "settings/Project/Project.Core.Math",
+      "category": "settings",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/settings/Project_ProjectCoreMath.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "settings/Project/Project.Animation.IK",
+      "category": "settings",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/settings/Project_ProjectAnimationIK.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "settings/Project/Project.Rendering.Lighting2D",
+      "category": "settings",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/settings/Project_ProjectRenderingLighting2D.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/ContentBrowser",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ContentBrowser.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/ActionHistory",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ActionHistory.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/Inspector",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/Inspector.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/Plugins",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/Plugins.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/SceneHierarchy",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/SceneHierarchy.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/EditorSettings",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/EditorSettings.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/EditorSettings/Editor.General.Appearance",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/EditorSettings_EditorGeneralAppearance.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/EditorSettings/Editor.Viewport.GizmoGrid",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/EditorSettings_EditorViewportGizmoGrid.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/EditorSettings/Editor.Viewport.Camera",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/EditorSettings_EditorViewportCamera.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/EditorSettings/Editor.Tooling.Logging",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/EditorSettings_EditorToolingLogging.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/ProjectSettings",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ProjectSettings.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/ProjectSettings/Project.General",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ProjectSettings_ProjectGeneral.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/ProjectSettings/Project.Network.Multiplayer",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ProjectSettings_ProjectNetworkMultiplayer.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/ProjectSettings/Project.GameplayTags",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ProjectSettings_ProjectGameplayTags.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/ProjectSettings/Project.Engine.Performance",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ProjectSettings_ProjectEnginePerformance.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/ProjectSettings/Project.Rendering.Display",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ProjectSettings_ProjectRenderingDisplay.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/ProjectSettings/Project.Rendering.Lighting2D",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ProjectSettings_ProjectRenderingLighting2D.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/ProjectSettings/Project.Physics.2D",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ProjectSettings_ProjectPhysics2D.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/ProjectSettings/Project.Audio.Master",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ProjectSettings_ProjectAudioMaster.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/ProjectSettings/Project.UI.Engine",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ProjectSettings_ProjectUIEngine.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/ProjectSettings/Project.Core.Math",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ProjectSettings_ProjectCoreMath.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/ProjectSettings/Project.Animation.IK",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ProjectSettings_ProjectAnimationIK.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/Terminal",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/Terminal.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/Terminal/ConsoleLogs",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/Terminal_ConsoleLogs.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/Terminal/TerminalShell",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/Terminal_TerminalShell.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/Viewport",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/Viewport.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": false,
+      "audit_note": "floating wantMouse=1 bgViewportHover=0 probe=(1114,554) rect=(947,387,333,333)"
+    },
+    {
+      "id": "floating/ProfilerPanel",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ProfilerPanel.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/ProfilerPanel/CPUProfiler",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ProfilerPanel_CPUProfiler.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/ProfilerPanel/Overview",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ProfilerPanel_Overview.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/ProfilerPanel/Rendering",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ProfilerPanel_Rendering.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/ProfilerPanel/Memory",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ProfilerPanel_Memory.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/ProfilerPanel/Subsystems",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ProfilerPanel_Subsystems.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    },
+    {
+      "id": "floating/ProfilerPanel/Graphs",
+      "category": "floating",
+      "file": "Resources/Media/EditorScreenshots/EditorUI/floating/ProfilerPanel_Graphs.png",
+      "region": "full",
+      "audit_checked": true,
+      "audit_passed": true,
+      "audit_note": ""
+    }
+  ]
+}

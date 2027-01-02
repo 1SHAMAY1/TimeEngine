@@ -1,0 +1,10 @@
+SoundModule: Mod_UnderwaterFilter
+---TSCRIPT---
+// Reusable underwater low-pass filter sweep module
+func OnModulate(dt, age)
+{
+    var depth = SoundStudioUtils.GetParamFloat("SPC_GameAudioState", "Underwater")
+    var cutoff = 16000.0 - depth * 15450.0
+    if (cutoff < 450.0) { cutoff = 450.0 }
+    SetParam("FilterCutoff", cutoff)
+}

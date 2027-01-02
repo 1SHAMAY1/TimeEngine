@@ -1,11 +1,12 @@
 #pragma once
-#include "Asset.hpp"
-#include "AssetManager.hpp"
+
+#include "PreRequisites.h"
 #include "InputAction.hpp"
-#include "Utils/TEFileSystem.hpp"
+#include "EngineTypes/TEArray.hpp"
+#include "EngineTypes/TEString.hpp"
 
 // Custom Input Binding codes including Keyboard, Mouse Buttons, and Mouse Axes
-enum class EInputBindingType : uint8_t
+enum class EInputBindingType : uint8
 {
     Keyboard = 0,
     MouseButton = 1,
@@ -15,63 +16,39 @@ enum class EInputBindingType : uint8_t
 struct InputModifier
 {
     bool ScaleNegate = false;
-    float Multiplier = 1.0f;
-    float Deadzone = 0.05f;
+    float32 Multiplier = 1.0f;
+    float32 Deadzone = 0.05f;
 };
 
 struct ActionKeyMapping
 {
     InputAction Action;
     EInputBindingType BindingType = EInputBindingType::Keyboard;
-    uint32_t Code = 0; // KeyCode or MouseCode or MouseAxisIndex (0: Mouse X, 1: Mouse Y, 2: Mouse Scroll)
+    uint32 Code = 0; // KeyCode or MouseCode or MouseAxisIndex (0: Mouse X, 1: Mouse Y, 2: Mouse Scroll)
     bool IsRemappable = true;
     InputModifier Modifier;
 };
 
-TE_CLASS()
-class TE_API InputMappingContext : public Asset
+// Pure-data InputMappingContext asset stored directly in AssetWorld ECS chunks.
+TE_STRUCT()
+struct TE_API InputMappingContext
 {
-public:
     GENERATED_BODY(InputMappingContext)
 
-    InputMappingContext() = default;
-    InputMappingContext(const TEString &name) : ContextName(name) {}
-    virtual ~InputMappingContext() override = default;
-
+    TE_PROPERTY(DisplayName = "Context Name")
     TEString ContextName = "NewInputMappingContext";
+
     TEArray<ActionKeyMapping> Mappings;
+
+    InputMappingContext() = default;
+    explicit InputMappingContext(const TEString &name) : ContextName(name) {}
 
     void AddMapping(const ActionKeyMapping &mapping) { Mappings.Add(mapping); }
     void RemoveMapping(size_t index) { Mappings.RemoveAt(index); }
 
-    // Asset Interface Overrides
-    virtual AssetHandle GetHandle() const override { return m_Handle; }
-    virtual const TEString &GetType() const override
-    {
-        static TEString type = "InputMappingContext";
-        return type;
-    }
-    virtual const TEString &GetName() const override { return ContextName; }
-    virtual const TEString &GetHoverDescription() const override { return ContextName; }
-    virtual TERef<Asset> Clone() const override { return CreateRef<InputMappingContext>(*this); }
+    bool SaveToFile(const TEString &filepath) const { return SaveToFile(*this, filepath); }
+    bool LoadFromFile(const TEString &filepath) { return LoadFromFile(*this, filepath); }
 
-    bool SaveToFile(const TEString &filepath) const;
-    virtual bool LoadFromFile(const TEString &filepath) override;
-
-    virtual void OnContentBrowserCreate(const TEString &path) override
-    {
-        TEString basePath = path / "NewInputMappingContext.teimc";
-        TEString finalPath = basePath;
-        int counter = 1;
-        while (TEFileSystem::Exists(finalPath))
-        {
-            finalPath = path / ("NewInputMappingContext (" + TEString::FromInt(counter) + ").teimc");
-            counter++;
-        }
-        ContextName = finalPath.GetStem();
-        SaveToFile(finalPath);
-    }
-
-private:
-    AssetHandle m_Handle = 0;
+    static bool SaveToFile(const InputMappingContext &asset, const TEString &filepath);
+    static bool LoadFromFile(InputMappingContext &outAsset, const TEString &filepath);
 };

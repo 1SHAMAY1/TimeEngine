@@ -1,9 +1,0 @@
----BeginTScript---
-sound_cue "Cue_BGM_Overworld" {
-    clip = "Resources/Audio/BGM/BGM_Overworld_Day.wav"
-    volume = 0.65
-    pitch = 1.00
-    loop = true
-    spatial = false
-}
----EndTScript---

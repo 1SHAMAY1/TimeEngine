@@ -70,6 +70,11 @@ public:
     virtual TEString GetName() const override { return "Pixel Paint"; }
     virtual TEString GetIcon() const override { return "P"; }
 
+    bool IsResizeModalOpen() const { return m_ShowResizeDialog; }
+    void OpenResizeModal(SpriteMode *mode);
+    void CloseResizeModal() { m_ShowResizeDialog = false; }
+    void DrawResizeModal(SpriteMode *mode);
+
 private:
     // Piskel-Style Panels
     void DrawToolPalette(SpriteMode *mode);
@@ -79,7 +84,6 @@ private:
     void DrawLayersPanel(SpriteMode *mode);
     void DrawTransformPanel(SpriteMode *mode);
     void DrawPalettesPanel(SpriteMode *mode);
-    void DrawResizeModal(SpriteMode *mode);
 
     // Canvas Resize Helper
     void ResizeCanvasGrid(SpriteMode *mode, int newW, int newH, int anchorIdx, bool canvasOnly);

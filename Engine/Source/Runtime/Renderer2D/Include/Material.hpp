@@ -1,5 +1,5 @@
 #pragma once
-#include "Asset.hpp"
+#include "PreRequisites.h"
 #include "AssetManager.hpp"
 #include "EngineTypes/TEArray.hpp"
 #include "EngineTypes/TEString.hpp"
@@ -12,8 +12,10 @@
 #include "TEColor.hpp"
 #include "Texture.hpp"
 
+struct TScriptInstance;
+
 TE_CLASS()
-class TE_API Material : public Asset
+class TE_API Material
 {
 public:
     GENERATED_BODY(Material)
@@ -75,10 +77,27 @@ public:
 
     // Modules & Parameter Collections
     void AddModule(const TEString &moduleNameOrPath);
+    void AddEmptyModuleSlot();
+    void SetModulePath(size_t index, const TEString &moduleNameOrPath);
     void RemoveModule(size_t index);
     const TEArray<TEString> &GetModulePaths() const { return m_ModulePaths; }
 
+    // UE5-Style Callable Material Functions (Reflected to TScript via TE_FUNCTION)
+    TE_FUNCTION()
+    bool ReadyModule(const TEString &moduleName);
+
+    TE_FUNCTION()
+    bool UpdateModule(const TEString &moduleName, float32 dt);
+
+    void RegisterModuleScript(const TEString &moduleName, const TERef<TScriptInstance> &script);
+    void ClearModuleScripts();
+    void SetLiveTime(float32 timeSeconds) { m_LiveTime = timeSeconds; }
+    float32 GetLiveTime() const { return m_LiveTime; }
+
     void BindCollection(const TEString &collectionPath);
+    void AddEmptyCollectionSlot();
+    void SetCollectionPath(size_t index, const TEString &collectionPath);
+    void RemoveCollection(size_t index);
     const TEArray<TEString> &GetCollectionPaths() const { return m_CollectionPaths; }
 
     // Optional TScript Hook (Zero cost when empty)
@@ -92,33 +111,17 @@ public:
     uint64 GetDirtyMask() const { return m_DirtyMask; }
     void MarkAllDirty() { m_DirtyMask = ~0ull; }
 
-    // Asset Interface
-    virtual AssetHandle GetHandle() const override { return m_Handle; }
-    virtual const TEString &GetType() const override
-    {
-        static TEString s_Type = "Material";
-        return s_Type;
-    }
-    virtual const TEString &GetName() const override { return m_Name; }
-    virtual const TEString &GetHoverDescription() const override
-    {
-        static TEString s_Desc = "Core Material Asset (.teasset)";
-        return s_Desc;
-    }
-    virtual TEString GetDefaultIconPath() const override
-    {
-        return "Resources/Editor/Icons/Assets/Core/MaterialIcon.png";
-    }
-    virtual TERef<class Texture> GetIcon() const override { return nullptr; }
-    virtual TERef<class Texture> GetThumbnail() const override { return nullptr; }
-    virtual TERef<Asset> Clone() const override;
-    virtual bool LoadFromFile(const TEString &path) override;
-    virtual void OnContentBrowserCreate(const TEString &path) override;
-
+    // Asset metadata (decoupled from OOP Asset base; tracked via AssetPayloadRef<Material>)
+    AssetHandle GetHandle() const { return m_Handle; }
+    const TEString &GetName() const { return m_Name; }
     void SetName(const TEString &name) { m_Name = name; }
     void SetHandle(AssetHandle handle);
 
+    bool LoadFromFile(const TEString &path);
+    static void CreateDefaultOnDisk(const TEString &path);
+
     static TERef<Material> GetDefault();
+    static void ClearDefault();
 
 private:
     MaterialParamEntry &FindOrAddParam(const TEString &name, EMaterialParamType type, size_t *outIndex = nullptr);
@@ -135,6 +138,8 @@ private:
     TEArray<MaterialParamEntry> m_Params;
     TEArray<TEString> m_ModulePaths;
     TEArray<TEString> m_CollectionPaths;
+    TEMap<TEString, TERef<TScriptInstance>> m_ModuleScriptMap;
+    float32 m_LiveTime = 0.0f;
     TEString m_TScriptSource;
 
     uint64 m_DirtyMask = ~0ull;

@@ -1,6 +1,12 @@
 #pragma once
+#include "PreRequisites.h"
 #include "Texture.hpp"
-#include "UIWidget.hpp"
+#include "TimeGUI.hpp"
+#include "EngineTypes/TEArray.hpp"
+#include "EngineTypes/TESet.hpp"
+#include "EngineTypes/TEString.hpp"
+#include "EngineTypes/TEFunction.hpp"
+#include "MathUtils.hpp"
 
 struct UITileItem
 {
@@ -13,14 +19,25 @@ struct UITileItem
     TEFunction<void(TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max)> CustomDrawIcon = nullptr;
     bool IsDirty = false;
     void *UserData = nullptr;
+
+    // Precomputed display cache (avoids per-frame string truncation, glyph measurement, and color packing)
+    TEString TruncatedTitle;
+    unsigned int CachedBadgeColorU32 = 0;
+    mutable float CachedTitleWidth = -1.0f;
 };
 
-class TE_API UITileView : public UIWidget
+class TE_API UITileView
 {
 public:
     UITileView(const TEVector2 &tileSize = {96.0f, 110.0f}, const TEString &id = "##UITileView");
 
-    void SetItems(const TEArray<UITileItem> &items) { m_Items = items; }
+    const TEString &GetID() const { return m_ID; }
+    void SetSize(const TEVector2 &size) { m_Size = size; }
+    const TEVector2 &GetSize() const { return m_Size; }
+    void SetVisible(bool visible) { m_Visible = visible; }
+    bool IsVisible() const { return m_Visible; }
+
+    void SetItems(const TEArray<UITileItem> &items);
     const TEArray<UITileItem> &GetItems() const { return m_Items; }
 
     void SetTileSize(const TEVector2 &size) { m_TileSize = size; }
@@ -69,7 +86,12 @@ public:
     }
     void SelectRange(const TEString &fromID, const TEString &toID);
 
-    void DrawSelf() override;
+    void Draw()
+    {
+        if (m_Visible)
+            DrawSelf();
+    }
+    void DrawSelf();
 
     TEFunction<void(const UITileItem &)> OnItemClicked;
     TEFunction<void(const UITileItem &)> OnItemDoubleClicked;
@@ -78,6 +100,9 @@ public:
     TEFunction<void(const UITileItem &)> OnItemDropTarget;
 
 private:
+    TEString m_ID;
+    TEVector2 m_Size = {0.0f, 0.0f};
+    bool m_Visible = true;
     TEVector2 m_TileSize;
     TEArray<UITileItem> m_Items;
     TESet<TEString> m_SelectedIDs;

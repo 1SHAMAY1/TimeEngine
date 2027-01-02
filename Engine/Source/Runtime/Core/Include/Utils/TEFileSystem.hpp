@@ -16,6 +16,7 @@ public:
     static bool Remove(const TEString &path);
     static uint64_t RemoveAll(const TEString &path);
     static bool CopyFile(const TEString &from, const TEString &to, bool overwrite = true);
+    static bool Rename(const TEString &from, const TEString &to);
     static uint64_t FileSize(const TEString &path);
     static TEArray<TEString> GetFiles(const TEString &directory, const TEString &extension = "",
                                       bool recursive = false);

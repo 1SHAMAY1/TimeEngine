@@ -1,38 +1,47 @@
 #pragma once
 
-#include "Asset.hpp"
 #include "ParticleEmitter.hpp"
 
 // ============================================================================
-// ParticleFXAsset — First-Class Asset Subclass for Particle FX (.teasset)
+// ParticleFXAsset — Pure-Data ECS Asset stored directly in AssetWorld chunks
+// (Matches TileSetAsset / CurveFloatAsset / CurveColorAsset architecture)
 // ============================================================================
 
-TE_CLASS()
-class ParticleFXAsset : public Asset
+TE_STRUCT()
+struct ParticleFXAsset
 {
-public:
     GENERATED_BODY(ParticleFXAsset)
 
-    AssetHandle GetHandle() const override { return m_Handle; }
-    void SetHandle(AssetHandle handle) override { m_Handle = handle; }
-    const TEString &GetType() const override
+    TEString Name = "NewParticleFX";
+    ParticleEmitterConfig Config;
+
+    const TEString &GetType() const
     {
         static const TEString s_Type = "ParticleFX";
         return s_Type;
     }
-    const TEString &GetName() const override { return m_Name; }
-    const TEString &GetHoverDescription() const override
+    const TEString &GetName() const { return Name; }
+    const TEString &GetHoverDescription() const
     {
-        static const TEString s_Desc = "DOD Particle FX Emitter Asset (.teasset)";
+        static const TEString s_Desc = "Pure-Data ECS Particle FX Emitter Asset (.teasset)";
         return s_Desc;
     }
 
-    ParticleEmitter &GetEmitter() { return m_Emitter; }
-    const ParticleEmitter &GetEmitter() const { return m_Emitter; }
+    static bool LoadFromFile(ParticleFXAsset &outAsset, const TEString &path)
+    {
+        ParticleEmitter loader;
+        if (!loader.LoadFromFile(path))
+            return false;
+        outAsset.Name = loader.GetConfig().Name;
+        outAsset.Config = loader.GetConfig();
+        return true;
+    }
 
-    TEString m_Name = "NewParticleFX";
-
-private:
-    AssetHandle m_Handle = 0;
-    ParticleEmitter m_Emitter;
+    static bool SaveToFile(const ParticleFXAsset &asset, const TEString &path)
+    {
+        ParticleEmitter saver(asset.Config);
+        if (!asset.Name.IsEmpty())
+            saver.GetConfig().Name = asset.Name;
+        return saver.SaveToFile(path);
+    }
 };

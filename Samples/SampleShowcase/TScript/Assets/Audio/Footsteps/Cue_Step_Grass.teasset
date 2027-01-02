@@ -1,0 +1,13 @@
+// AssetType: AudioClip
+---BeginTScript---
+sound_cue "Cue_Step_Grass" {
+    clip = "../Sources/Footsteps/Step_Grass.wav"
+    bus = "SFX"
+    volume = 0.80
+    pitch = 1.00
+    loop = false
+    spatial = true
+    stream = false
+    normalize = false
+}
+---EndTScript---

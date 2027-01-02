@@ -31,11 +31,13 @@ struct AnimEvaluationResult
 class TE_API AnimationSubsystem
 {
 public:
-    static AnimationSubsystem &Get()
-    {
-        static AnimationSubsystem s_Instance;
-        return s_Instance;
-    }
+    AnimationSubsystem();
+    ~AnimationSubsystem();
+    AnimationSubsystem(const AnimationSubsystem &) = delete;
+    AnimationSubsystem &operator=(const AnimationSubsystem &) = delete;
+
+    static AnimationSubsystem &Get();
+    static void SetActiveInstance(AnimationSubsystem *instance);
 
     void Initialize();
     void Shutdown();
@@ -50,9 +52,6 @@ public:
     static AnimEvaluationResult EvaluateSingle(const AnimEvaluationWorkItem &item);
 
 private:
-    AnimationSubsystem();
-    ~AnimationSubsystem();
-
     void WorkerLoop();
 
     TEThread m_WorkerThread;

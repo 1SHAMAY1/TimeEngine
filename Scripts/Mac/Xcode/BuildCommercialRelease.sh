@@ -8,34 +8,57 @@ echo "[=== Building TimeEngine Commercial Release (Dist) ===]"
 
 cd "$ROOT_DIR"
 
-if [ -d "TimeEngine.xcworkspace" ]; then
-    # Run TimeEngine code quality and architecture safety checks once upfront
-    if command -v premake5 &> /dev/null; then
+XCODE_DIR="$ROOT_DIR/Artifacts/Intermediate/ProjectFiles/xcode4"
+WORKSPACE_FILE=""
+if [ -d "$XCODE_DIR/TimeEngine.xcworkspace" ]; then
+    WORKSPACE_FILE="$XCODE_DIR/TimeEngine.xcworkspace"
+elif [ -d "$ROOT_DIR/TimeEngine.xcworkspace" ]; then
+    WORKSPACE_FILE="$ROOT_DIR/TimeEngine.xcworkspace"
+fi
+
+PREMAKE_BIN=""
+if [ -x "$ROOT_DIR/ThirdParty/Premake/Mac/premake5" ]; then
+    PREMAKE_BIN="$ROOT_DIR/ThirdParty/Premake/Mac/premake5"
+elif command -v premake5 >/dev/null 2>&1; then
+    PREMAKE_BIN="premake5"
+fi
+
+BUILD_JOBS=$(( $(sysctl -n hw.ncpu 2>/dev/null || echo 4) / 2 ))
+[ "$BUILD_JOBS" -lt 1 ] && BUILD_JOBS=1
+[ "$BUILD_JOBS" -gt 4 ] && BUILD_JOBS=4
+
+if [ -z "${DEVELOPER_DIR:-}" ] && [ -d "/Applications/Xcode.app/Contents/Developer" ]; then
+    export DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer"
+fi
+
+if [ -n "$WORKSPACE_FILE" ]; then
+    if [ -n "$PREMAKE_BIN" ]; then
         echo "[≡ Running architecture and code safety rule check...]"
-        premake5 --file="Premake5.lua" check-rules
+        "$PREMAKE_BIN" --file="$ROOT_DIR/Premake5.lua" check-rules
         if [ $? -ne 0 ]; then
             echo "[✖ Rule check failed! Build aborted.]"
             read -p "Press Enter to exit..."
             exit 1
         fi
+        export TE_RULES_CHECKED=1
     fi
-    echo "[≡ Building project using xcodebuild (workspace)...]"
-    DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer" xcodebuild -workspace TimeEngine.xcworkspace -scheme TimeEditor -configuration Dist
-elif [ -d "TimeEngine.xcodeproj" ]; then
-    # Run TimeEngine code quality and architecture safety checks once upfront
-    if command -v premake5 &> /dev/null; then
+    echo "[≡ Building project using xcodebuild (workspace, ${BUILD_JOBS} parallel job(s))...]"
+    xcodebuild -workspace "$WORKSPACE_FILE" -scheme TimeEditor -configuration Dist -jobs "$BUILD_JOBS" -parallelizeTargets build
+elif [ -d "$ROOT_DIR/TimeEngine.xcodeproj" ]; then
+    if [ -n "$PREMAKE_BIN" ]; then
         echo "[≡ Running architecture and code safety rule check...]"
-        premake5 --file="Premake5.lua" check-rules
+        "$PREMAKE_BIN" --file="$ROOT_DIR/Premake5.lua" check-rules
         if [ $? -ne 0 ]; then
             echo "[✖ Rule check failed! Build aborted.]"
             read -p "Press Enter to exit..."
             exit 1
         fi
+        export TE_RULES_CHECKED=1
     fi
-    echo "[≡ Building project using xcodebuild (project)...]"
-    DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer" xcodebuild -project TimeEngine.xcodeproj -scheme TimeEditor -configuration Dist
+    echo "[≡ Building project using xcodebuild (project, ${BUILD_JOBS} parallel job(s))...]"
+    xcodebuild -project "$ROOT_DIR/TimeEngine.xcodeproj" -scheme TimeEditor -configuration Dist -jobs "$BUILD_JOBS" -parallelizeTargets build
 else
-    echo "[!] Xcode project or workspace not found. Please run GenerateProjectFiles.sh first."
+    echo "[!] Xcode project or workspace not found. Please run Scripts/Mac/Xcode/Build.sh first."
     read -p "Press Enter to exit..."
     exit 1
 fi
@@ -56,10 +79,7 @@ rm -rf "$DIST_DIR"
 mkdir -p "$DIST_DIR"
 
 # Find build output
-BUILD_OUTPUT="$ROOT_DIR/Artifacts/Artifacts/Bin/Dist-macosx-x86_64/TimeEditor"
-if [ ! -d "$BUILD_OUTPUT" ]; then
-    BUILD_OUTPUT=$(find "$ROOT_DIR/Artifacts/Bin" -type d -path "*/Dist-*/TimeEditor" | head -n 1)
-fi
+BUILD_OUTPUT=$(find "$ROOT_DIR/Artifacts/Bin" -type d -path "*/Dist-*/TimeEditor" | head -n 1)
 
 if [ -z "$BUILD_OUTPUT" ] || { [ ! -d "$BUILD_OUTPUT/TimeEditor.app" ] && [ ! -f "$BUILD_OUTPUT/TimeEditor" ]; }; then
     echo "[!] Error: Build output not found in $BUILD_OUTPUT"

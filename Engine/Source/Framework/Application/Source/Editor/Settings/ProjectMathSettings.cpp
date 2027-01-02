@@ -1,25 +1,44 @@
 #include "PreRequisites.h"
-#include "Settings/ProjectMathSettings.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "MathEngine.hpp"
 #include "TimeGUI.hpp"
+#include "TimeGUIToolkit.hpp"
 
-TE_REGISTER_PROJECT_SETTINGS(ProjectMathSettings);
+static MathBackendType s_SelectedMathBackend = MathBackendType::GLM;
 
-void ProjectMathSettings::OnDrawSettingsUI(TERef<EditorLayer> /*editor*/)
+static void DrawProjectMathSettings()
 {
-    TimeGUI::Text("Math Engine Backend Configuration");
-    TimeGUI::Separator();
-    TimeGUI::Spacing();
+    TimeGUIToolkit::SectionHeader("Math Engine Backend Configuration");
 
-    const char *backends[] = {"GLM (OpenGL Mathematics)", "Custom Math Library (SIMD/NEON/AVX2)"};
+    static const TEArray<TEString> s_Backends = {"GLM (OpenGL Mathematics)", "Custom Math Library (SIMD/NEON/AVX2)"};
 
-    int currentIdx = (m_SelectedBackend == MathBackendType::GLM) ? 0 : 1;
-    if (TimeGUI::Combo("Active Math Backend", &currentIdx, backends, 2))
+    int currentIdx = (s_SelectedMathBackend == MathBackendType::GLM) ? 0 : 1;
+    if (TimeGUI::Combo("Active Math Backend", &currentIdx, s_Backends))
     {
-        m_SelectedBackend = (currentIdx == 0) ? MathBackendType::GLM : MathBackendType::Custom;
-        MathEngine::Get().SetBackend(m_SelectedBackend);
+        s_SelectedMathBackend = (currentIdx == 0) ? MathBackendType::GLM : MathBackendType::Custom;
+        MathEngine::Get().SetBackend(s_SelectedMathBackend);
     }
 
-    TimeGUI::Spacing();
-    TimeGUI::TextDisabled("Note: Custom Math backend provides optimized SIMD/AVX kernels.");
+    TimeGUI::Spacing(4.0f);
+    TimeGUI::TextMuted("Note: Custom Math backend provides optimized SIMD/AVX kernels.");
 }
+
+static SettingsPageComponent BuildProjectMathSettingsPage()
+{
+    SettingsPageComponent page;
+    page.Scope = ESettingsScope::Project;
+    page.PageId = "Project.Core.Math";
+    page.Category = "Core";
+    page.DisplayName = "Math Engine & Backend";
+    page.Tooltip = "Select active SIMD/GLM math backend";
+    page.Order = 70;
+    page.CustomDrawFn = DrawProjectMathSettings;
+    page.ResetToDefaultsFn = []()
+    {
+        s_SelectedMathBackend = MathBackendType::GLM;
+        MathEngine::Get().SetBackend(s_SelectedMathBackend);
+    };
+    return page;
+}
+
+TE_REGISTER_SETTINGS_PAGE(ProjectMathSettings, BuildProjectMathSettingsPage);

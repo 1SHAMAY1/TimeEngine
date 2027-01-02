@@ -27,8 +27,8 @@ RichTextLayoutResult RichTextLayoutEngine::ComputeLayout(const TEArray<RichTextS
     if (!defaultFont || spans.IsEmpty())
         return result;
 
-    float baseLineHeight = defaultFont->GetLineHeight() * defaultLineSpacing;
-    float baseAscent = defaultFont->GetAscent();
+    float32 baseLineHeight = defaultFont->LineHeight * defaultLineSpacing;
+    float32 baseAscent = defaultFont->Ascent;
 
     TEArray<LayoutLine> lines;
     LayoutLine currentLine;
@@ -42,7 +42,7 @@ RichTextLayoutResult RichTextLayoutEngine::ComputeLayout(const TEArray<RichTextS
     for (const auto &span : spans)
     {
         const auto &style = span.Style;
-        float scale = style.Scale * (style.FontSize / defaultFont->GetPixelSize());
+        float32 scale = style.Scale * (style.FontSize / defaultFont->PixelSize);
         currentLine.Alignment = span.Alignment;
 
         if (span.IsIcon)
@@ -211,7 +211,7 @@ RichTextLayoutResult RichTextLayoutEngine::ComputeLayout(const TEArray<RichTextS
 
                     FontGlyph glyph;
                     bool hasGlyph = defaultFont->GetGlyph(g.Codepoint, glyph);
-                    float scale = g.Style.Scale * (g.Style.FontSize / defaultFont->GetPixelSize());
+                    float32 scale = g.Style.Scale * (g.Style.FontSize / defaultFont->PixelSize);
                     cursorX += (hasGlyph ? glyph.AdvanceX * scale : g.Size.x);
                 }
 

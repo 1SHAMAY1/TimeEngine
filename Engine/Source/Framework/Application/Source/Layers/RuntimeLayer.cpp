@@ -1,8 +1,8 @@
 #include "PreRequisites.h"
 #include "Layers/RuntimeLayer.hpp"
-#include "Application.h"
+#include "Application.hpp"
 #include "SceneManager.hpp"
-#include "InputSystem.hpp"
+#include "InputRouting.hpp"
 #include "KeyCodes.hpp"
 #include "Log.h"
 #include "Project/Project.hpp"
@@ -12,15 +12,38 @@
 #include "RenderCommand.hpp"
 #include "MathUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
-#include "TimeGUI.hpp"
+#include "TimeHUD.hpp"
+#include "UI/UISystems.hpp"
+#include "CollisionTypes.hpp"
 
-RuntimeLayer::RuntimeLayer(const TEString &scenePath, const TEString &name) : Layer(name), m_ScenePath(scenePath) {}
+RuntimeLayer::RuntimeLayer(const TEString &scenePath, const TEString &name) : m_Name(name), m_ScenePath(scenePath) {}
 
 RuntimeLayer::~RuntimeLayer() {}
+
+AppScreenComponent RuntimeLayer::BuildScreen(TERef<RuntimeLayer> self)
+{
+    if (!self)
+        self = CreateRef<RuntimeLayer>();
+
+    AppScreenComponent screen;
+    screen.Id = "RuntimeLayer";
+    screen.Priority = 20;
+    screen.OnAttachFn = [self]() { self->OnAttach(); };
+    screen.OnDetachFn = [self]() { self->OnDetach(); };
+    screen.OnUpdateFn = [self](Timestep ts) { self->OnUpdate(ts); };
+    screen.OnExtractRenderWorldFn = [self]() { self->OnExtractRenderWorld(); };
+    screen.OnRenderFn = [self]() { self->OnRender(); };
+    screen.OnTimeGUIRenderFn = [self]() { self->OnTimeGUIRender(); };
+    screen.OnEventFn = [self](Event &e) { self->OnEvent(e); };
+    return screen;
+}
+
+TE_REGISTER_APP_SCREEN(RuntimeLayer, "RuntimeLayer", []() { return RuntimeLayer::BuildScreen(); })
 
 void RuntimeLayer::OnAttach()
 {
     TE_CORE_INFO("RuntimeLayer::OnAttach initializing standalone runtime...");
+    TECollisionDebug::bIsRuntimePlaying = true;
 
     // Determine scene to load
     TEString targetScene = m_ScenePath;
@@ -55,6 +78,18 @@ void RuntimeLayer::OnAttach()
         activeScene->OnRuntimeStart();
     }
 
+    // Standalone runtime: register Client UI navigation and capture full window as gameplay surface
+    TimeHUDNav::RegisterInputProcessor();
+    Application &app = Application::Get();
+    InputSurface surface;
+    surface.Min = {0.0f, 0.0f};
+    surface.Size = {static_cast<float>(app.GetWindow().GetWidth()), static_cast<float>(app.GetWindow().GetHeight())};
+    surface.IsHovered = true;
+    surface.IsFocused = true;
+    surface.IsGameplayActive = true;
+    surface.IsCaptured = true;
+    InputRouting::SetActiveSurface(surface);
+
     TE_CORE_INFO("RuntimeLayer::OnAttach finished.");
 }
 
@@ -66,6 +101,8 @@ void RuntimeLayer::OnDetach()
     {
         activeScene->OnRuntimeStop();
     }
+    TimeHUDNav::UnregisterInputProcessor();
+    InputRouting::ReleaseSurfaceCapture();
     m_Renderer2D = nullptr;
 }
 
@@ -77,15 +114,35 @@ void RuntimeLayer::OnUpdate(Timestep ts)
     if (dt <= 0.0f)
         dt = 1.0f / 60.0f;
 
-    // 1. Tick Input Mapping System
-    InputSystem::Get().Update(dt);
+    // 1. Begin InputRouting frame & publish full-window gameplay surface
+    InputRouting::BeginFrame();
+    Application &app = Application::Get();
+    InputSurface surface = InputRouting::GetActiveSurface();
+    surface.Min = {0.0f, 0.0f};
+    surface.Size = {static_cast<float>(app.GetWindow().GetWidth()), static_cast<float>(app.GetWindow().GetHeight())};
+    surface.IsGameplayActive = true;
+    surface.IsCaptured = true;
+    InputRouting::SetActiveSurface(surface);
+    InputRouting::Tick(dt);
 
-    // 2. Tick Active Scene Logic & Physics
+    // 2. Tick Active Scene Logic, InputRouting, Physics & Viewport UI Widgets
     auto activeScene = SceneManager::Get().GetActiveScene();
     if (activeScene && activeScene->IsRuntimeRunning())
     {
         activeScene->OnUpdateRuntime(dt);
     }
+}
+
+void RuntimeLayer::OnExtractRenderWorld()
+{
+    auto activeScene = SceneManager::Get().GetActiveScene();
+    if (!activeScene)
+        return;
+
+    Application &app = Application::Get();
+    uint32_t width = app.GetWindow().GetWidth();
+    uint32_t height = app.GetWindow().GetHeight();
+    activeScene->ExtractRenderFrame(width, height);
 }
 
 void RuntimeLayer::OnRender()
@@ -109,11 +166,17 @@ void RuntimeLayer::OnRender()
 
 void RuntimeLayer::OnTimeGUIRender()
 {
-    // Minimal or no UI in standalone runtime mode
+    auto activeScene = SceneManager::Get().GetActiveScene();
+    const UIRect vp = TimeHUD::GetViewportRect();
+    if (activeScene)
+        UISystemPipeline::Render(*activeScene, vp);
 }
 
 void RuntimeLayer::OnEvent(Event &event)
 {
+    if (InputRouting::DispatchEvent(event))
+        return;
+
     EventDispatcher dispatcher(event);
     dispatcher.Dispatch<WindowResizeEvent>(
         [](WindowResizeEvent &e)

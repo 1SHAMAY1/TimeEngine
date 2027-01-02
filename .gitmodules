@@ -4,10 +4,6 @@
 [submodule "ThirdParty/GLM"]
 	path = ThirdParty/GLM
 	url = https://github.com/g-truc/glm.git
-[submodule "ThirdParty/IMGUI/ImGui"]
-	path = ThirdParty/IMGUI/ImGui
-	url = https://github.com/ocornut/imgui.git
-	branch = docking
 [submodule "ThirdParty/Customizable_Logger"]
 	path = ThirdParty/Customizable_Logger
 	url = https://github.com/1SHAMAY1/Customizable_Logger
@@ -32,3 +28,9 @@
 [submodule "ThirdParty/md4c"]
 	path = ThirdParty/md4c
 	url = https://github.com/mity/md4c.git
+[submodule "ThirdParty/minimp4"]
+	path = ThirdParty/minimp4
+	url = https://github.com/lieff/minimp4.git
+[submodule "ThirdParty/openh264"]
+	path = ThirdParty/openh264
+	url = https://github.com/cisco/openh264.git

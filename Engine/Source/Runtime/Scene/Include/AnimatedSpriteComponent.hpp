@@ -1,8 +1,7 @@
 #pragma once
 
-#include "Asset.hpp"
+#include "AssetWorld.hpp"
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 #include "Texture.hpp"
 #include "MathUtils.hpp"
 
@@ -16,28 +15,36 @@ struct AnimationClip
     bool PingPong = false;
 };
 
-TE_CLASS(Component, DisplayName = "Animated Sprite Component")
-class TE_API AnimatedSpriteComponent : public TComponent
+TE_CLASS(Component, DisplayName = "Animated Sprite Component", Category = "2D Rendering",
+         IconKey = "Assets/2D/SpriteSheetIcon")
+class TE_API AnimatedSpriteComponent
 {
 public:
     GENERATED_BODY(AnimatedSpriteComponent)
 
-    TE_PROPERTY(TEString, CurrentClipName, "Current Clip", "Idle")
-    TE_PROPERTY(TEString, SpriteSheetPath, "Sprite Sheet Path", "")
-    TE_PROPERTY(AssetHandle, SpriteSheetHandle, "Sprite Sheet", 0)
-    TE_PROPERTY(TEColor, Color, "Color", TEColor::White())
-    TE_PROPERTY(float, PlaybackSpeed, "Playback Speed", 1.0f)
-    TE_PROPERTY(bool, AutoPlay, "Auto Play", true)
-    TE_PROPERTY(bool, FlipX, "Flip X", false)
-    TE_PROPERTY(bool, FlipY, "Flip Y", false)
+    TE_PROPERTY(DisplayName = "Current Clip")
+    TEString CurrentClipName = "Idle";
+    TE_PROPERTY(DisplayName = "Sprite Sheet Path")
+    TEString SpriteSheetPath = "";
+    TE_PROPERTY(DisplayName = "Sprite Sheet")
+    AssetHandle SpriteSheetHandle = 0;
+    TE_PROPERTY(DisplayName = "Color")
+    TEColor Color = TEColor::White();
+    TE_PROPERTY(DisplayName = "Playback Speed")
+    float PlaybackSpeed = 1.0f;
+    TE_PROPERTY(DisplayName = "Auto Play")
+    bool AutoPlay = true;
+    TE_PROPERTY(DisplayName = "Flip X")
+    bool FlipX = false;
+    TE_PROPERTY(DisplayName = "Flip Y")
+    bool FlipY = false;
 
     AnimatedSpriteComponent();
-    virtual ~AnimatedSpriteComponent() override = default;
+    ~AnimatedSpriteComponent() = default;
 
-    virtual void OnAttach() override;
-    virtual void Tick(float deltaTime) override;
-    virtual void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
-                          const TERef<class Material> &material) const override;
+    void OnAttach();
+    void Tick(float deltaTime);
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel, const TERef<class Material> &material) const;
 
     void Play(const TEString &clipName);
     void Pause();
@@ -51,8 +58,6 @@ public:
     int GetCurrentFrameIndex() const { return m_CurrentFrameIndex; }
     TEVector4 GetCurrentUVRect() const;
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
-
 private:
     TEMap<TEString, AnimationClip> m_Clips;
     float m_FrameTimer = 0.0f;
@@ -60,8 +65,3 @@ private:
     bool m_IsPlaying = true;
     bool m_IsReversing = false;
 };
-
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(AnimatedSpriteComponent, "Animated Sprite", "2D Rendering",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<AnimatedSpriteComponent>(id); })
-#endif

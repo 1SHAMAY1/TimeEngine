@@ -1,0 +1,29 @@
+Material: MAT_Char_PetrifyStone
+Domain: Surface2D
+EvalMode: GPU
+BlendMode: AlphaBlend
+CullMode: None
+DepthTest: false
+DepthWrite: false
+BaseColor: 0.62 0.64 0.66 1.00
+Collection: Materials/_Shared/ParamCollections/MPC_GlobalLighting.teasset
+Param: AlbedoMap|Texture|Textures/Materials/Albedo/TEX_CharacterSwatch_Albedo.png|0
+Param: NormalMap|Texture|Textures/Materials/Normals/TEX_StoneBrick_Normal.png|1
+Param: Desaturation|float|0.92
+Param: Roughness|float|0.90
+---TSCRIPT---
+// MAT_Char_PetrifyStone (CharacterFX) — Reactive Material Controller
+on_ready() {
+    t = 0.0;
+    live_intensity = intensity;
+}
+
+on_update(dt) {
+    t = t + dt * anim_speed;
+    wave = 0.5 + 0.5 * sin(t);
+    live_intensity = intensity * (0.85 + wave * 0.30);
+}
+---VARIABLES---
+Var: anim_speed|float|1.50
+Var: intensity|float|1.00
+Var: live_intensity|float|1.00

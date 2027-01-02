@@ -1,0 +1,34 @@
+ParticleFX: SE_LaserMuzzle
+Space: 0
+BlendMode: 1
+RenderMode: 3
+Shape: 0
+Duration: 0.0
+Looping: 1
+StartDelay: 0.0
+WarmupTime: 0.0
+TexturePath: Textures/Particles/Shapes/TEX_StarFlare.teasset
+FlipBookGrid: 1 1
+FlipBookMode: 0
+MaxParticles: 32
+SpawnRate: 0.0
+LifetimeMin: 0.14
+LifetimeMax: 0.22
+SizeStart: 54.0
+SizeEnd: 18.0
+RotationStartDeg: 0.0 45.0
+AngularVelocityDeg: -120.0 120.0
+Gravity: 0.0 0.0
+InitialVelocity: 0.0 0.0
+VelocitySpread: 0.0
+Drag: 0.0
+ColorStart: 1.0 1.0 1.0 1.0
+ColorEnd: 0.20 0.85 1.0 0.0
+SizeCurvePath: ../_Shared/Curves/CRV_PopAndShrink.teasset
+PhysicsMode: 0
+EnableCollision: 0
+EmitCollisionEvents: 0
+---TSCRIPT---
+// Sharp muzzle glint flare when laser fires
+on_ready() {
+}

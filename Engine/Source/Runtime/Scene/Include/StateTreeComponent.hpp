@@ -3,10 +3,9 @@
 #include "AI/StateTreeEvaluator.hpp"
 #include "StateTreeAsset.hpp"
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 
-TE_CLASS(Component, DisplayName = "State Tree Component")
-class TE_API StateTreeComponent : public TComponent
+TE_CLASS(Component, DisplayName = "State Tree Component", Category = "AI", IconKey = "Assets/Gameplay/StateTreeIcon")
+class TE_API StateTreeComponent
 {
 public:
     GENERATED_BODY(StateTreeComponent)
@@ -21,10 +20,10 @@ public:
     uint64_t TargetEntityID = 0;
 
     StateTreeComponent() = default;
-    virtual ~StateTreeComponent() override = default;
+    ~StateTreeComponent() = default;
 
-    virtual void OnAttach() override;
-    virtual void Tick(float deltaTime) override;
+    void OnAttach(EntityManager *em, EntityID ownerID);
+    void Tick(float deltaTime, EntityManager *em = nullptr, EntityID ownerID = NullEntity);
 
     void SetStateTree(TERef<StateTreeGraph> graph);
     void SetTargetPosition(const TEVector2 &pos) { TargetPosition = pos; }
@@ -37,15 +36,7 @@ public:
     StateTreeEvaluator &GetEvaluator() { return m_Evaluator; }
     const StateTreeEvaluator &GetEvaluator() const { return m_Evaluator; }
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
-
 private:
     StateTreeEvaluator m_Evaluator;
-    TERef<StateTreeAsset> m_Asset = nullptr;
     mutable TEString m_CachedActiveStateName;
 };
-
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(StateTreePreset, "State Tree Component", "AI",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<StateTreeComponent>(id); })
-#endif

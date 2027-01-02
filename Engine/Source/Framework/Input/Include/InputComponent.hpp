@@ -1,19 +1,19 @@
 #pragma once
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 #include "InputAction.hpp"
 
-TE_CLASS(Component, DisplayName = "Input Component")
-class TE_API InputComponent : public TComponent
+TE_CLASS(Component, DisplayName = "Input Component", Category = "Input & Controls",
+         IconKey = "Assets/Gameplay/InputMappingIcon")
+class TE_API InputComponent
 {
 public:
     GENERATED_BODY(InputComponent)
 
     InputComponent();
-    virtual ~InputComponent() override;
+    ~InputComponent();
 
-    void OnAttach() override;
-    void OnDetach() override;
+    void OnAttach();
+    void OnDetach();
 
     using ActionBinding = TEFunction<void(const InputActionValue &)>;
 
@@ -29,13 +29,6 @@ public:
 
     void ExecuteAction(const InputAction &action, const InputActionValue &value) { ExecuteAction(action.Name, value); }
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
-
 private:
     TEMap<TEString, ActionBinding> m_ActionBindings;
 };
-
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(InputComponent, "Input Component", "Input & Controls",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<InputComponent>(id); })
-#endif

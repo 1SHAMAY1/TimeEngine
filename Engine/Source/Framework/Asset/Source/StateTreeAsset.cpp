@@ -1,31 +1,18 @@
 #include "PreRequisites.h"
 #include "StateTreeAsset.hpp"
-#include "AssetManager.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "Log.h"
 
-TE_REGISTER_ASSET(StateTreeAsset);
+StateTreeAsset::StateTreeAsset() { Graph = CreateRef<StateTreeGraph>(Name); }
 
-StateTreeAsset::StateTreeAsset() { m_Graph = CreateRef<StateTreeGraph>(m_Name); }
+StateTreeAsset::StateTreeAsset(const TEString &name) : Name(name) { Graph = CreateRef<StateTreeGraph>(Name); }
 
-StateTreeAsset::StateTreeAsset(const TEString &name) : m_Name(name) { m_Graph = CreateRef<StateTreeGraph>(m_Name); }
-
-TERef<Asset> StateTreeAsset::Clone() const
+bool StateTreeAsset::LoadFromFile(StateTreeAsset &outAsset, const TEString &path)
 {
-    auto copy = CreateRef<StateTreeAsset>();
-    copy->m_Name = m_Name;
-    copy->m_Handle = m_Handle;
-    if (m_Graph)
-    {
-        copy->m_Graph = CreateRef<StateTreeGraph>(*m_Graph);
-    }
-    return copy;
-}
-
-bool StateTreeAsset::LoadFromFile(const TEString &path)
-{
-    if (!m_Graph)
-        m_Graph = CreateRef<StateTreeGraph>(m_Name);
+    if (!outAsset.Graph)
+        outAsset.Graph = CreateRef<StateTreeGraph>(outAsset.Name);
 
     if (!TEFileSystem::Exists(path))
     {
@@ -33,68 +20,84 @@ bool StateTreeAsset::LoadFromFile(const TEString &path)
         return false;
     }
 
-    m_Graph->Clear();
-    bool ok =
-        TEFileSystem::ForEachLine(path,
-                                  [this](const TEString &rawLine)
-                                  {
-                                      TEString line = rawLine.Trim();
-                                      if (line.StartsWith("Name:"))
-                                      {
-                                          m_Graph->Name = line.Mid(5).Trim();
-                                      }
-                                      else if (line.StartsWith("Initial:"))
-                                      {
-                                          m_Graph->InitialStateNodeID =
-                                              static_cast<uint64_t>(line.Mid(8).Trim().ToInt());
-                                      }
-                                      else if (line.StartsWith("State:"))
-                                      {
-                                          auto parts = line.Mid(6).Trim().Split('|');
-                                          if (parts.Size() >= 2)
-                                          {
-                                              auto state = m_Graph->CreateState(parts[1], {0.0f, 0.0f});
-                                              state->ID = static_cast<uint64_t>(parts[0].ToInt());
-                                              if (parts.Size() >= 3)
-                                                  state->ParentStateID = static_cast<uint64_t>(parts[2].ToInt());
-                                          }
-                                      }
-                                      else if (line.StartsWith("Transition:"))
-                                      {
-                                          auto parts = line.Mid(11).Trim().Split('|');
-                                          if (parts.Size() >= 2)
-                                          {
-                                              m_Graph->ConnectStates(static_cast<uint64_t>(parts[0].ToInt()),
-                                                                     static_cast<uint64_t>(parts[1].ToInt()), nullptr);
-                                          }
-                                      }
-                                      return true;
-                                  });
+    outAsset.Graph->Clear();
+    bool ok = TEFileSystem::ForEachLine(path,
+                                        [&outAsset](const TEString &rawLine)
+                                        {
+                                            TEString line = rawLine.Trim();
+                                            if (line.StartsWith("StateTreeAsset:") || line.StartsWith("StateTree:"))
+                                            {
+                                                int32 colon = line.Find(":");
+                                                if (colon >= 0)
+                                                {
+                                                    TEString parsed = line.Mid(colon + 1).Trim();
+                                                    if (!parsed.IsEmpty())
+                                                    {
+                                                        outAsset.Name = parsed;
+                                                        outAsset.Graph->Name = parsed;
+                                                    }
+                                                }
+                                            }
+                                            else if (line.StartsWith("Name:"))
+                                            {
+                                                TEString parsed = line.Mid(5).Trim();
+                                                outAsset.Name = parsed;
+                                                outAsset.Graph->Name = parsed;
+                                            }
+                                            else if (line.StartsWith("Initial:"))
+                                            {
+                                                outAsset.Graph->InitialStateNodeID =
+                                                    TECast<uint64>(line.Mid(8).Trim().ToInt64());
+                                            }
+                                            else if (line.StartsWith("State:"))
+                                            {
+                                                auto parts = line.Mid(6).Trim().Split('|');
+                                                if (parts.Size() >= 2)
+                                                {
+                                                    auto state = outAsset.Graph->CreateState(parts[1], {0.0f, 0.0f});
+                                                    state->ID = TECast<uint64>(parts[0].ToInt64());
+                                                    if (parts.Size() >= 3)
+                                                        state->ParentStateID = TECast<uint64>(parts[2].ToInt64());
+                                                }
+                                            }
+                                            else if (line.StartsWith("Transition:"))
+                                            {
+                                                auto parts = line.Mid(11).Trim().Split('|');
+                                                if (parts.Size() >= 2)
+                                                {
+                                                    outAsset.Graph->ConnectStates(TECast<uint64>(parts[0].ToInt64()),
+                                                                                  TECast<uint64>(parts[1].ToInt64()));
+                                                }
+                                            }
+                                            return true;
+                                        });
 
     if (ok)
         TE_CORE_INFO("[StateTreeAsset] Loaded StateTree from '{0}'", path.c_str());
     return ok;
 }
 
-bool StateTreeAsset::SaveToFile(const TEString &path)
+bool StateTreeAsset::SaveToFile(const StateTreeAsset &asset, const TEString &path)
 {
-    if (!m_Graph)
+    if (!asset.Graph)
         return false;
 
+    TEString headerName = asset.Graph->Name.IsEmpty() ? asset.Name : asset.Graph->Name;
     TEString out;
-    out += "Name: " + m_Graph->Name + "\n";
-    out += "Initial: " + TEString::FromInt(static_cast<int>(m_Graph->InitialStateNodeID)) + "\n";
-    for (const auto &state : m_Graph->States)
+    out += "StateTreeAsset: " + headerName + "\n";
+    out += "Name: " + headerName + "\n";
+    out += "Initial: " + TEString::FromInt64(TECast<int64>(asset.Graph->InitialStateNodeID)) + "\n";
+    for (const auto &state : asset.Graph->States)
     {
         if (!state)
             continue;
-        out += "State: " + TEString::FromInt(static_cast<int>(state->ID)) + "|" + state->StateName + "|" +
-               TEString::FromInt(static_cast<int>(state->ParentStateID)) + "\n";
+        out += "State: " + TEString::FromInt64(TECast<int64>(state->ID)) + "|" + state->StateName + "|" +
+               TEString::FromInt64(TECast<int64>(state->ParentStateID)) + "\n";
     }
-    for (const auto &tr : m_Graph->Transitions)
+    for (const auto &tr : asset.Graph->Transitions)
     {
-        out += "Transition: " + TEString::FromInt(static_cast<int>(tr.FromStateID)) + "|" +
-               TEString::FromInt(static_cast<int>(tr.ToStateID)) + "\n";
+        out += "Transition: " + TEString::FromInt64(TECast<int64>(tr.FromStateID)) + "|" +
+               TEString::FromInt64(TECast<int64>(tr.ToStateID)) + "\n";
     }
 
     bool ok = TEFileSystem::WriteAllText(path, out);
@@ -105,16 +108,68 @@ bool StateTreeAsset::SaveToFile(const TEString &path)
     return ok;
 }
 
-void StateTreeAsset::OnContentBrowserCreate(const TEString &path)
+static AssetTypeDescriptor MakeStateTreeAssetDescriptor()
 {
-    if (!m_Graph)
-        m_Graph = CreateRef<StateTreeGraph>(m_Name);
-
-    m_Graph->Clear();
-    auto root = m_Graph->CreateRootNode({50.0f, 100.0f});
-    auto patrol = m_Graph->CreateState("Patrol", {300.0f, 100.0f});
-    patrol->AddTickTask(CreateRef<STPlayAnimationTask>());
-    m_Graph->ConnectStates(root->ID, patrol->ID);
-
-    SaveToFile(path);
+    AssetTypeDescriptor desc;
+    desc.TypeName = "StateTreeAsset";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<StateTreeAsset>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Gameplay/StateTreeIcon.png";
+    desc.DefaultHoverDescription = "TimeEngine Hierarchical State Tree AI Asset";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto *data = w.GetData<StateTreeAsset>(h);
+        if (!data)
+            data = w.AddData<StateTreeAsset>(h);
+        return data && StateTreeAsset::LoadFromFile(*data, path);
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        const auto *data = w.GetData<StateTreeAsset>(h);
+        return data && StateTreeAsset::SaveToFile(*data, path);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        const auto *srcData = w.GetData<StateTreeAsset>(src);
+        if (!srcData)
+            return false;
+        auto *dstData = w.GetData<StateTreeAsset>(dst);
+        if (!dstData)
+            dstData = w.AddData<StateTreeAsset>(dst);
+        if (!dstData)
+            return false;
+        dstData->Name = srcData->Name;
+        if (srcData->Graph)
+            dstData->Graph = srcData->Graph->Clone();
+        else
+            dstData->Graph = nullptr;
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto *data = w.AddData<StateTreeAsset>(h);
+        if (!data)
+            return false;
+        data->Name = name.IsEmpty() ? "NewStateTree" : name;
+        data->Graph = CreateRef<StateTreeGraph>(data->Name);
+        auto root = data->Graph->CreateRootNode({50.0f, 100.0f});
+        auto patrol = data->Graph->CreateState("Patrol", {300.0f, 100.0f});
+        patrol->AddTickTask(StateTreeNodeRegistry::CreateTaskInstance("STPlayAnimationTask"));
+        data->Graph->ConnectStates(root->ID, patrol->ID);
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
+    {
+        StateTreeAsset asset(path.GetStem());
+        auto root = asset.Graph->CreateRootNode({50.0f, 100.0f});
+        auto patrol = asset.Graph->CreateState("Patrol", {300.0f, 100.0f});
+        patrol->AddTickTask(StateTreeNodeRegistry::CreateTaskInstance("STPlayAnimationTask"));
+        asset.Graph->ConnectStates(root->ID, patrol->ID);
+        StateTreeAsset::SaveToFile(asset, path);
+    };
+    return desc;
 }
+
+TE_REGISTER_ASSET_TYPE(StateTreeAsset, MakeStateTreeAssetDescriptor())

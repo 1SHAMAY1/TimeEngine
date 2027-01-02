@@ -1,0 +1,30 @@
+Material: MAT_Pixel_PaletteSwap
+Domain: Surface2D
+EvalMode: Hybrid
+BlendMode: AlphaBlend
+CullMode: None
+DepthTest: false
+DepthWrite: false
+BaseColor: 1.00 1.00 1.00 1.00
+Module: Materials/_Shared/Modules/MOD_PixelPaletteCycle.teasset
+Param: AlbedoMap|Texture|Textures/Materials/Albedo/TEX_PixelKnight_Albedo.png|0
+Param: PaletteColor0|TEColor|0.12 0.16 0.28 1.0
+Param: PaletteColor1|TEColor|0.34 0.56 0.88 1.0
+Param: PaletteColor2|TEColor|0.88 0.94 1.00 1.0
+Param: QuantizeSteps|int|4
+---TSCRIPT---
+// MAT_Pixel_PaletteSwap (StylizedPixel) — Reactive Material Controller
+on_ready() {
+    t = 0.0;
+    live_intensity = intensity;
+}
+
+on_update(dt) {
+    t = t + dt * anim_speed;
+    wave = 0.5 + 0.5 * sin(t);
+    live_intensity = intensity * (0.85 + wave * 0.30);
+}
+---VARIABLES---
+Var: anim_speed|float|1.50
+Var: intensity|float|1.00
+Var: live_intensity|float|1.00

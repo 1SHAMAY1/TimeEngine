@@ -2,119 +2,95 @@
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
 #include "Editor/DragDrop/DragDropTypes.hpp"
-#include "Editor/DragDrop/IDragDropHandler.hpp"
-#include "Editor/DragDrop/DragDropRegistry.hpp"
-#include "Editor/DragDrop/DragDropManager.hpp"
+#include "Editor/ECS/EditorSystems.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "Events/ApplicationEvent.h"
 #include "Events/Event.h"
 
-// Mock Handler for unit testing
-class MockTestDropHandler : public IDragDropHandler
-{
-public:
-    MockTestDropHandler(const TEString &pType, const TEString &ctx, int priority = 0)
-        : m_PayloadType(pType), m_Context(ctx), m_Priority(priority)
-    {
-    }
-
-    TEString GetSupportedPayloadType() const override { return m_PayloadType; }
-    TEString GetSupportedTargetContext() const override { return m_Context; }
-    int GetPriority() const override { return m_Priority; }
-
-    bool CanHandle(const DragDropContext &context, const DragDropPayload &payload) const override
-    {
-        return m_AllowHandle;
-    }
-
-    bool OnDrop(const DragDropContext &context, const DragDropPayload &payload) override
-    {
-        m_DropHandled = true;
-        m_LastReceivedString = payload.AsString();
-        return true;
-    }
-
-    bool m_AllowHandle = true;
-    bool m_DropHandled = false;
-    TEString m_LastReceivedString;
-
-private:
-    TEString m_PayloadType;
-    TEString m_Context;
-    int m_Priority;
-};
-
-// -----------------------------------------------------------------------------
-// Unit Tests
-// -----------------------------------------------------------------------------
-
 TE_TEST_CASE(DragDropManager, RegistryDynamicRegistration)
 {
-    DragDropRegistry::Clear();
+    const auto savedRules = EditorWorld::GetDragDropRules();
+    EditorWorld::ClearDragDropRules();
 
-    auto handlerA = CreateRef<MockTestDropHandler>("TEST_PAYLOAD_A", "TestViewport", 10);
-    auto handlerB = CreateRef<MockTestDropHandler>("TEST_PAYLOAD_B", "TestInspector", 20);
+    DragDropRule ruleA;
+    ruleA.RuleId = "Test.RuleA";
+    ruleA.PayloadType = "TEST_PAYLOAD_A";
+    ruleA.TargetContext = "TestViewport";
+    ruleA.Priority = 10;
 
-    DragDropRegistry::RegisterHandler(handlerA);
-    DragDropRegistry::RegisterHandler(handlerB);
+    DragDropRule ruleB;
+    ruleB.RuleId = "Test.RuleB";
+    ruleB.PayloadType = "TEST_PAYLOAD_B";
+    ruleB.TargetContext = "TestInspector";
+    ruleB.Priority = 20;
 
-    auto handlers = DragDropRegistry::GetHandlers();
-    TE_CHECK_EQ(handlers.Size(), 2);
+    EditorWorld::RegisterDragDropRule(ruleA);
+    EditorWorld::RegisterDragDropRule(ruleB);
+
+    const auto &rules = EditorWorld::GetDragDropRules();
+    TE_CHECK_EQ(rules.Size(), 2);
     // Highest priority should be first
-    TE_CHECK_EQ(handlers[0]->GetPriority(), 20);
-    TE_CHECK_EQ(handlers[1]->GetPriority(), 10);
+    TE_CHECK_EQ(rules[0].Priority, 20);
+    TE_CHECK_EQ(rules[1].Priority, 10);
 
-    DragDropContext ddContextA;
-    ddContextA.TargetContextId = "TestViewport";
-    DragDropPayload ddPayloadA;
-    ddPayloadA.PayloadType = "TEST_PAYLOAD_A";
-
-    auto found = DragDropRegistry::FindHandler(ddContextA, ddPayloadA);
+    const DragDropRule *found = EditorWorld::FindDragDropRule("TEST_PAYLOAD_A", "TestViewport");
     TE_CHECK(found != nullptr);
-    TE_CHECK_EQ(found->GetPriority(), 10);
+    TE_CHECK_EQ(found->Priority, 10);
 
-    DragDropRegistry::Clear();
-    TE_CHECK_EQ(DragDropRegistry::GetHandlers().Size(), 0);
+    EditorWorld::ClearDragDropRules();
+    TE_CHECK_EQ(EditorWorld::GetDragDropRules().Size(), 0);
+    for (size_t i = 0; i < savedRules.Num(); ++i)
+        EditorWorld::RegisterDragDropRule(savedRules[i]);
 }
 
 TE_TEST_CASE(DragDropManager, RegistryPriorityOverride)
 {
-    DragDropRegistry::Clear();
+    const auto savedRules = EditorWorld::GetDragDropRules();
+    EditorWorld::ClearDragDropRules();
 
-    auto defaultHandler = CreateRef<MockTestDropHandler>(TE_DND_ASSET_PATH, "Viewport", 10);
-    auto pluginOverride = CreateRef<MockTestDropHandler>(TE_DND_ASSET_PATH, "Viewport", 100);
+    DragDropRule defaultRule;
+    defaultRule.RuleId = "Test.Default";
+    defaultRule.PayloadType = TE_DND_ASSET_PATH;
+    defaultRule.TargetContext = "Viewport";
+    defaultRule.Priority = 10;
 
-    DragDropRegistry::RegisterHandler(defaultHandler);
-    DragDropRegistry::RegisterHandler(pluginOverride);
+    DragDropRule pluginOverride;
+    pluginOverride.RuleId = "Test.PluginOverride";
+    pluginOverride.PayloadType = TE_DND_ASSET_PATH;
+    pluginOverride.TargetContext = "Viewport";
+    pluginOverride.Priority = 100;
 
-    DragDropContext ddContext;
-    ddContext.TargetContextId = "Viewport";
-    DragDropPayload ddPayload;
-    ddPayload.PayloadType = TE_DND_ASSET_PATH;
+    EditorWorld::RegisterDragDropRule(defaultRule);
+    EditorWorld::RegisterDragDropRule(pluginOverride);
 
-    auto found = DragDropRegistry::FindHandler(ddContext, ddPayload);
+    const DragDropRule *found = EditorWorld::FindDragDropRule(TE_DND_ASSET_PATH, "Viewport");
     TE_CHECK(found != nullptr);
-    TE_CHECK_EQ(found->GetPriority(), 100);
+    TE_CHECK_EQ(found->Priority, 100);
 
-    DragDropRegistry::Clear();
+    EditorWorld::ClearDragDropRules();
+    for (size_t i = 0; i < savedRules.Num(); ++i)
+        EditorWorld::RegisterDragDropRule(savedRules[i]);
 }
 
 TE_TEST_CASE(DragDropManager, RegistryWildcardMatching)
 {
-    DragDropRegistry::Clear();
+    const auto savedRules = EditorWorld::GetDragDropRules();
+    EditorWorld::ClearDragDropRules();
 
-    auto universalHandler = CreateRef<MockTestDropHandler>("*", "*", 5);
-    DragDropRegistry::RegisterHandler(universalHandler);
+    DragDropRule universalRule;
+    universalRule.RuleId = "Test.Universal";
+    universalRule.PayloadType = "*";
+    universalRule.TargetContext = "*";
+    universalRule.Priority = 5;
+    EditorWorld::RegisterDragDropRule(universalRule);
 
-    DragDropContext ddContext;
-    ddContext.TargetContextId = "AnyRandomPanel";
-    DragDropPayload ddPayload;
-    ddPayload.PayloadType = "CUSTOM_PAYLOAD";
-
-    auto found = DragDropRegistry::FindHandler(ddContext, ddPayload);
+    const DragDropRule *found = EditorWorld::FindDragDropRule("CUSTOM_PAYLOAD", "AnyRandomPanel");
     TE_CHECK(found != nullptr);
-    TE_CHECK_EQ(found->GetPriority(), 5);
+    TE_CHECK_EQ(found->Priority, 5);
 
-    DragDropRegistry::Clear();
+    EditorWorld::ClearDragDropRules();
+    for (size_t i = 0; i < savedRules.Num(); ++i)
+        EditorWorld::RegisterDragDropRule(savedRules[i]);
 }
 
 TE_TEST_CASE(DragDropManager, SinglePathEncodingDecoding)
@@ -122,10 +98,10 @@ TE_TEST_CASE(DragDropManager, SinglePathEncodingDecoding)
     TEArray<TEString> paths;
     paths.Add("Assets/Textures/My Sprite With Spaces.png");
 
-    auto encoded = DragDropManager::EncodeStringArray(paths);
+    auto encoded = EditorDragDropSystem::EncodeStringArray(paths);
     TE_CHECK(!encoded.IsEmpty());
 
-    auto decoded = DragDropManager::DecodeStringArray(encoded.GetData(), encoded.Size());
+    auto decoded = EditorDragDropSystem::DecodeStringArray(encoded.GetData(), encoded.Size());
     TE_CHECK_EQ(decoded.Size(), 1);
     TE_CHECK_EQ(decoded[0], "Assets/Textures/My Sprite With Spaces.png");
 }
@@ -133,17 +109,17 @@ TE_TEST_CASE(DragDropManager, SinglePathEncodingDecoding)
 TE_TEST_CASE(DragDropManager, BatchPathArrayEncodingDecoding)
 {
     TEArray<TEString> paths;
-    paths.Add("Assets/Scenes/Main.tescene");
+    paths.Add("Assets/Scenes/Main.teasset");
     paths.Add("Assets/Textures/Player.png");
     paths.Add("Assets/Audio/BGM/Track_01.wav");
     paths.Add("Assets/Prefabs/Enemy_Boss_v2.teprefab");
 
-    auto encoded = DragDropManager::EncodeStringArray(paths);
+    auto encoded = EditorDragDropSystem::EncodeStringArray(paths);
     TE_CHECK(!encoded.IsEmpty());
 
-    auto decoded = DragDropManager::DecodeStringArray(encoded.GetData(), encoded.Size());
+    auto decoded = EditorDragDropSystem::DecodeStringArray(encoded.GetData(), encoded.Size());
     TE_CHECK_EQ(decoded.Size(), 4);
-    TE_CHECK_EQ(decoded[0], "Assets/Scenes/Main.tescene");
+    TE_CHECK_EQ(decoded[0], "Assets/Scenes/Main.teasset");
     TE_CHECK_EQ(decoded[1], "Assets/Textures/Player.png");
     TE_CHECK_EQ(decoded[2], "Assets/Audio/BGM/Track_01.wav");
     TE_CHECK_EQ(decoded[3], "Assets/Prefabs/Enemy_Boss_v2.teprefab");
@@ -156,10 +132,10 @@ TE_TEST_CASE(DragDropManager, BatchEntityArrayEncodingDecoding)
     entities.Add(2048);
     entities.Add(999999);
 
-    auto encoded = DragDropManager::EncodeEntityArray(entities);
+    auto encoded = EditorDragDropSystem::EncodeEntityArray(entities);
     TE_CHECK(!encoded.IsEmpty());
 
-    auto decoded = DragDropManager::DecodeEntityArray(encoded.GetData(), encoded.Size());
+    auto decoded = EditorDragDropSystem::DecodeEntityArray(encoded.GetData(), encoded.Size());
     TE_CHECK_EQ(decoded.Size(), 3);
     TE_CHECK_EQ(decoded[0], 1001);
     TE_CHECK_EQ(decoded[1], 2048);
@@ -168,31 +144,31 @@ TE_TEST_CASE(DragDropManager, BatchEntityArrayEncodingDecoding)
 
 TE_TEST_CASE(DragDropManager, EmptyAndNullPayloadHandling)
 {
-    auto decodedNull = DragDropManager::DecodeStringArray(nullptr, 0);
+    auto decodedNull = EditorDragDropSystem::DecodeStringArray(nullptr, 0);
     TE_CHECK(decodedNull.IsEmpty());
 
     TEArray<uint8_t> garbageData;
     garbageData.Add(0x00);
     garbageData.Add(0x01);
-    auto decodedGarbage = DragDropManager::DecodeStringArray(garbageData.GetData(), garbageData.Size());
+    auto decodedGarbage = EditorDragDropSystem::DecodeStringArray(garbageData.GetData(), garbageData.Size());
     TE_CHECK(decodedGarbage.IsEmpty());
 
-    auto decodedEntityNull = DragDropManager::DecodeEntityArray(nullptr, 0);
+    auto decodedEntityNull = EditorDragDropSystem::DecodeEntityArray(nullptr, 0);
     TE_CHECK(decodedEntityNull.IsEmpty());
 }
 
 TE_TEST_CASE(DragDropManager, ExtensionValidationSingleAndMulti)
 {
-    TE_CHECK(DragDropManager::ValidateExtension("Player.png", ".png"));
-    TE_CHECK(DragDropManager::ValidateExtension("Player.PNG", ".png"));
-    TE_CHECK(!DragDropManager::ValidateExtension("Player.png", ".tescene"));
+    TE_CHECK(EditorDragDropSystem::ValidateExtension("Player.png", ".png"));
+    TE_CHECK(EditorDragDropSystem::ValidateExtension("Player.PNG", ".png"));
+    TE_CHECK(!EditorDragDropSystem::ValidateExtension("Player.png", ".teasset"));
 
-    TE_CHECK(DragDropManager::ValidateExtension("icon.jpg", ".png,.jpg,.jpeg,.tga"));
-    TE_CHECK(DragDropManager::ValidateExtension("texture.TGA", ".png,.jpg,.jpeg,.tga"));
-    TE_CHECK(!DragDropManager::ValidateExtension("sound.wav", ".png,.jpg,.jpeg,.tga"));
+    TE_CHECK(EditorDragDropSystem::ValidateExtension("icon.jpg", ".png,.jpg,.jpeg,.tga"));
+    TE_CHECK(EditorDragDropSystem::ValidateExtension("texture.TGA", ".png,.jpg,.jpeg,.tga"));
+    TE_CHECK(!EditorDragDropSystem::ValidateExtension("sound.wav", ".png,.jpg,.jpeg,.tga"));
 
-    TE_CHECK(DragDropManager::ValidateExtension("file.xyz", "*"));
-    TE_CHECK(DragDropManager::ValidateExtension("file.xyz", ""));
+    TE_CHECK(EditorDragDropSystem::ValidateExtension("file.xyz", "*"));
+    TE_CHECK(EditorDragDropSystem::ValidateExtension("file.xyz", ""));
 }
 
 TE_TEST_CASE(DragDropManager, WindowDropEventDispatching)
@@ -227,10 +203,7 @@ TE_TEST_CASE(DragDropManager, FolderMoveSelfDropValidation)
 {
     TEString folderA = "Assets/Textures";
     TEString subFolder = "Assets/Textures/Icons";
-    TEString parentFolder = "Assets";
 
-    // Cannot drop folder into itself
     TE_CHECK(subFolder.StartsWith(folderA));
-    // Cannot drop into same parent
     TE_CHECK_EQ(subFolder.GetParentPath(), folderA);
 }

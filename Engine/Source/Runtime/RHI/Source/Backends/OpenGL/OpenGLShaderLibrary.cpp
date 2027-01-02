@@ -60,6 +60,18 @@ TERef<OpenGLShader> OpenGLShaderLibrary::CreateOpenGLBatch2DShader()
     return CreateRef<OpenGLShader>(ShaderLibrary::GetBatch2DVertexShader(), ShaderLibrary::GetBatch2DFragmentShader());
 }
 
+TERef<OpenGLShader> OpenGLShaderLibrary::CreateOpenGLInstanced2DShader()
+{
+    return CreateRef<OpenGLShader>(ShaderLibrary::GetInstanced2DVertexShader(),
+                                   ShaderLibrary::GetInstanced2DFragmentShader());
+}
+
+TERef<OpenGLShader> OpenGLShaderLibrary::CreateOpenGLInstancedCircle2DShader()
+{
+    return CreateRef<OpenGLShader>(ShaderLibrary::GetInstancedCircle2DVertexShader(),
+                                   ShaderLibrary::GetInstancedCircle2DFragmentShader());
+}
+
 TERef<OpenGLShader> OpenGLShaderLibrary::CreateOpenGLComputeShader(const TEString &computeSource)
 {
     return CreateRef<OpenGLShader>(computeSource);

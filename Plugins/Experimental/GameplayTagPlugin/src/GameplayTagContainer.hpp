@@ -216,3 +216,5 @@ public:
 private:
     TESet<GameplayTag> m_Tags;
 };
+
+TE_NATIVE_TYPE(GameplayTagContainer)

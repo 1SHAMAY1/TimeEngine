@@ -1,42 +1,39 @@
 #pragma once
 
-#include "CollisionComponent.hpp"
+#include "CollisionTypes.hpp"
 #include "ComponentRegistry.hpp"
 #include "GameplayUtils.hpp"
 
-TE_CLASS(Component, DisplayName = "Area 2D Component")
-class TE_API Area2DComponent : public CollisionComponent
+TE_CLASS(Component, DisplayName = "Area 2D Component", Category = "Physics")
+class TE_API Area2DComponent
 {
 public:
     GENERATED_BODY(Area2DComponent)
     TE_EVENT_VISIBLE(TScriptEventType::CollisionEvent | TScriptEventType::AreaEvent)
 
-    TE_PROPERTY(TEVector2, Size, "Size", TEVector2(100.0f, 100.0f))
-    TE_PROPERTY(bool, MonitoringEnabled, "Monitoring Enabled", true)
+    ColliderHeader Collider;
+
+    TE_PROPERTY(DisplayName = "Size")
+    TEVector2 Size = TEVector2(100.0f, 100.0f);
+    TE_PROPERTY(DisplayName = "Monitoring Enabled")
+    bool MonitoringEnabled = true;
 
     TEFunction<void(EntityID)> OnAreaEntered;
     TEFunction<void(EntityID)> OnAreaExited;
 
     Area2DComponent();
-    virtual ~Area2DComponent() override = default;
+    ~Area2DComponent() = default;
 
-    virtual void OnAttach() override;
-    virtual void Tick(float deltaTime) override;
-    virtual void OnUpdateShape(const TEMatrix4 &worldTransform) override;
-    virtual void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldTransform,
-                          const TERef<class Material> &material) const override;
+    void OnAttach();
+    void Tick(float deltaTime);
+    void OnUpdateShape(const TEMatrix4 &worldTransform);
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldTransform,
+                  const TERef<class Material> &material) const;
 
-    void UpdateOverlaps(const TEArray<EntityID> &newOverlaps);
+    void UpdateOverlaps(const TEArray<EntityID> &newOverlaps, EntityID selfID = NullEntity);
     const TESet<EntityID> &GetOverlappingEntities() const { return m_CurrentOverlaps; }
     bool HasOverlap(EntityID id) const { return m_CurrentOverlaps.Contains(id); }
-
-    virtual TEString GetClassName() const override { return StaticClassName; }
 
 private:
     TESet<EntityID> m_CurrentOverlaps;
 };
-
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(Area2DComponent, "Area 2D (Trigger)", "Physics & Collisions",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<Area2DComponent>(id); })
-#endif

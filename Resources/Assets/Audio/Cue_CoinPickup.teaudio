@@ -1,9 +1,0 @@
----BeginTScript---
-sound_cue "Cue_CoinPickup" {
-    clip = "Resources/Audio/SFX/SFX_CoinPickup.wav"
-    volume = 0.90
-    pitch = 1.00
-    loop = false
-    spatial = false
-}
----EndTScript---

@@ -1,0 +1,129 @@
+UIAsset: UI_Overlay_ToastNotification
+# TimeEngine Pure-ECS UI Layout Asset (.teasset)
+DesignResolution: 340.0 74.0
+DPIScaleRule: 0
+InputConfig: 0|0|0|0|0|0
+ECSNode: 1|0|ToastRoot|1
+ECSComp: 1|TagComponent
+ECSComp: 1|TransformComponent
+ECSComp: 1|HUDCanvasComponent
+ECSProp: ReferenceSize=340.0 74.0
+ECSProp: ScaleRule=0
+ECSProp: Visible=true
+ECSProp: Active=true
+ECSProp: IsModal=false
+ECSComp: 1|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=1.00 1.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=340.0 74.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=0
+ECSProp: Visible=true
+ECSNode: 2|1|Card|1
+ECSComp: 2|TagComponent
+ECSComp: 2|TransformComponent
+ECSComp: 2|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=1.00 1.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=340.0 74.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 2|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=1.00 1.00 1.00 1.00
+ECSProp: BorderColor=0.26 0.92 0.64 0.80
+ECSProp: BorderWidth=1.5
+ECSProp: NineSliceBordersPx=14.0 14.0 14.0 14.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_DarkGlass.png
+ECSComp: 2|HUDLayoutGroupComponent
+ECSProp: Mode=1
+ECSProp: Spacing=12.0
+ECSProp: ContentPadding=14.0 12.0 14.0 12.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=0
+ECSProp: VAlign=1
+ECSNode: 3|2|Icon|1
+ECSComp: 3|TagComponent
+ECSComp: 3|TransformComponent
+ECSComp: 3|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=34.0 34.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 3|HUDImageComponent
+ECSProp: DrawAs=1
+ECSProp: Tint=1.00 1.00 1.00 1.00
+ECSProp: BorderColor=0.00 0.00 0.00 0.00
+ECSProp: BorderWidth=0.0
+ECSProp: NineSliceBordersPx=0.0 0.0 0.0 0.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Icons/TEX_Icon_Key.png
+ECSNode: 4|2|TextCol|1
+ECSComp: 4|TagComponent
+ECSComp: 4|TransformComponent
+ECSComp: 4|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=260.0 48.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 4|HUDLayoutGroupComponent
+ECSProp: Mode=2
+ECSProp: Spacing=2.0
+ECSProp: ContentPadding=0.0 0.0 0.0 0.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=0
+ECSProp: VAlign=0
+ECSNode: 5|4|Head|1
+ECSComp: 5|TagComponent
+ECSComp: 5|TransformComponent
+ECSComp: 5|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=260.0 20.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 5|HUDTextComponent
+ECSProp: Text=KEY COLLECTED
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=13.0
+ECSProp: Color=0.36 0.96 0.68 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=0
+ECSProp: VAlign=1
+ECSNode: 6|4|Sub|1
+ECSComp: 6|TagComponent
+ECSComp: 6|TransformComponent
+ECSComp: 6|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=260.0 20.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 6|HUDTextComponent
+ECSProp: Text=Citadel Gate Key  (2 / 3)
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsRegular.teasset
+ECSProp: FontSize=12.0
+ECSProp: Color=0.86 0.90 0.96 0.92
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=0
+ECSProp: VAlign=1

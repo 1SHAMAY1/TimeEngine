@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Asset.hpp"
+#include "AssetWorld.hpp"
 #include "TEColor.hpp"
 #include "MathUtils.hpp"
 #include "EngineTypes/TEString.hpp"

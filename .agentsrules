@@ -37,7 +37,7 @@ When assisting with the TimeEngine codebase, follow these rules:
 - Keep the **Editor** logic separate from core engine logic (use `EditorLayer`).
 
 ## 3. Tool Usage
-- **Build**: Use project scripts only (e.g. `Scripts/Windows/MSVC/BuildDebug.bat` on Windows, or platform build scripts) after changes. Avoid running direct MSBuild.exe commands.
+- **Build**: Use project scripts only (e.g. `Scripts/Windows/MSVC/Build.bat` on Windows, or platform build scripts) after changes. Avoid running direct MSBuild.exe commands.
 - **Search**: Search locally or via backend tools. Do not use Chrome.
 - **Clang Format**: Adhere to the `.clang-format` file in the root.
 

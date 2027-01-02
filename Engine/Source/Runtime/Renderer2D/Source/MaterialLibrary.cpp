@@ -34,6 +34,14 @@ TERef<Material> MaterialLibrary::Get(const TEString &name)
 
 bool MaterialLibrary::Exists(const TEString &name) { return s_Materials.Contains(name); }
 
+void MaterialLibrary::Clear()
+{
+    s_Materials.Clear();
+    s_Collections.Clear();
+    s_ActiveDynamicInstances = 0;
+    Material::ClearDefault();
+}
+
 void MaterialLibrary::RegisterCollection(const TEString &nameOrPath, const TERef<MaterialParamCollection> &collection)
 {
     if (!nameOrPath.IsEmpty() && collection)

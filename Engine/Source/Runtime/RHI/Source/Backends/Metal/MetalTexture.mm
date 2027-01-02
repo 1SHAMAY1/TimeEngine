@@ -1,8 +1,28 @@
 #include "Renderer/Metal/MetalTexture.hpp"
+#include "RHIDeferredDestroyQueue.hpp"
 #include "Log.h"
 
 #ifdef TE_SUPPORT_METAL
 #import <Metal/Metal.h>
+
+static void ReleaseMetalTextureObjDeferred(uint64_t handle, uint64_t /*aux*/)
+{
+    if (handle != 0u)
+    {
+        id<MTLTexture> tex = (__bridge_transfer id<MTLTexture>)reinterpret_cast<void *>(static_cast<uintptr_t>(handle));
+        tex = nil;
+    }
+}
+
+static void ReleaseMetalSamplerObjDeferred(uint64_t handle, uint64_t /*aux*/)
+{
+    if (handle != 0u)
+    {
+        id<MTLSamplerState> sampler =
+            (__bridge_transfer id<MTLSamplerState>)reinterpret_cast<void *>(static_cast<uintptr_t>(handle));
+        sampler = nil;
+    }
+}
 #endif
 
 extern "C" {
@@ -50,8 +70,19 @@ void MetalDestroyTexture(void *texture)
 #ifdef TE_SUPPORT_METAL
     if (texture)
     {
-        id<MTLTexture> tex = (__bridge_transfer id<MTLTexture>)texture;
-        tex = nil;
+        RHIDeferredDestroyQueue::Enqueue(ReleaseMetalTextureObjDeferred,
+                                         static_cast<uint64_t>(reinterpret_cast<uintptr_t>(texture)));
+    }
+#endif
+}
+
+void MetalDestroySampler(void *sampler)
+{
+#ifdef TE_SUPPORT_METAL
+    if (sampler)
+    {
+        RHIDeferredDestroyQueue::Enqueue(ReleaseMetalSamplerObjDeferred,
+                                         static_cast<uint64_t>(reinterpret_cast<uintptr_t>(sampler)));
     }
 #endif
 }
@@ -85,8 +116,8 @@ void MetalUpdateTextureParameters(void *texture, void **ioSampler, int filterMod
     id<MTLSamplerState> sampler = [device newSamplerStateWithDescriptor:desc];
     if (*ioSampler)
     {
-        id<MTLSamplerState> oldSampler = (__bridge_transfer id<MTLSamplerState>)(*ioSampler);
-        oldSampler = nil;
+        RHIDeferredDestroyQueue::Enqueue(ReleaseMetalSamplerObjDeferred,
+                                         static_cast<uint64_t>(reinterpret_cast<uintptr_t>(*ioSampler)));
     }
     *ioSampler = (__bridge_retained void *)sampler;
 #endif

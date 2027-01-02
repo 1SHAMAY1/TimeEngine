@@ -135,7 +135,7 @@ bool TScriptValue::IsTruthy() const
     case EScriptValueType::Number:
         return numberVal != 0.0;
     case EScriptValueType::String:
-        return !stringVal.IsEmpty();
+        return complex && !complex->stringVal.IsEmpty();
     case EScriptValueType::Vec2:
         return vec2Val.x != 0.0f || vec2Val.y != 0.0f;
     case EScriptValueType::Vec3:
@@ -173,7 +173,7 @@ TEString TScriptValue::ToString() const
             return TEString::FromInt64(static_cast<int64_t>(numberVal));
         return TEString::FromDouble(numberVal, 4);
     case EScriptValueType::String:
-        return stringVal;
+        return complex ? complex->stringVal : TEString();
     case EScriptValueType::Vec2:
         return "(" + TEString::FromFloat(vec2Val.x) + ", " + TEString::FromFloat(vec2Val.y) + ")";
     case EScriptValueType::Vec3:
@@ -269,7 +269,7 @@ bool TScriptValue::operator==(const TScriptValue &other) const
     case EScriptValueType::Number:
         return numberVal == other.numberVal;
     case EScriptValueType::String:
-        return stringVal == other.stringVal;
+        return AsStringRef() == other.AsStringRef();
     case EScriptValueType::Vec2:
         return vec2Val.x == other.vec2Val.x && vec2Val.y == other.vec2Val.y;
     case EScriptValueType::Vec3:

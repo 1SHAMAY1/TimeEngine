@@ -1,0 +1,165 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { withMermaid } from 'vitepress-plugin-mermaid'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const siteRoot = path.resolve(__dirname, '..')
+const repoRoot = path.resolve(__dirname, '../../..')
+const manifestPath = path.join(repoRoot, 'Docs', 'site-manifest.json')
+const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+
+const brandIconPath = path.join(repoRoot, manifest.site.brandingIcon)
+const llmsTxtPath = path.join(repoRoot, manifest.site.llmsTxt)
+const generatedReleasesPath = path.join(__dirname, 'generated', 'releases.json')
+
+// Ensure generated/releases.json exists even if VitePress is invoked directly without fetch-releases.mjs
+if (!fs.existsSync(generatedReleasesPath)) {
+  fs.mkdirSync(path.dirname(generatedReleasesPath), { recursive: true })
+  fs.writeFileSync(
+    generatedReleasesPath,
+    JSON.stringify(
+      {
+        generatedAt: new Date().toISOString(),
+        repoUrl: manifest.repo.url,
+        source: 'fallback',
+        releases: []
+      },
+      null,
+      2
+    ) + '\n',
+    'utf8'
+  )
+}
+
+function repoStaticBridge() {
+  return {
+    name: 'timeengine-repo-static-bridge',
+    configureServer(server: { middlewares: { use: Function } }) {
+      server.middlewares.use((req: any, res: any, next: any) => {
+        const cleanUrl = (req.url || '').split('?')[0]
+        if (
+          cleanUrl === `${manifest.site.base}branding/TimeEngineIcon.png` ||
+          cleanUrl === '/branding/TimeEngineIcon.png'
+        ) {
+          if (fs.existsSync(brandIconPath)) {
+            res.setHeader('Content-Type', 'image/png')
+            res.end(fs.readFileSync(brandIconPath))
+            return
+          }
+        }
+        if (
+          cleanUrl === `${manifest.site.base}llms.txt` ||
+          cleanUrl === '/llms.txt'
+        ) {
+          if (fs.existsSync(llmsTxtPath)) {
+            res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+            res.end(fs.readFileSync(llmsTxtPath))
+            return
+          }
+        }
+        next()
+      })
+    }
+  }
+}
+
+export default withMermaid({
+  title: manifest.site.title,
+  description: manifest.site.description,
+  base: manifest.site.base,
+  srcDir: '../../Docs',
+  outDir: path.join(__dirname, 'dist'),
+  cacheDir: path.join(__dirname, 'cache'),
+  cleanUrls: true,
+  lastUpdated: true,
+  appearance: true,
+  ignoreDeadLinks: false,
+
+  markdown: {
+    languageAlias: {
+      tscript: 'cpp'
+    }
+  },
+
+  mermaid: {
+    flowchart: {
+      htmlLabels: true,
+      padding: 16,
+      wrappingWidth: 260
+    }
+  },
+
+  head: [
+    ['link', { rel: 'icon', type: 'image/png', href: `${manifest.site.base}branding/TimeEngineIcon.png` }],
+    [
+      'script',
+      { id: 'te-init-theme-mode' },
+      `;(() => {
+        try {
+          const mode = localStorage.getItem('te-theme-mode') || 'auto';
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const isDark = mode === 'auto' ? prefersDark : mode === 'dark';
+          document.documentElement.classList.toggle('dark', isDark);
+          document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+        } catch {}
+      })();`
+    ]
+  ],
+
+  vite: {
+    resolve: {
+      alias: [
+        {
+          find: /^.*[\\/]VPSwitchAppearance\.vue$/,
+          replacement: path.join(__dirname, 'theme/components/ThemeModeSwitcher.vue')
+        },
+        {
+          find: 'vue/server-renderer',
+          replacement: path.join(siteRoot, 'node_modules/vue/server-renderer/index.mjs')
+        },
+        {
+          find: 'vue',
+          replacement: path.join(siteRoot, 'node_modules/vue/dist/vue.runtime.esm-bundler.js')
+        }
+      ]
+    },
+    server: {
+      fs: {
+        allow: [repoRoot]
+      }
+    },
+    plugins: [repoStaticBridge()]
+  },
+
+  buildEnd(siteConfig) {
+    const outBrandingDir = path.join(siteConfig.outDir, 'branding')
+    if (fs.existsSync(brandIconPath)) {
+      fs.mkdirSync(outBrandingDir, { recursive: true })
+      fs.copyFileSync(brandIconPath, path.join(outBrandingDir, 'TimeEngineIcon.png'))
+    }
+    if (fs.existsSync(llmsTxtPath)) {
+      fs.copyFileSync(llmsTxtPath, path.join(siteConfig.outDir, 'llms.txt'))
+    }
+  },
+
+  themeConfig: {
+    logo: '/branding/TimeEngineIcon.png',
+    search: {
+      provider: 'local'
+    },
+    outline: {
+      level: [2, 3]
+    },
+    editLink: {
+      pattern: `${manifest.repo.url}/edit/${manifest.repo.branch}/Docs/:path`,
+      text: 'Edit this page on GitHub'
+    },
+    socialLinks: [
+      { icon: 'github', link: manifest.repo.url }
+    ],
+
+    nav: manifest.nav,
+    sidebar: manifest.sidebar
+  }
+})

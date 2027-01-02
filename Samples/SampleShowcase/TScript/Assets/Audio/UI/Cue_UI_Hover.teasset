@@ -1,0 +1,13 @@
+// AssetType: AudioClip
+---BeginTScript---
+sound_cue "Cue_UI_Hover" {
+    clip = "../Sources/UI/UI_Hover.wav"
+    bus = "UI"
+    volume = 0.70
+    pitch = 1.00
+    loop = false
+    spatial = false
+    stream = false
+    normalize = false
+}
+---EndTScript---

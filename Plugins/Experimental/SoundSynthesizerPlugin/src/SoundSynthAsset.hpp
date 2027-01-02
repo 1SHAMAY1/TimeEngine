@@ -1,27 +1,24 @@
 #pragma once
 
-#include "Asset.hpp"
 #include "SoundDSP.hpp"
 
 // ============================================================================
-// SoundSynthAsset — First-Class Asset Subclass for Synthesizer Patches
+// SoundSynthAsset — First-Class Asset Type for Synthesizer Patches
 // ============================================================================
 
 TE_CLASS()
-class SoundSynthAsset : public Asset
+class SoundSynthAsset
 {
 public:
     GENERATED_BODY(SoundSynthAsset)
 
-    AssetHandle GetHandle() const override { return m_Handle; }
-    void SetHandle(AssetHandle handle) override { m_Handle = handle; }
-    const TEString &GetType() const override
+    const TEString &GetType() const
     {
         static const TEString s_Type = "SoundSynth";
         return s_Type;
     }
-    const TEString &GetName() const override { return m_Config.Name; }
-    const TEString &GetHoverDescription() const override
+    const TEString &GetName() const { return m_Config.Name; }
+    const TEString &GetHoverDescription() const
     {
         static const TEString s_Desc = "Polyphonic Stereo Synthesizer Instrument Asset (.teasset)";
         return s_Desc;
@@ -30,7 +27,22 @@ public:
     SoundSynthConfig &GetConfig() { return m_Config; }
     const SoundSynthConfig &GetConfig() const { return m_Config; }
 
+    bool LoadFromFile(const TEString &path)
+    {
+        SoundSynthEngine eng;
+        if (!eng.LoadFromFile(path))
+            return false;
+        m_Config = eng.Config;
+        return true;
+    }
+
+    bool SaveToFile(const TEString &path) const
+    {
+        SoundSynthEngine eng;
+        eng.Config = m_Config;
+        return eng.SaveToFile(path);
+    }
+
 private:
-    AssetHandle m_Handle = 0;
     SoundSynthConfig m_Config;
 };

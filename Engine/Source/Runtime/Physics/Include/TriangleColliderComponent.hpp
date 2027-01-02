@@ -1,37 +1,53 @@
 #pragma once
-#include "CollisionComponent.hpp"
+#include "CollisionTypes.hpp"
 #include "ComponentRegistry.hpp"
 #include "Renderer2D.hpp"
 
-TE_CLASS(Component, DisplayName = "Triangle Collider Component")
-class TriangleColliderComponent : public CollisionComponent
+TE_CLASS(Component, DisplayName = "Triangle Collider Component", Category = "Physics",
+         IconKey = "SpriteTools/TriangleIcon")
+class TriangleColliderComponent
 {
 public:
     GENERATED_BODY(TriangleColliderComponent)
+    TE_EVENT_VISIBLE(TScriptEventType::CollisionEvent)
 
-    TE_PROPERTY(TEVector2, Offset, "Offset", TEVector2(0.0f, 0.0f))
-    TE_PROPERTY(TEVector2, Vertices0, "V1", TEVector2(-0.5f, -0.5f))
-    TE_PROPERTY(TEVector2, Vertices1, "V2", TEVector2(0.5f, -0.5f))
-    TE_PROPERTY(TEVector2, Vertices2, "V3", TEVector2(0.0f, 0.5f))
+    ColliderHeader Collider;
 
-    TriangleColliderComponent() { shape.type = CollisionType::Triangle; }
+    TE_PROPERTY(DisplayName = "Is Static", Category = "Collision")
+    bool isStatic = false;
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
+    TE_PROPERTY(DisplayName = "Is Trigger", Category = "Collision")
+    bool isTrigger = false;
 
-    virtual void OnUpdateShape(const TEMatrix4 &worldTransform) override
+    TE_PROPERTY(DisplayName = "Offset", Category = "Collision")
+    TEVector2 Offset = TEVector2(0.0f, 0.0f);
+    TE_PROPERTY(DisplayName = "Point 1", Category = "Collision")
+    TEVector2 Vertices0 = TEVector2(-0.5f, -0.5f);
+    TE_PROPERTY(DisplayName = "Point 2", Category = "Collision")
+    TEVector2 Vertices1 = TEVector2(0.5f, -0.5f);
+    TE_PROPERTY(DisplayName = "Point 3", Category = "Collision")
+    TEVector2 Vertices2 = TEVector2(0.0f, 0.5f);
+
+    TE_PROPERTY(DisplayName = "Show Debug Outline", Category = "Collision")
+    bool bShowDebugOutline = true;
+
+    TriangleColliderComponent() { Collider.shape.type = CollisionType::Triangle; }
+
+    void OnUpdateShape(const TEMatrix4 &worldTransform)
     {
         TEVector2 pts[3] = {Vertices0, Vertices1, Vertices2};
         for (int i = 0; i < 3; i++)
         {
             TEVector4 p = worldTransform * TEVector4(pts[i].x + Offset.x, pts[i].y + Offset.y, 0.0f, 1.0f);
-            shape.triangle.points[i] = {p.x, p.y};
+            Collider.shape.triangle.points[i] = {p.x, p.y};
         }
     }
 
-    virtual void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldTransform,
-                          const TERef<class Material> &material) const override
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldTransform,
+                  const TERef<class Material> &material) const
     {
-        if (!renderer)
+        (void)material;
+        if (!renderer || !TECollisionDebug::ShouldDrawOutlines() || !bShowDebugOutline)
             return;
         const float kThickness = 0.03f;
         TEColor col = isTrigger ? TEColor(1.0f, 0.85f, 0.15f, 0.90f) : TEColor(0.20f, 0.95f, 0.35f, 0.90f);
@@ -43,8 +59,3 @@ public:
         renderer->DrawLine(TEVector2(p2.x, p2.y), TEVector2(p0.x, p0.y), kThickness, col);
     }
 };
-
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(TriangleColliderComponent, "Triangle Collider 2D", "Physics & Collisions",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<TriangleColliderComponent>(id); })
-#endif

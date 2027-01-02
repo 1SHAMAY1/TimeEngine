@@ -1,0 +1,41 @@
+GameManagerAsset: NewGameManager
+PlayerAsset: NewPlayer.teasset
+ControllerAsset: NewPlayerController.teasset
+AutoSpawnPlayer: true
+DefaultTimeScale: 1.00
+---BeginTScript---
+// GameManager - TScript
+// Variables are declared in the Variables panel (Bottom-Left).
+// ECS components are managed in the ECS Hierarchy (Top-Left).
+
+on_ready() {
+    Score = 0;
+}
+
+on_update(dt) {
+    if (MatchDuration > 0.0) {
+        MatchDuration = MatchDuration - dt;
+    }
+}
+---VARIABLES---
+Var: MatchDuration|float|180.00
+Var: Score|int|0
+---GRAPH_LAYOUT---
+Node: event:on_update 48.0 224.0
+Node: event:on_ready/s0:set:Score 318.0 48.0
+Node: event:on_ready 48.0 48.0
+Node: event:on_update/s0:if 740.0 224.0
+Node: op:> 556.0 262.0
+Node: get:MatchDuration 318.0 300.0
+Node: event:on_update/s0/then/s0:set:MatchDuration 1450.0 224.0
+Node: op:- 1266.0 262.0
+Node: get:MatchDuration#2 1028.0 300.0
+Note: note:starter 48.0 8.0 340.0 36.0 GameManager Graph (Right-click to add nodes)
+---EndTScript---
+---BeginECS---
+ECSNode: 1|0|Root|1
+ECSComp: 1|TransformComponent
+ECSProp: Transform=0.00 0.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
+ECSProp: Parent=0
+ECSComp: 1|TagComponent
+---EndECS---

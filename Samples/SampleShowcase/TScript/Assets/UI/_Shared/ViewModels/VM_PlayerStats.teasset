@@ -1,0 +1,22 @@
+ViewModelAsset: VM_PlayerStats
+Name: VM_PlayerStats
+Field: Health|float|84.0
+FieldSpec: 0	cat=Vitals	tt=Current player HP
+Field: MaxHealth|float|100.0
+FieldSpec: 1	cat=Vitals	tt=Maximum player HP
+Field: Mana|float|62.0
+FieldSpec: 2	cat=Vitals	tt=Current arcane energy
+Field: MaxMana|float|100.0
+FieldSpec: 3	cat=Vitals	tt=Maximum mana
+Field: Stamina|float|78.0
+FieldSpec: 4	cat=Vitals	tt=Sprint / dodge stamina
+Field: Level|int|14
+FieldSpec: 5	cat=Progression	tt=Character level
+Field: XP|float|640.0
+FieldSpec: 6	cat=Progression	tt=Current XP towards next level
+Field: Gold|int|2480
+FieldSpec: 7	cat=Currency	tt=Collected gold coins
+Field: Shield|float|45.0
+FieldSpec: 8	cat=Vitals	tt=Active energy shield
+Field: PlayerName|String|VALKYRIE-07
+FieldSpec: 9	cat=Identity	tt=Callsign or hero name

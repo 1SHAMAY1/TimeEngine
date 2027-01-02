@@ -1,0 +1,62 @@
+// AssetType: TScript
+// Flagship Consumer: Open-World Top-Down Biomes + Linear Path Spine + Tilemap + VFX + Lights + Mannequin2D
+on_ready() {
+    var pcg = PCGUtils.EvaluateAsset("PCG/OpenWorld/PCG_OpenWorld_WithPathSpine.teasset", 1337);
+    if (pcg == nil) {
+        return;
+    }
+    var scale = 0.045;
+
+    // 1. Copy generated road spine into a Scene Path2DComponent
+    if (pcg.GetPathCount() > 0) {
+        var roadEnt = GameplayUtils.SpawnEntity(scene, "World_SpineRoad", vec2(0.0, 0.0));
+        GameplayUtils.AddComponentByName(scene, roadEnt.id, "Path2DComponent");
+        var roadComp = GameplayUtils.GetComponent(scene, roadEnt.id, "Path2DComponent");
+        roadComp.SetName("SpineRoad");
+        roadComp.SetMode(2);
+        roadComp.SetCornerRadius(1.2);
+        var len = pcg.GetPathLength(0);
+        var d = 0.0;
+        while (d <= len) {
+            roadComp.AddPoint(pcg.SamplePathX(0, d) * scale, pcg.SamplePathY(0, d) * scale);
+            d = d + 28.0;
+        }
+    }
+
+    // 2. Spawn biome-aware collectibles & roadside lanterns from PCG point cloud
+    var n = pcg.GetPointCount();
+    var i = 0;
+    while (i < n && i < 64) {
+        var px = pcg.GetPointX(i) * scale;
+        var py = pcg.GetPointY(i) * scale;
+        var tag = pcg.GetPointTag(i);
+        var ent = GameplayUtils.SpawnEntity(scene, "Prop_" + tag + "_" + i, vec2(px, py));
+        GameplayUtils.AddComponentByName(scene, ent.id, "SpriteComponent");
+        var sp = GameplayUtils.GetComponent(scene, ent.id, "SpriteComponent");
+        sp.SetTexturePath("Textures/EngineAssets/Sprites/Starter_Collectibles.png");
+        sp.SetSize(0.45, 0.45);
+        i = i + 1;
+    }
+
+    // 3. Spawn POI lights & VFX along linear spine nodes
+    var rc = pcg.GetRoomCount();
+    var r = 0;
+    while (r < rc) {
+        var rx = pcg.GetRoomCenterX(r) * scale;
+        var ry = pcg.GetRoomCenterY(r) * scale;
+        var role = pcg.GetRoomRole(r);
+        var poi = GameplayUtils.SpawnEntity(scene, "POI_" + role, vec2(rx, ry));
+        GameplayUtils.AddComponentByName(scene, poi.id, "LightComponent");
+        GameplayUtils.SetComponentProperty(scene, poi.id, "LightComponent", "Radius", 3.8);
+        if (role == "Sanctum") {
+            GameplayUtils.AddComponentByName(scene, poi.id, "ParticleEmitterComponent");
+            GameplayUtils.SetComponentProperty(scene, poi.id, "ParticleEmitterComponent", "EffectAsset", "VFX/Magic/FX_ArcanePortal.teasset");
+        } else if (role == "Village") {
+            GameplayUtils.AddComponentByName(scene, poi.id, "ParticleEmitterComponent");
+            GameplayUtils.SetComponentProperty(scene, poi.id, "ParticleEmitterComponent", "EffectAsset", "VFX/Fire/FX_StylizedFire.teasset");
+        }
+        r = r + 1;
+    }
+
+    PCGUtils.ReleaseAsset(pcg);
+}

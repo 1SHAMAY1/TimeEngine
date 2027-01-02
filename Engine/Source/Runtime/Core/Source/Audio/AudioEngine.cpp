@@ -18,6 +18,9 @@
 #include "TScriptValue.hpp"
 #include "Threading/TaskSystem.hpp"
 #include "Threading/Threading.hpp"
+#include "Time/Instrumentor.hpp"
+#include "Utils/PlatformUtils.hpp"
+#include "Utils/TEFileSystem.hpp"
 
 struct SoundInstance
 {
@@ -25,6 +28,8 @@ struct SoundInstance
     AudioClipHandle Handle = InvalidAudioClip;
     TEString FilePath;
     AudioPlayParams Params;
+    uint64_t PlaySequence = 0;
+    float LastEffectiveVolume = 0.0f;
     bool IsInitialized = false;
 };
 
@@ -41,6 +46,8 @@ struct PCMStreamSource
     ma_data_source_base Base;
     ma_pcm_rb RingBuffer;
     ma_sound Sound;
+    TEString BusName = "Voice";
+    uint32_t SampleRate = 44100;
     bool Initialized = false;
 };
 
@@ -86,7 +93,7 @@ static ma_result PCMStream_OnSeek(ma_data_source *pDataSource, ma_uint64 frameIn
 static ma_result PCMStream_OnGetDataFormat(ma_data_source *pDataSource, ma_format *pFormat, ma_uint32 *pChannels,
                                            ma_uint32 *pSampleRate, ma_channel *pChannelMap, size_t channelMapCap)
 {
-    (void)pDataSource;
+    PCMStreamSource *src = (PCMStreamSource *)pDataSource;
     (void)pChannelMap;
     (void)channelMapCap;
     if (pFormat)
@@ -94,7 +101,7 @@ static ma_result PCMStream_OnGetDataFormat(ma_data_source *pDataSource, ma_forma
     if (pChannels)
         *pChannels = 2;
     if (pSampleRate)
-        *pSampleRate = 44100;
+        *pSampleRate = (src && src->SampleRate >= 8000) ? src->SampleRate : 44100;
     return MA_SUCCESS;
 }
 
@@ -110,13 +117,14 @@ struct EngineInternalState
     TEMutex Mutex;
     TEMap<AudioClipHandle, TERef<SoundInstance>> Sounds;
     TEArray<TERef<StreamingPCMSound>> ActiveStreams;
-    PCMStreamSource PCMStream;
+    TEMap<TEString, TERef<PCMStreamSource>> PCMStreams;
     AudioClipHandle NextHandle = 1;
+    uint64_t NextPlaySequence = 1;
 
-    float MasterVolume = 1.0f;
-    float MusicVolume = 1.0f;
-    float SFXVolume = 1.0f;
-    float VoiceVolume = 1.0f;
+    AudioSettingsConfig Settings;
+    TEString ProjectBaseDir;
+    TEString AssetBaseDir;
+
     float TimeDilation = 1.0f;
 
     struct AudioBusRuntimeState
@@ -129,6 +137,8 @@ struct EngineInternalState
         int MaxConcurrentVoices = 0;
         TEString DuckingTargetBus;
         float DuckingAmount = 0.0f;
+        float CurrentDuckGain = 1.0f;
+        float TargetDuckGain = 1.0f;
     };
     TEMap<TEString, AudioBusRuntimeState> Buses;
 
@@ -138,17 +148,59 @@ struct EngineInternalState
 
 static EngineInternalState s_State;
 
+static void EnsureMasterBusUnlocked()
+{
+    if (!s_State.Buses.Contains("Master"))
+    {
+        EngineInternalState::AudioBusRuntimeState master;
+        master.ParentBusName = "";
+        s_State.Buses["Master"] = master;
+    }
+}
+
+static void EnsureBusExistsUnlocked(const TEString &busName)
+{
+    if (busName.IsEmpty())
+        return;
+    EnsureMasterBusUnlocked();
+    if (!s_State.Buses.Contains(busName))
+    {
+        EngineInternalState::AudioBusRuntimeState st;
+        st.ParentBusName = (busName == "Master") ? TEString("") : TEString("Master");
+        s_State.Buses[busName] = st;
+    }
+}
+
+static TEString ResolveEffectiveBusNameUnlocked(const TEString &requestedBus)
+{
+    if (!requestedBus.IsEmpty())
+        return requestedBus;
+    if (!s_State.Settings.DefaultBus.IsEmpty())
+        return s_State.Settings.DefaultBus;
+    return "Master";
+}
+
 bool AudioEngine::Initialize()
 {
     TELockGuard<TEMutex> lock(s_State.Mutex);
     if (s_State.Initialized)
         return true;
 
+    s_State.Settings = AudioSettingsConfig::Get();
+    if (!s_State.Settings.bEnabled)
+    {
+        TE_CORE_INFO("[AudioEngine] Audio disabled via Project Audio Settings.");
+        return false;
+    }
+
     TE_CORE_INFO("[AudioEngine] Initializing MiniAudio backend...");
 
+    uint32_t sampleRate = Clamp(s_State.Settings.SampleRate, 8000u, 96000u);
+    uint32_t channels = Clamp(s_State.Settings.Channels, 1u, 8u);
+
     s_State.EngineConfig = ma_engine_config_init();
-    s_State.EngineConfig.channels = 2;
-    s_State.EngineConfig.sampleRate = 44100;
+    s_State.EngineConfig.channels = channels;
+    s_State.EngineConfig.sampleRate = sampleRate;
 
     ma_result result = ma_engine_init(&s_State.EngineConfig, &s_State.Engine);
     if (result != MA_SUCCESS)
@@ -158,22 +210,18 @@ bool AudioEngine::Initialize()
     }
 
     s_State.Initialized = true;
-    s_State.MasterVolume = 1.0f;
-    s_State.MusicVolume = 1.0f;
-    s_State.SFXVolume = 1.0f;
-    s_State.VoiceVolume = 1.0f;
     s_State.TimeDilation = 1.0f;
     s_State.ListenerPos = {0.0f, 0.0f};
     s_State.ListenerVel = {0.0f, 0.0f};
-
-    s_State.Buses.Clear();
-    s_State.Buses["Master"] = {"", 1.0f, 1.0f, false, false};
+    EnsureMasterBusUnlocked();
+    ma_engine_set_volume(&s_State.Engine, Max(0.0f, s_State.Settings.MasterVolume));
 
     // Set initial listener position
     ma_engine_listener_set_position(&s_State.Engine, 0, 0.0f, 0.0f, 0.0f);
     ma_engine_listener_set_direction(&s_State.Engine, 0, 0.0f, 0.0f, 1.0f);
 
-    TE_CORE_INFO("[AudioEngine] MiniAudio engine initialized successfully (44.1kHz, 2 Channels).");
+    TE_CORE_INFO("[AudioEngine] MiniAudio engine initialized successfully ({0} Hz, {1} Channels).", sampleRate,
+                 channels);
     return true;
 }
 
@@ -208,14 +256,18 @@ void AudioEngine::Shutdown()
     }
     s_State.ActiveStreams.Clear();
 
-    // Clean up persistent PCM stream
-    if (s_State.PCMStream.Initialized)
+    // Clean up persistent per-bus PCM streams
+    for (auto &pair : s_State.PCMStreams)
     {
-        ma_sound_uninit(&s_State.PCMStream.Sound);
-        ma_data_source_uninit(&s_State.PCMStream.Base);
-        ma_pcm_rb_uninit(&s_State.PCMStream.RingBuffer);
-        s_State.PCMStream.Initialized = false;
+        if (pair.second && pair.second->Initialized)
+        {
+            ma_sound_uninit(&pair.second->Sound);
+            ma_data_source_uninit(&pair.second->Base);
+            ma_pcm_rb_uninit(&pair.second->RingBuffer);
+            pair.second->Initialized = false;
+        }
     }
+    s_State.PCMStreams.Clear();
 
     ma_engine_uninit(&s_State.Engine);
     s_State.Initialized = false;
@@ -291,10 +343,89 @@ void AudioEngine::UnloadAllClips()
 static float GetEffectiveBusGainUnlocked(const TEString &busName);
 static float GetEffectiveBusPitchUnlocked(const TEString &busName);
 
+static bool EnforceVoiceCapUnlocked(AudioClipHandle incomingHandle, const TEString &busName, float incomingEffVol)
+{
+    const auto enforceLimit = [&](int maxVoices, bool busScoped) -> bool
+    {
+        if (maxVoices <= 0)
+            return true;
+
+        int activeCount = 0;
+        AudioClipHandle victimHandle = InvalidAudioClip;
+        uint64_t oldestSeq = UINT64_MAX;
+        float quietestVol = 1.0e9f;
+
+        for (auto &pair : s_State.Sounds)
+        {
+            auto &candidate = pair.second;
+            if (!candidate || !candidate->IsInitialized || pair.first == incomingHandle)
+                continue;
+            if (!ma_sound_is_playing(&candidate->Sound))
+                continue;
+            if (busScoped && candidate->Params.BusName != busName)
+                continue;
+
+            activeCount++;
+            if (s_State.Settings.VoiceStealingPolicy == EAudioVoiceStealingPolicy::Oldest)
+            {
+                if (candidate->PlaySequence < oldestSeq)
+                {
+                    oldestSeq = candidate->PlaySequence;
+                    victimHandle = pair.first;
+                }
+            }
+            else if (s_State.Settings.VoiceStealingPolicy == EAudioVoiceStealingPolicy::Quietest)
+            {
+                if (candidate->LastEffectiveVolume < quietestVol ||
+                    (Abs(candidate->LastEffectiveVolume - quietestVol) < 0.0001f &&
+                     candidate->PlaySequence < oldestSeq))
+                {
+                    quietestVol = candidate->LastEffectiveVolume;
+                    oldestSeq = candidate->PlaySequence;
+                    victimHandle = pair.first;
+                }
+            }
+        }
+
+        if (activeCount < maxVoices)
+            return true;
+
+        if (s_State.Settings.VoiceStealingPolicy == EAudioVoiceStealingPolicy::RejectNew)
+            return false;
+
+        if (s_State.Settings.VoiceStealingPolicy == EAudioVoiceStealingPolicy::Quietest && incomingEffVol < quietestVol)
+            return false;
+
+        if (victimHandle != InvalidAudioClip)
+        {
+            if (auto *victim = s_State.Sounds.Find(victimHandle); victim && *victim && (*victim)->IsInitialized)
+            {
+                ma_sound_stop(&(*victim)->Sound);
+                ma_sound_seek_to_pcm_frame(&(*victim)->Sound, 0);
+            }
+        }
+        return true;
+    };
+
+    if (const auto *bus = s_State.Buses.Find(busName); bus && bus->MaxConcurrentVoices > 0)
+    {
+        if (!enforceLimit(bus->MaxConcurrentVoices, true))
+            return false;
+    }
+
+    if (s_State.Settings.GlobalMaxVoices > 0)
+    {
+        if (!enforceLimit(s_State.Settings.GlobalMaxVoices, false))
+            return false;
+    }
+
+    return true;
+}
+
 void AudioEngine::Play(AudioClipHandle handle, const AudioPlayParams &params, AudioPlayMode mode)
 {
     TELockGuard<TEMutex> lock(s_State.Mutex);
-    if (!s_State.Initialized)
+    if (!s_State.Initialized || !s_State.Settings.bEnabled)
         return;
 
     auto it = s_State.Sounds.Find(handle);
@@ -303,27 +434,39 @@ void AudioEngine::Play(AudioClipHandle handle, const AudioPlayParams &params, Au
 
     auto &inst = *it;
     inst->Params = params;
+    inst->Params.BusName = ResolveEffectiveBusNameUnlocked(params.BusName);
 
-    // Apply volume, pitch (adjusted by time dilation & AudioBus hierarchy), pan, loop
-    float busGain = GetEffectiveBusGainUnlocked(params.BusName);
-    float busPitch = GetEffectiveBusPitchUnlocked(params.BusName);
-    float effectivePitch = Max(0.01f, params.Pitch * busPitch * s_State.TimeDilation);
-    float effectiveVol = Max(0.0f, params.Volume * busGain * s_State.SFXVolume * s_State.MasterVolume);
+    // Apply volume & pitch through AudioBus hierarchy + ducking + MasterVolume + TimeDilation
+    float busGain = GetEffectiveBusGainUnlocked(inst->Params.BusName);
+    float busPitch = GetEffectiveBusPitchUnlocked(inst->Params.BusName);
+    float effectivePitch = Max(0.01f, inst->Params.Pitch * busPitch * s_State.TimeDilation);
+    float effectiveVol = Max(0.0f, inst->Params.Volume * busGain * s_State.Settings.MasterVolume);
+
+    if (!EnforceVoiceCapUnlocked(handle, inst->Params.BusName, effectiveVol))
+    {
+        TE_CORE_TRACE("[AudioEngine] Voice cap reached on bus '{0}' (policy={1}); skipping playback.",
+                      inst->Params.BusName.c_str(),
+                      AudioVoiceStealingPolicyToString(s_State.Settings.VoiceStealingPolicy));
+        return;
+    }
+
+    inst->PlaySequence = s_State.NextPlaySequence++;
+    inst->LastEffectiveVolume = effectiveVol;
 
     ma_sound_set_volume(&inst->Sound, effectiveVol);
     ma_sound_set_pitch(&inst->Sound, effectivePitch);
-    ma_sound_set_pan(&inst->Sound, params.Pan);
-    ma_sound_set_looping(&inst->Sound, params.Loop ? MA_TRUE : MA_FALSE);
+    ma_sound_set_pan(&inst->Sound, inst->Params.Pan);
+    ma_sound_set_looping(&inst->Sound, inst->Params.Loop ? MA_TRUE : MA_FALSE);
 
-    if (params.Spatial)
+    if (inst->Params.Spatial)
     {
         ma_sound_set_spatialization_enabled(&inst->Sound, MA_TRUE);
-        ma_sound_set_position(&inst->Sound, params.Position.x, params.Position.y, 0.0f);
-        ma_sound_set_min_distance(&inst->Sound, params.MinDistance);
-        ma_sound_set_max_distance(&inst->Sound, params.MaxDistance);
-        ma_sound_set_rolloff(&inst->Sound, params.RollOff);
+        ma_sound_set_position(&inst->Sound, inst->Params.Position.x, inst->Params.Position.y, 0.0f);
+        ma_sound_set_min_distance(&inst->Sound, Max(0.01f, inst->Params.MinDistance));
+        ma_sound_set_max_distance(&inst->Sound, Max(inst->Params.MinDistance + 0.01f, inst->Params.MaxDistance));
+        ma_sound_set_rolloff(&inst->Sound, Max(0.0f, inst->Params.RollOff));
 
-        switch (params.Attenuation)
+        switch (inst->Params.Attenuation)
         {
         case AudioAttenuationModel::Linear:
             ma_sound_set_attenuation_model(&inst->Sound, ma_attenuation_model_linear);
@@ -345,7 +488,7 @@ void AudioEngine::Play(AudioClipHandle handle, const AudioPlayParams &params, Au
     ma_sound_start(&inst->Sound);
 
     // If synchronous mode is requested, block until sound finishes
-    if (mode == AudioPlayMode::Sync && !params.Loop)
+    if (mode == AudioPlayMode::Sync && !inst->Params.Loop)
     {
         while (ma_sound_is_playing(&inst->Sound))
         {
@@ -376,9 +519,12 @@ void AudioEngine::StopAll()
             ma_sound_seek_to_pcm_frame(&pair.second->Sound, 0);
         }
     }
-    if (s_State.PCMStream.Initialized)
+    for (auto &pair : s_State.PCMStreams)
     {
-        ma_pcm_rb_reset(&s_State.PCMStream.RingBuffer);
+        if (pair.second && pair.second->Initialized)
+        {
+            ma_pcm_rb_reset(&pair.second->RingBuffer);
+        }
     }
 }
 
@@ -420,7 +566,10 @@ void AudioEngine::SetClipVolume(AudioClipHandle handle, float volume)
     if (it && (*it) && (*it)->IsInitialized)
     {
         (*it)->Params.Volume = volume;
-        ma_sound_set_volume(&(*it)->Sound, Max(0.0f, volume * s_State.SFXVolume * s_State.MasterVolume));
+        const TEString busName = ResolveEffectiveBusNameUnlocked((*it)->Params.BusName);
+        float effVol = Max(0.0f, volume * GetEffectiveBusGainUnlocked(busName) * s_State.Settings.MasterVolume);
+        (*it)->LastEffectiveVolume = effVol;
+        ma_sound_set_volume(&(*it)->Sound, effVol);
     }
 }
 
@@ -431,7 +580,9 @@ void AudioEngine::SetClipPitch(AudioClipHandle handle, float pitch)
     if (it && (*it) && (*it)->IsInitialized)
     {
         (*it)->Params.Pitch = pitch;
-        ma_sound_set_pitch(&(*it)->Sound, Max(0.01f, pitch * s_State.TimeDilation));
+        const TEString busName = ResolveEffectiveBusNameUnlocked((*it)->Params.BusName);
+        float effPitch = Max(0.01f, pitch * GetEffectiveBusPitchUnlocked(busName) * s_State.TimeDilation);
+        ma_sound_set_pitch(&(*it)->Sound, effPitch);
     }
 }
 
@@ -459,7 +610,12 @@ void AudioEngine::SetClipLoop(AudioClipHandle handle, bool loop)
 
 void AudioEngine::SubmitPCMFrames(const void *pFrames, uint64_t frameCount, uint32_t sampleRate, uint32_t channels)
 {
-    (void)sampleRate;
+    SubmitPCMFramesForBus(pFrames, frameCount, sampleRate, channels, "Voice");
+}
+
+void AudioEngine::SubmitPCMFramesForBus(const void *pFrames, uint64_t frameCount, uint32_t sampleRate,
+                                        uint32_t channels, const TEString &busName)
+{
     if (!pFrames || frameCount == 0 || (channels != 1 && channels != 2))
         return;
 
@@ -470,90 +626,297 @@ void AudioEngine::SubmitPCMFrames(const void *pFrames, uint64_t frameCount, uint
     }
 
     TELockGuard<TEMutex> lock(s_State.Mutex);
-    if (!s_State.Initialized)
+    if (!s_State.Initialized || !s_State.Settings.bEnabled)
         return;
 
-    if (!s_State.PCMStream.Initialized)
+    const TEString targetBus = ResolveEffectiveBusNameUnlocked(busName);
+    const uint32_t targetRate = Clamp(s_State.Settings.SampleRate, 8000u, 96000u);
+    const uint32_t inRate = (sampleRate >= 8000u) ? sampleRate : targetRate;
+
+    TERef<PCMStreamSource> *found = s_State.PCMStreams.Find(targetBus);
+    if (!found || !(*found) || !(*found)->Initialized)
     {
-        if (ma_pcm_rb_init(ma_format_f32, 2, 44100, nullptr, nullptr, &s_State.PCMStream.RingBuffer) != MA_SUCCESS)
+        auto stream = CreateRef<PCMStreamSource>();
+        stream->BusName = targetBus;
+        stream->SampleRate = targetRate;
+
+        const uint32_t rbFrames = Max(targetRate * 2u, 44100u);
+        if (ma_pcm_rb_init(ma_format_f32, 2, rbFrames, nullptr, nullptr, &stream->RingBuffer) != MA_SUCCESS)
             return;
 
         ma_data_source_config dsConfig = ma_data_source_config_init();
         dsConfig.vtable = &g_PCMStreamVTable;
-        if (ma_data_source_init(&dsConfig, &s_State.PCMStream.Base) != MA_SUCCESS)
+        if (ma_data_source_init(&dsConfig, &stream->Base) != MA_SUCCESS)
         {
-            ma_pcm_rb_uninit(&s_State.PCMStream.RingBuffer);
+            ma_pcm_rb_uninit(&stream->RingBuffer);
             return;
         }
 
-        if (ma_sound_init_from_data_source(&s_State.Engine, &s_State.PCMStream.Base, 0, nullptr,
-                                           &s_State.PCMStream.Sound) != MA_SUCCESS)
+        if (ma_sound_init_from_data_source(&s_State.Engine, &stream->Base, 0, nullptr, &stream->Sound) != MA_SUCCESS)
         {
-            ma_data_source_uninit(&s_State.PCMStream.Base);
-            ma_pcm_rb_uninit(&s_State.PCMStream.RingBuffer);
+            ma_data_source_uninit(&stream->Base);
+            ma_pcm_rb_uninit(&stream->RingBuffer);
             return;
         }
 
-        ma_sound_set_volume(&s_State.PCMStream.Sound, s_State.VoiceVolume * s_State.MasterVolume);
-        ma_sound_start(&s_State.PCMStream.Sound);
-        s_State.PCMStream.Initialized = true;
+        float effVol = Max(0.0f, GetEffectiveBusGainUnlocked(targetBus) * s_State.Settings.MasterVolume);
+        ma_sound_set_volume(&stream->Sound, effVol);
+        ma_sound_start(&stream->Sound);
+        stream->Initialized = true;
+        s_State.PCMStreams[targetBus] = stream;
+        found = s_State.PCMStreams.Find(targetBus);
     }
 
+    auto &stream = *found;
     const float *in = (const float *)pFrames;
-    ma_uint64 framesRemaining = frameCount;
+
+    // Linearly resample when caller sample rate differs from engine stream rate
+    TEArray<float> resampled;
+    const float *srcPtr = in;
+    uint64_t srcFrames = frameCount;
+    uint32_t srcChannels = channels;
+
+    if (inRate != targetRate && frameCount > 1)
+    {
+        const double ratio = static_cast<double>(inRate) / static_cast<double>(targetRate);
+        const uint64_t outFrames = Max<uint64_t>(1, static_cast<uint64_t>(static_cast<double>(frameCount) / ratio));
+        resampled.Resize(static_cast<size_t>(outFrames) * 2);
+        for (uint64_t i = 0; i < outFrames; ++i)
+        {
+            double srcPos = static_cast<double>(i) * ratio;
+            uint64_t idx0 = static_cast<uint64_t>(srcPos);
+            uint64_t idx1 = (idx0 + 1 < frameCount) ? idx0 + 1 : frameCount - 1;
+            float frac = static_cast<float>(srcPos - static_cast<double>(idx0));
+            if (channels == 2)
+            {
+                resampled[static_cast<size_t>(i * 2 + 0)] = in[idx0 * 2 + 0] * (1.0f - frac) + in[idx1 * 2 + 0] * frac;
+                resampled[static_cast<size_t>(i * 2 + 1)] = in[idx0 * 2 + 1] * (1.0f - frac) + in[idx1 * 2 + 1] * frac;
+            }
+            else
+            {
+                float s = in[idx0] * (1.0f - frac) + in[idx1] * frac;
+                resampled[static_cast<size_t>(i * 2 + 0)] = s;
+                resampled[static_cast<size_t>(i * 2 + 1)] = s;
+            }
+        }
+        srcPtr = resampled.Data();
+        srcFrames = outFrames;
+        srcChannels = 2;
+    }
+
+    ma_uint64 framesRemaining = srcFrames;
     ma_uint64 offset = 0;
 
     while (framesRemaining > 0)
     {
         ma_uint32 framesToWrite = (ma_uint32)framesRemaining;
         void *pWriteBuffer = nullptr;
-        if (ma_pcm_rb_acquire_write(&s_State.PCMStream.RingBuffer, &framesToWrite, &pWriteBuffer) != MA_SUCCESS ||
+        if (ma_pcm_rb_acquire_write(&stream->RingBuffer, &framesToWrite, &pWriteBuffer) != MA_SUCCESS ||
             framesToWrite == 0)
         {
             break;
         }
 
         float *dst = (float *)pWriteBuffer;
-        if (channels == 2)
+        if (srcChannels == 2)
         {
-            memcpy(dst, in + offset * 2, (size_t)framesToWrite * 2 * sizeof(float));
+            memcpy(dst, srcPtr + offset * 2, (size_t)framesToWrite * 2 * sizeof(float));
         }
         else
         {
             for (ma_uint32 i = 0; i < framesToWrite; ++i)
             {
-                float s = in[offset + i];
+                float s = srcPtr[offset + i];
                 dst[i * 2] = s;
                 dst[i * 2 + 1] = s;
             }
         }
-        ma_pcm_rb_commit_write(&s_State.PCMStream.RingBuffer, framesToWrite);
+        ma_pcm_rb_commit_write(&stream->RingBuffer, framesToWrite);
         offset += framesToWrite;
         framesRemaining -= framesToWrite;
     }
 }
 
+void AudioEngine::ApplySettings(const AudioSettingsConfig &settings)
+{
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    s_State.Settings = settings;
+    s_State.Settings.MasterVolume = Clamp(s_State.Settings.MasterVolume, 0.0f, 2.0f);
+    s_State.Settings.SampleRate = Clamp(s_State.Settings.SampleRate, 8000u, 96000u);
+    s_State.Settings.Channels = Clamp(s_State.Settings.Channels, 1u, 8u);
+    s_State.Settings.GlobalMaxVoices = Max(0, s_State.Settings.GlobalMaxVoices);
+    s_State.Settings.DuckingAttackSec = Max(0.001f, s_State.Settings.DuckingAttackSec);
+    s_State.Settings.DuckingReleaseSec = Max(0.001f, s_State.Settings.DuckingReleaseSec);
+    AudioSettingsConfig::Get() = s_State.Settings;
+
+    if (!s_State.Initialized)
+        return;
+
+    ma_engine_set_volume(&s_State.Engine, s_State.Settings.bEnabled ? s_State.Settings.MasterVolume : 0.0f);
+
+    if (!s_State.Settings.bEnabled)
+    {
+        for (auto &pair : s_State.Sounds)
+        {
+            if (pair.second && pair.second->IsInitialized)
+            {
+                ma_sound_stop(&pair.second->Sound);
+                ma_sound_seek_to_pcm_frame(&pair.second->Sound, 0);
+            }
+        }
+    }
+    else
+    {
+        for (auto &pair : s_State.Sounds)
+        {
+            if (pair.second && pair.second->IsInitialized && ma_sound_is_playing(&pair.second->Sound))
+            {
+                const TEString busName = ResolveEffectiveBusNameUnlocked(pair.second->Params.BusName);
+                float effVol = Max(0.0f, pair.second->Params.Volume * GetEffectiveBusGainUnlocked(busName) *
+                                             s_State.Settings.MasterVolume);
+                pair.second->LastEffectiveVolume = effVol;
+                ma_sound_set_volume(&pair.second->Sound, effVol);
+            }
+        }
+    }
+}
+
+const AudioSettingsConfig &AudioEngine::GetSettings() { return s_State.Settings; }
+
+void AudioEngine::SetProjectDirectories(const TEString &projectDir, const TEString &assetDir)
+{
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    s_State.ProjectBaseDir = projectDir;
+    s_State.AssetBaseDir = assetDir;
+}
+
+TEString AudioEngine::FindExistingAudioPath(const TEString &path, const TEString &baseDir)
+{
+    if (path.IsEmpty())
+        return path;
+    if (TEFileSystem::Exists(path))
+        return path;
+
+    auto tryCandidate = [](const TEString &candidate) -> bool
+    { return !candidate.IsEmpty() && TEFileSystem::Exists(candidate); };
+
+    if (!baseDir.IsEmpty() && tryCandidate(baseDir / path))
+        return baseDir / path;
+
+    TEString assetDir;
+    TEString projectDir;
+    {
+        TELockGuard<TEMutex> lock(s_State.Mutex);
+        assetDir = s_State.AssetBaseDir;
+        projectDir = s_State.ProjectBaseDir;
+    }
+    if (!assetDir.IsEmpty() && tryCandidate(assetDir / path))
+        return assetDir / path;
+    if (!projectDir.IsEmpty() && tryCandidate(projectDir / path))
+        return projectDir / path;
+
+    TEString root = PlatformUtils::GetEngineRootDirectory();
+    if (!root.IsEmpty() && tryCandidate(root / path))
+        return root / path;
+
+    TEArray<TEString> seeds;
+    seeds.Add(TEFileSystem::GetCurrentWorkingDirectory());
+    seeds.Add(PlatformUtils::GetExecutablePath().GetParentPath());
+    for (const auto &seed : seeds)
+    {
+        TEString dir = seed;
+        for (int32 d = 0; d < 6 && !dir.IsEmpty(); ++d)
+        {
+            if (tryCandidate(dir / path))
+                return dir / path;
+            TEString parent = dir.GetParentPath();
+            if (parent == dir)
+                break;
+            dir = parent;
+        }
+    }
+
+    return path;
+}
+
+TEString AudioEngine::ResolveAudioClipSourcePath(const TEString &path, const TEString &baseDir, int32 depth)
+{
+    if (path.IsEmpty() || depth > 3)
+        return path;
+
+    TEString resolved = FindExistingAudioPath(path, baseDir);
+
+    if (resolved.EndsWith(".teasset", ESearchCase::IgnoreCase) && TEFileSystem::Exists(resolved))
+    {
+        TEString extracted;
+        TEFileSystem::ForEachLine(resolved,
+                                  [&](const TEString &rawLine)
+                                  {
+                                      TEString ln = rawLine.Trim();
+                                      if (ln.StartsWith("Source:"))
+                                      {
+                                          extracted = ln.Mid(7).Trim();
+                                          return false;
+                                      }
+                                      if (ln.StartsWith("clip =") || ln.StartsWith("clip="))
+                                      {
+                                          int eq = ln.Find("=");
+                                          if (eq >= 0)
+                                          {
+                                              TEString inner = ln.Mid(eq + 1).Trim();
+                                              if (inner.Length() >= 2 && inner[0] == '"' &&
+                                                  inner[inner.Length() - 1] == '"')
+                                                  inner = inner.Mid(1, inner.Length() - 2);
+                                              extracted = inner;
+                                              return false;
+                                          }
+                                      }
+                                      return true;
+                                  });
+        if (!extracted.IsEmpty())
+            return ResolveAudioClipSourcePath(extracted, resolved.GetParentPath(), depth + 1);
+    }
+
+    return resolved;
+}
+
 void AudioEngine::SetMasterVolume(float volume)
 {
     TELockGuard<TEMutex> lock(s_State.Mutex);
-    s_State.MasterVolume = Max(0.0f, volume);
+    s_State.Settings.MasterVolume = Clamp(volume, 0.0f, 2.0f);
+    AudioSettingsConfig::Get().MasterVolume = s_State.Settings.MasterVolume;
     if (s_State.Initialized)
-        ma_engine_set_volume(&s_State.Engine, s_State.MasterVolume);
+        ma_engine_set_volume(&s_State.Engine, s_State.Settings.bEnabled ? s_State.Settings.MasterVolume : 0.0f);
 }
 
-float AudioEngine::GetMasterVolume() { return s_State.MasterVolume; }
+float AudioEngine::GetMasterVolume() { return s_State.Settings.MasterVolume; }
 
-void AudioEngine::SetMusicVolume(float volume) { s_State.MusicVolume = Max(0.0f, volume); }
+void AudioEngine::SetMusicVolume(float volume)
+{
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    EnsureBusExistsUnlocked("Music");
+    s_State.Buses["Music"].Volume = Clamp(volume, 0.0f, 2.0f);
+}
 
-float AudioEngine::GetMusicVolume() { return s_State.MusicVolume; }
+float AudioEngine::GetMusicVolume() { return GetBusVolume("Music"); }
 
-void AudioEngine::SetSFXVolume(float volume) { s_State.SFXVolume = Max(0.0f, volume); }
+void AudioEngine::SetSFXVolume(float volume)
+{
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    EnsureBusExistsUnlocked("SFX");
+    s_State.Buses["SFX"].Volume = Clamp(volume, 0.0f, 2.0f);
+}
 
-float AudioEngine::GetSFXVolume() { return s_State.SFXVolume; }
+float AudioEngine::GetSFXVolume() { return GetBusVolume("SFX"); }
 
-void AudioEngine::SetVoiceVolume(float volume) { s_State.VoiceVolume = Max(0.0f, volume); }
+void AudioEngine::SetVoiceVolume(float volume)
+{
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    EnsureBusExistsUnlocked("Voice");
+    s_State.Buses["Voice"].Volume = Clamp(volume, 0.0f, 2.0f);
+}
 
-float AudioEngine::GetVoiceVolume() { return s_State.VoiceVolume; }
+float AudioEngine::GetVoiceVolume() { return GetBusVolume("Voice"); }
 
 void AudioEngine::SetListenerPosition(const TEVector2 &position)
 {
@@ -621,12 +984,13 @@ void AudioEngine::SetTimeDilationFactor(float factor)
     TELockGuard<TEMutex> lock(s_State.Mutex);
     s_State.TimeDilation = Max(0.01f, factor);
 
-    // Update all active sounds with pitch modulation
+    // Update all active sounds with pitch modulation (preserving bus pitch)
     for (auto &pair : s_State.Sounds)
     {
         if (pair.second && pair.second->IsInitialized)
         {
-            float pitch = pair.second->Params.Pitch * s_State.TimeDilation;
+            const TEString busName = ResolveEffectiveBusNameUnlocked(pair.second->Params.BusName);
+            float pitch = pair.second->Params.Pitch * GetEffectiveBusPitchUnlocked(busName) * s_State.TimeDilation;
             ma_sound_set_pitch(&pair.second->Sound, Max(0.01f, pitch));
         }
     }
@@ -654,6 +1018,7 @@ size_t AudioEngine::GetLoadedClipCount()
 
 void AudioEngine::OnUpdate(float dt)
 {
+    TE_PROFILE_CATEGORY("Audio", "AudioEngine::OnUpdate");
     TELockGuard<TEMutex> lock(s_State.Mutex);
     for (int32_t i = (int32_t)s_State.ActiveStreams.Num() - 1; i >= 0; --i)
     {
@@ -663,6 +1028,99 @@ void AudioEngine::OnUpdate(float dt)
             ma_sound_uninit(&stream->Sound);
             ma_audio_buffer_uninit(&stream->Buffer);
             s_State.ActiveStreams.RemoveAt(i);
+        }
+    }
+
+    if (!s_State.Initialized || dt <= 0.0f)
+        return;
+
+    // 1. Reset sidechain duck targets
+    for (auto &busPair : s_State.Buses)
+        busPair.second.TargetDuckGain = 1.0f;
+
+    // 2. Count active voices per bus across sound instances and PCM streams
+    TEMap<TEString, uint32_t> activeByBus;
+    for (auto &pair : s_State.Sounds)
+    {
+        if (pair.second && pair.second->IsInitialized && ma_sound_is_playing(&pair.second->Sound))
+        {
+            const TEString busName = ResolveEffectiveBusNameUnlocked(pair.second->Params.BusName);
+            activeByBus[busName] = activeByBus.Contains(busName) ? (activeByBus[busName] + 1) : 1;
+        }
+    }
+    for (auto &pair : s_State.PCMStreams)
+    {
+        if (pair.second && pair.second->Initialized)
+        {
+            ma_uint32 available = ma_pcm_rb_available_read(&pair.second->RingBuffer);
+            if (available > 0)
+            {
+                activeByBus[pair.first] = activeByBus.Contains(pair.first) ? (activeByBus[pair.first] + 1) : 1;
+            }
+        }
+    }
+
+    // 3. Apply ducking trigger from active buses to their target bus
+    for (const auto &busPair : s_State.Buses)
+    {
+        const auto &src = busPair.second;
+        if (src.DuckingTargetBus.IsEmpty() || src.DuckingAmount <= 0.0f || src.Muted)
+            continue;
+        const uint32_t *count = activeByBus.Find(busPair.first);
+        if (!count || *count == 0)
+            continue;
+
+        if (auto *target = s_State.Buses.Find(src.DuckingTargetBus))
+        {
+            float duckFactor = Clamp(1.0f - src.DuckingAmount, 0.0f, 1.0f);
+            target->TargetDuckGain = Min(target->TargetDuckGain, duckFactor);
+        }
+    }
+
+    // 4. Smooth ducking envelopes toward target using Project Audio Settings attack/release
+    bool anyDuckChanged = false;
+    const float attackSec = Max(0.001f, s_State.Settings.DuckingAttackSec);
+    const float releaseSec = Max(0.001f, s_State.Settings.DuckingReleaseSec);
+    for (auto &busPair : s_State.Buses)
+    {
+        auto &bus = busPair.second;
+        float prev = bus.CurrentDuckGain;
+        float target = bus.TargetDuckGain;
+        if (target < prev)
+        {
+            float step = Clamp(dt / attackSec, 0.0f, 1.0f);
+            bus.CurrentDuckGain = prev + (target - prev) * step;
+        }
+        else if (target > prev)
+        {
+            float step = Clamp(dt / releaseSec, 0.0f, 1.0f);
+            bus.CurrentDuckGain = prev + (target - prev) * step;
+        }
+        if (Abs(bus.CurrentDuckGain - prev) > 0.0005f)
+            anyDuckChanged = true;
+    }
+
+    // 5. Push updated effective bus gain to active sounds and PCM streams
+    if (anyDuckChanged)
+    {
+        for (auto &pair : s_State.Sounds)
+        {
+            if (pair.second && pair.second->IsInitialized && ma_sound_is_playing(&pair.second->Sound))
+            {
+                const TEString busName = ResolveEffectiveBusNameUnlocked(pair.second->Params.BusName);
+                float effVol = Max(0.0f, pair.second->Params.Volume * GetEffectiveBusGainUnlocked(busName) *
+                                             s_State.Settings.MasterVolume);
+                pair.second->LastEffectiveVolume = effVol;
+                ma_sound_set_volume(&pair.second->Sound, effVol);
+            }
+        }
+    }
+    for (auto &pair : s_State.PCMStreams)
+    {
+        if (pair.second && pair.second->Initialized)
+        {
+            float effVol = Max(0.0f, GetEffectiveBusGainUnlocked(pair.first) * s_State.Settings.MasterVolume);
+            ma_sound_set_volume(&pair.second->Sound, effVol);
         }
     }
 }
@@ -795,7 +1253,7 @@ static float GetEffectiveBusGainUnlocked(const TEString &busName)
             return 0.0f;
         if (bus->Solo)
             selfOrParentSolo = true;
-        gain *= bus->Volume;
+        gain *= bus->Volume * bus->CurrentDuckGain;
         if (cur == bus->ParentBusName)
             break;
         cur = bus->ParentBusName;
@@ -841,6 +1299,41 @@ float AudioEngine::GetEffectiveBusPitch(const TEString &busName)
     return GetEffectiveBusPitchUnlocked(busName);
 }
 
+float AudioEngine::GetBusDuckGain(const TEString &busName)
+{
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    const auto *bus = s_State.Buses.Find(busName);
+    return bus ? bus->CurrentDuckGain : 1.0f;
+}
+
+size_t AudioEngine::GetActiveBusVoiceCount(const TEString &busName)
+{
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    size_t count = 0;
+    for (const auto &pair : s_State.Sounds)
+    {
+        if (pair.second && pair.second->IsInitialized && ma_sound_is_playing(&pair.second->Sound))
+        {
+            const TEString resolved = ResolveEffectiveBusNameUnlocked(pair.second->Params.BusName);
+            if (resolved == busName)
+                count++;
+        }
+    }
+    if (const auto *stream = s_State.PCMStreams.Find(busName); stream && *stream && (*stream)->Initialized)
+    {
+        if (ma_pcm_rb_available_read(&(*stream)->RingBuffer) > 0)
+            count++;
+    }
+    return count;
+}
+
+void AudioEngine::ClearCustomBuses()
+{
+    TELockGuard<TEMutex> lock(s_State.Mutex);
+    s_State.Buses.Clear();
+    EnsureMasterBusUnlocked();
+}
+
 void AudioEngine::StopBus(const TEString &busName)
 {
     TELockGuard<TEMutex> lock(s_State.Mutex);
@@ -851,5 +1344,9 @@ void AudioEngine::StopBus(const TEString &busName)
             ma_sound_stop(&pair.second->Sound);
             ma_sound_seek_to_pcm_frame(&pair.second->Sound, 0);
         }
+    }
+    if (auto *stream = s_State.PCMStreams.Find(busName); stream && *stream && (*stream)->Initialized)
+    {
+        ma_pcm_rb_reset(&(*stream)->RingBuffer);
     }
 }

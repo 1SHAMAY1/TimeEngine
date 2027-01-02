@@ -2,7 +2,7 @@
 
 #include "AssetManager.hpp"
 #include "FontAsset.hpp"
-#include "TComponent.hpp"
+#include "ComponentRegistry.hpp"
 #include "RichTextAnimator.hpp"
 #include "RichTextLayout.hpp"
 #include "RichTextParser.hpp"
@@ -10,7 +10,7 @@
 #include "RichTextTypes.hpp"
 #include "EngineTypes/TEString.hpp"
 
-class RichTextComponent : public TComponent
+class RichTextComponent
 {
 public:
     TEString MarkupText = "<color=gold><b>Hello</b></color> <wave>TimeEngine Rich Text!</wave>";
@@ -23,11 +23,11 @@ public:
     float TypewriterProgress = 1.0f;
     float TypewriterSpeed = 0.0f;
 
-    virtual ~RichTextComponent() override = default;
+    ~RichTextComponent() = default;
 
-    virtual void OnInitialize() override;
-    virtual void Tick(float deltaTime) override;
-    virtual void OnDrawInspector() override;
+    void OnInitialize();
+    void Tick(float deltaTime);
+    void OnDrawInspector();
 
     void SetMarkupText(const TEString &text);
     const TEString &GetMarkupText() const { return MarkupText; }

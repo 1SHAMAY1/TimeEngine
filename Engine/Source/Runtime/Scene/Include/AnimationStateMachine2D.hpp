@@ -1,29 +1,26 @@
 #pragma once
+
 #include "PreRequisites.h"
 #include "AnimationStateMachine.hpp"
 #include "FlipBookAnimation.hpp"
 
-class TE_API AnimationStateMachine2D : public AnimationStateMachine
+struct TE_API AnimationStateMachine2D : public AnimationStateMachine
 {
-public:
     AnimationStateMachine2D() = default;
-    AnimationStateMachine2D(const TEString &name) : AnimationStateMachine(name) {}
-    virtual ~AnimationStateMachine2D() override = default;
-
-    virtual const TEString &GetType() const override { return s_AssetType2D; }
+    explicit AnimationStateMachine2D(const TEString &name) : AnimationStateMachine(name) {}
 
     void SetStateFlipBook(const TEString &stateName, const TERef<FlipBookAnimation> &flipBook)
     {
-        m_FlipBooks[stateName] = flipBook;
+        FlipBooks[stateName] = flipBook;
     }
 
     TERef<FlipBookAnimation> GetStateFlipBook(const TEString &stateName) const
     {
-        auto *fb = m_FlipBooks.Find(stateName);
+        auto *fb = FlipBooks.Find(stateName);
         return fb ? *fb : nullptr;
     }
 
-    const FlipBookFrame *GetCurrentFrame(const TEString &stateName, float stateTime = 0.0f) const
+    const FlipBookFrame *GetCurrentFrame(const TEString &stateName, float32 stateTime = 0.0f) const
     {
         TERef<FlipBookAnimation> fb = GetStateFlipBook(stateName);
         return fb ? fb->GetFrameAtTime(stateTime) : nullptr;
@@ -31,7 +28,7 @@ public:
 
     const FlipBookFrame *GetCurrentFrame() const { return GetCurrentFrame(GetEntryState(), 0.0f); }
 
-    TEString GetCurrentSprite(const TEString &stateName, float stateTime = 0.0f) const
+    TEString GetCurrentSprite(const TEString &stateName, float32 stateTime = 0.0f) const
     {
         if (const FlipBookFrame *frame = GetCurrentFrame(stateName, stateTime))
             return frame->TexturePath;
@@ -42,7 +39,5 @@ public:
 
     TEString GetCurrentSprite() const { return GetCurrentSprite(GetEntryState(), 0.0f); }
 
-private:
-    inline static const TEString s_AssetType2D = "AnimationStateMachine2D";
-    TEMap<TEString, TERef<FlipBookAnimation>> m_FlipBooks;
+    TEMap<TEString, TERef<FlipBookAnimation>> FlipBooks;
 };

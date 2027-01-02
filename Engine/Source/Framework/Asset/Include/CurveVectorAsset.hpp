@@ -1,50 +1,25 @@
 #pragma once
 
-#include "DataAsset.hpp"
+#include "PreRequisites.h"
 #include "Math/TECurve.hpp"
 
-// ============================================================================
-// CurveVectorAsset — Standalone 3D Vector Curve DataAsset (.teasset)
-// ============================================================================
-
-TE_CLASS()
-class TE_API CurveVectorAsset : public DataAsset
+// Pure-data 3D Vector Curve asset stored directly in AssetWorld ECS chunks.
+TE_STRUCT()
+struct TE_API CurveVectorAsset
 {
-public:
     GENERATED_BODY(CurveVectorAsset)
 
-    const TEString &GetType() const override
+    TECurveVectorAsset CurveData;
+
+    TEVector Evaluate(float32 time) const { return CurveData.Curve.Evaluate(time); }
+    TEVector EvaluateNormalized(float32 alpha) const { return CurveData.Curve.EvaluateNormalized(alpha); }
+
+    static bool LoadFromFile(CurveVectorAsset &outAsset, const TEString &path)
     {
-        static const TEString s_Type = "CurveVector";
-        return s_Type;
+        return outAsset.CurveData.LoadFromFile(path);
     }
-    const TEString &GetHoverDescription() const override
+    static bool SaveToFile(const CurveVectorAsset &asset, const TEString &path)
     {
-        static const TEString s_Desc = "Standalone 3D Vector Curve Asset (.teasset)";
-        return s_Desc;
+        return asset.CurveData.SaveToFile(path);
     }
-
-    bool LoadFromFile(const TEString &path) override
-    {
-        SetAssetPath(path);
-        return m_Curve.LoadFromFile(path);
-    }
-
-    bool SaveToFile(const TEString &path) override
-    {
-        SetAssetPath(path);
-        return m_Curve.SaveToFile(path);
-    }
-
-    TE_FUNCTION(Public)
-    TEVector Evaluate(float32 time) const { return m_Curve.Curve.Evaluate(time); }
-
-    TE_FUNCTION(Public)
-    TEVector EvaluateNormalized(float32 alpha) const { return m_Curve.Curve.EvaluateNormalized(alpha); }
-
-    TECurveVectorAsset &GetCurveAsset() { return m_Curve; }
-    const TECurveVectorAsset &GetCurveAsset() const { return m_Curve; }
-
-private:
-    TECurveVectorAsset m_Curve;
 };

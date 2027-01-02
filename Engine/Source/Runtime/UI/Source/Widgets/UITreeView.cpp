@@ -1,7 +1,8 @@
 #include "PreRequisites.h"
 #include "Widgets/UITreeView.hpp"
+#include "TimeGUIScopes.hpp"
 
-UITreeView::UITreeView(const TEString &id) : UIWidget(id) {}
+UITreeView::UITreeView(const TEString &id) : m_ID(id) {}
 
 void UITreeView::DrawSelf()
 {
@@ -13,19 +14,13 @@ void UITreeView::DrawSelf()
 
 void UITreeView::RenderNodeRecursive(const UITreeNode &node)
 {
-    TimeGUI::PushID(node.ID);
+    ScopedID idScope(node.ID);
 
-    int flags = TimeGUITreeNodeFlags_OpenOnArrow | TimeGUITreeNodeFlags_SpanAvailWidth;
-    if (node.IsLeaf || node.Children.IsEmpty())
-        flags |= TimeGUITreeNodeFlags_Leaf;
-
-    if (m_SelectedNodeID == node.ID)
-        flags |= TimeGUITreeNodeFlags_Selected;
-
+    const bool isLeaf = node.IsLeaf || node.Children.IsEmpty();
     TEString displayLabel = (node.IconGlyph.empty() ? "" : (node.IconGlyph + " ")) + node.Label + "##" + node.ID;
-    bool open = TimeGUI::TreeNodeEx(displayLabel, flags);
+    const bool open = TimeGUI::TreeNodeEx(displayLabel, false, isLeaf);
 
-    if (TimeGUI::IsItemClicked())
+    if (TimeGUI::IsItemClicked(0))
     {
         m_SelectedNodeID = node.ID;
         if (OnNodeSelected)
@@ -55,6 +50,4 @@ void UITreeView::RenderNodeRecursive(const UITreeNode &node)
         }
         TimeGUI::TreePop();
     }
-
-    TimeGUI::PopID();
 }

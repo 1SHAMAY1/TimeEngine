@@ -1,7 +1,22 @@
 #include "PreRequisites.h"
 #include "Renderer/OpenGL/OpenGLFramebuffer.hpp"
+#include "RHIDeferredDestroyQueue.hpp"
 #include "Log.h"
 #include <glad/glad.h>
+
+static void DeleteGLFramebufferDeferred(uint64_t handle, uint64_t /*aux*/)
+{
+    const uint32_t id = static_cast<uint32_t>(handle);
+    if (id != 0u && glad_glDeleteFramebuffers)
+        glDeleteFramebuffers(1, &id);
+}
+
+static void DeleteGLTextureDeferred(uint64_t handle, uint64_t /*aux*/)
+{
+    const uint32_t id = static_cast<uint32_t>(handle);
+    if (id != 0u && glad_glDeleteTextures)
+        glDeleteTextures(1, &id);
+}
 
 static const uint32_t s_MaxFramebufferSize = 8192;
 
@@ -39,17 +54,16 @@ OpenGLFramebuffer::~OpenGLFramebuffer()
 {
     if (m_RendererID)
     {
-        if (glad_glDeleteFramebuffers)
-            glDeleteFramebuffers(1, &m_RendererID);
-        if (glad_glDeleteTextures)
+        RHIDeferredDestroyQueue::Enqueue(DeleteGLFramebufferDeferred, static_cast<uint64_t>(m_RendererID));
+        for (uint32_t id : m_ColorAttachments)
         {
-            for (uint32_t id : m_ColorAttachments)
-            {
-                glDeleteTextures(1, &id);
-            }
-            if (m_DepthAttachment)
-                glDeleteTextures(1, &m_DepthAttachment);
+            if (id != 0u)
+                RHIDeferredDestroyQueue::Enqueue(DeleteGLTextureDeferred, static_cast<uint64_t>(id));
         }
+        if (m_DepthAttachment != 0u)
+            RHIDeferredDestroyQueue::Enqueue(DeleteGLTextureDeferred, static_cast<uint64_t>(m_DepthAttachment));
+        m_ColorAttachments.Empty();
+        m_DepthAttachment = 0;
         m_RendererID = 0;
     }
 }
@@ -67,17 +81,14 @@ void OpenGLFramebuffer::Invalidate()
 
     if (m_RendererID)
     {
-        if (glad_glDeleteFramebuffers)
-            glDeleteFramebuffers(1, &m_RendererID);
-        if (glad_glDeleteTextures)
+        RHIDeferredDestroyQueue::Enqueue(DeleteGLFramebufferDeferred, static_cast<uint64_t>(m_RendererID));
+        for (uint32_t id : m_ColorAttachments)
         {
-            for (uint32_t id : m_ColorAttachments)
-            {
-                glDeleteTextures(1, &id);
-            }
-            if (m_DepthAttachment)
-                glDeleteTextures(1, &m_DepthAttachment);
+            if (id != 0u)
+                RHIDeferredDestroyQueue::Enqueue(DeleteGLTextureDeferred, static_cast<uint64_t>(id));
         }
+        if (m_DepthAttachment != 0u)
+            RHIDeferredDestroyQueue::Enqueue(DeleteGLTextureDeferred, static_cast<uint64_t>(m_DepthAttachment));
         m_ColorAttachments.Empty();
         m_DepthAttachment = 0;
         m_RendererID = 0;
@@ -145,8 +156,14 @@ void OpenGLFramebuffer::Invalidate()
         glDrawBuffer(GL_NONE);
     }
 
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
-        TE_CORE_ERROR("Framebuffer is incomplete!");
+    const GLenum fbStatus = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    if (fbStatus != GL_FRAMEBUFFER_COMPLETE)
+    {
+        const GLenum glErr = glGetError();
+        TE_CORE_ERROR("Framebuffer is incomplete! status=0x{0:x} glErr=0x{1:x} fbo={2} ({3}x{4})",
+                      static_cast<uint32_t>(fbStatus), static_cast<uint32_t>(glErr), m_RendererID,
+                      m_Specification.Width, m_Specification.Height);
+    }
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }

@@ -179,6 +179,10 @@ TERef<Shader> ShaderLibrary::CreateLight2DShader()
 
 TERef<Shader> ShaderLibrary::CreateAmbientGradientShader()
 {
+#if defined(TE_SUPPORT_OPENGLES)
+    if (RendererContext::GetAPI() == GraphicsAPI::OpenGLES)
+        return OpenGLESShaderLibrary::CreateOpenGLESAmbientGradientShader();
+#endif
 #if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
     if (RendererContext::GetAPI() == GraphicsAPI::DirectX11)
         return DirectX11ShaderLibrary::CreateDirectX11AmbientGradientShader();
@@ -188,6 +192,10 @@ TERef<Shader> ShaderLibrary::CreateAmbientGradientShader()
 
 TERef<Shader> ShaderLibrary::CreateLightBlendShader()
 {
+#if defined(TE_SUPPORT_OPENGLES)
+    if (RendererContext::GetAPI() == GraphicsAPI::OpenGLES)
+        return OpenGLESShaderLibrary::CreateOpenGLESLightBlendShader();
+#endif
 #if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
     if (RendererContext::GetAPI() == GraphicsAPI::DirectX11)
         return DirectX11ShaderLibrary::CreateDirectX11LightBlendShader();
@@ -270,6 +278,144 @@ TERef<Shader> ShaderLibrary::CreateUIShader()
     }
 }
 
+TERef<Shader> ShaderLibrary::CreateMaterial2DUberShader()
+{
+    if (auto cached = GetCached("Material2DUberShader"))
+        return cached;
+
+    TERef<Shader> shader = nullptr;
+#if defined(TE_SUPPORT_OPENGLES)
+    if (RendererContext::GetAPI() == GraphicsAPI::OpenGLES)
+        shader = OpenGLESShaderLibrary::CreateOpenGLESMaterial2DUberShader();
+#endif
+#if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
+    if (!shader && RendererContext::GetAPI() == GraphicsAPI::DirectX11)
+        shader = DirectX11ShaderLibrary::CreateDirectX11Material2DUberShader();
+#endif
+    if (!shader)
+    {
+        const TEString glslVert = R"(#version 450 core
+layout(location = 0) in vec3 a_Position;
+uniform mat4 u_Transform;
+uniform mat4 u_ViewProjection;
+out vec2 v_LocalPos;
+void main()
+{
+    v_LocalPos = a_Position.xy * 2.0;
+    gl_Position = u_ViewProjection * u_Transform * vec4(a_Position, 1.0);
+}
+)";
+        const TEString glslFrag = R"(#version 450 core
+in vec2 v_LocalPos;
+out vec4 FragColor;
+
+uniform sampler2D u_AlbedoMap;
+uniform vec4  u_Color;
+uniform vec4  u_EdgeColor;
+uniform float u_Time;
+uniform float u_Roughness;
+uniform float u_Metallic;
+uniform float u_EmissiveStrength;
+uniform float u_DissolveAmount;
+uniform float u_EdgeWidth;
+uniform float u_WaveSpeed;
+uniform float u_LightAngle;
+uniform float u_LightIntensity;
+uniform int   u_ShapeType;
+uniform int   u_HasAlbedo;
+uniform int   u_ProceduralMode;
+
+float hash21(vec2 p)
+{
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+float noise2D(vec2 p)
+{
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+void main()
+{
+    // Shape mask (0=Quad, 1=Circle, 2=RoundedBox)
+    if (u_ShapeType == 1 && length(v_LocalPos) > 0.96)
+        discard;
+    if (u_ShapeType == 2)
+    {
+        vec2 q = abs(v_LocalPos) - vec2(0.76);
+        if (length(max(q, 0.0)) > 0.20)
+            discard;
+    }
+
+    vec2 uv = v_LocalPos * 0.5 + 0.5;
+    if (u_ProceduralMode == 2)
+        uv = floor(uv * 32.0) / 32.0;
+
+    // Animated ripple / wind UV offset
+    if (u_WaveSpeed > 0.001)
+    {
+        uv.x += sin(uv.y * 12.0 + u_Time * u_WaveSpeed * 2.5) * 0.018;
+        uv.y += cos(uv.x * 10.0 + u_Time * u_WaveSpeed * 2.0) * 0.014;
+    }
+
+    vec4 baseTex = (u_HasAlbedo != 0) ? texture(u_AlbedoMap, uv) : vec4(1.0);
+    vec3 col = baseTex.rgb * u_Color.rgb;
+    float alpha = baseTex.a * u_Color.a;
+
+    // Procedural plasma / voronoi energy modulation
+    if (u_ProceduralMode == 1)
+    {
+        float n1 = noise2D(uv * 6.0 + vec2(u_Time * 0.6, -u_Time * 0.4));
+        float n2 = noise2D(uv * 12.0 - vec2(u_Time * 0.9, u_Time * 0.5));
+        float pattern = clamp(n1 * 0.65 + n2 * 0.35, 0.0, 1.0);
+        col = mix(col * 0.45, col * 1.45 + u_EdgeColor.rgb * 0.35, pattern);
+    }
+
+    // 2D PBR-style directional + specular lighting
+    vec2 lightDir2D = normalize(vec2(cos(u_LightAngle), sin(u_LightAngle)));
+    vec3 N = normalize(vec3(v_LocalPos.x * 0.65, v_LocalPos.y * 0.65, 1.0));
+    vec3 L = normalize(vec3(lightDir2D * 0.85, 0.75));
+    vec3 V = vec3(0.0, 0.0, 1.0);
+    vec3 H = normalize(L + V);
+    float ndotl = max(dot(N, L), 0.18);
+    float shininess = mix(48.0, 6.0, clamp(u_Roughness, 0.0, 1.0));
+    float spec = pow(max(dot(N, H), 0.0), shininess) * mix(0.25, 1.15, clamp(u_Metallic, 0.0, 1.0));
+    vec3 lit = col * (0.35 + 0.65 * ndotl * u_LightIntensity) + mix(vec3(1.0), col, u_Metallic) * spec * u_LightIntensity;
+
+    // Emissive boost
+    lit += col * max(u_EmissiveStrength - 1.0, 0.0) * 0.55;
+
+    // Dissolve + burn edge ramp
+    if (u_DissolveAmount > 0.001)
+    {
+        float dNoise = noise2D(uv * 7.5 + vec2(u_Time * 0.15, 0.0));
+        float cutoff = clamp(u_DissolveAmount + sin(u_Time * 1.2) * 0.08, 0.0, 0.98);
+        if (dNoise < cutoff)
+            discard;
+        float edge = 1.0 - smoothstep(cutoff, cutoff + max(u_EdgeWidth, 0.02), dNoise);
+        lit = mix(lit, u_EdgeColor.rgb * 2.2, edge);
+    }
+
+    FragColor = vec4(lit, alpha);
+}
+)";
+        shader = Shader::Create(glslVert, glslFrag);
+    }
+
+    if (shader)
+        CacheShader("Material2DUberShader", shader);
+    return shader;
+}
+
 TERef<Shader> ShaderLibrary::CreateBatch2DShader()
 {
     switch (RendererContext::GetAPI())
@@ -292,6 +438,56 @@ TERef<Shader> ShaderLibrary::CreateBatch2DShader()
 #endif
     default:
         return Shader::Create(GetBatch2DVertexShader(), GetBatch2DFragmentShader());
+    }
+}
+
+TERef<Shader> ShaderLibrary::CreateInstanced2DShader()
+{
+    switch (RendererContext::GetAPI())
+    {
+#ifdef TE_SUPPORT_OPENGL
+    case GraphicsAPI::OpenGL:
+        return OpenGLShaderLibrary::CreateOpenGLInstanced2DShader();
+#endif
+#ifdef TE_SUPPORT_OPENGLES
+    case GraphicsAPI::OpenGLES:
+        return OpenGLESShaderLibrary::CreateOpenGLESInstanced2DShader();
+#endif
+#ifdef TE_SUPPORT_VULKAN
+    case GraphicsAPI::Vulkan:
+        return VulkanShaderLibrary::CreateVulkanInstanced2DShader();
+#endif
+#if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
+    case GraphicsAPI::DirectX11:
+        return DirectX11ShaderLibrary::CreateDirectX11Instanced2DShader();
+#endif
+    default:
+        return Shader::Create(GetInstanced2DVertexShader(), GetInstanced2DFragmentShader());
+    }
+}
+
+TERef<Shader> ShaderLibrary::CreateInstancedCircle2DShader()
+{
+    switch (RendererContext::GetAPI())
+    {
+#ifdef TE_SUPPORT_OPENGL
+    case GraphicsAPI::OpenGL:
+        return OpenGLShaderLibrary::CreateOpenGLInstancedCircle2DShader();
+#endif
+#ifdef TE_SUPPORT_OPENGLES
+    case GraphicsAPI::OpenGLES:
+        return OpenGLESShaderLibrary::CreateOpenGLESInstancedCircle2DShader();
+#endif
+#ifdef TE_SUPPORT_VULKAN
+    case GraphicsAPI::Vulkan:
+        return VulkanShaderLibrary::CreateVulkanInstancedCircle2DShader();
+#endif
+#if defined(TE_SUPPORT_DIRECTX11) && defined(TE_PLATFORM_WINDOWS)
+    case GraphicsAPI::DirectX11:
+        return DirectX11ShaderLibrary::CreateDirectX11InstancedCircle2DShader();
+#endif
+    default:
+        return Shader::Create(GetInstancedCircle2DVertexShader(), GetInstancedCircle2DFragmentShader());
     }
 }
 
@@ -1240,6 +1436,102 @@ TEString ShaderLibrary::GetBatch2DFragmentShader()
                 if (texColor.a < 0.001)
                     discard;
                 FragColor = texColor;
+            }
+        )";
+}
+
+TEString ShaderLibrary::GetInstanced2DVertexShader()
+{
+    return R"(
+            #version 330 core
+            layout(location = 0) in vec3 a_Position;
+            layout(location = 1) in vec2 a_TexCoord;
+
+            layout(location = 2) in vec3 i_Position;
+            layout(location = 3) in float i_Rotation;
+            layout(location = 4) in vec2 i_Scale;
+            layout(location = 5) in vec4 i_Color;
+            layout(location = 6) in vec4 i_UVRect;
+            layout(location = 7) in float i_TexIndex;
+            layout(location = 8) in float i_TilingFactor;
+            layout(location = 9) in int i_EntityID;
+
+            uniform mat4 u_ViewProjection;
+
+            out vec4 v_Color;
+            out vec2 v_TexCoord;
+            out float v_TexIndex;
+            out float v_TilingFactor;
+            flat out int v_EntityID;
+
+            void main() {
+                vec2 scaled = a_Position.xy * i_Scale;
+                float c = cos(i_Rotation);
+                float s = sin(i_Rotation);
+                vec2 rotated = vec2(scaled.x * c - scaled.y * s, scaled.x * s + scaled.y * c);
+                vec3 worldPos = vec3(rotated + i_Position.xy, i_Position.z + a_Position.z);
+
+                v_Color = i_Color;
+                v_TexCoord = mix(i_UVRect.xy, i_UVRect.zw, a_TexCoord);
+                v_TexIndex = i_TexIndex;
+                v_TilingFactor = i_TilingFactor;
+                v_EntityID = i_EntityID;
+                gl_Position = u_ViewProjection * vec4(worldPos, 1.0);
+            }
+        )";
+}
+
+TEString ShaderLibrary::GetInstanced2DFragmentShader() { return GetBatch2DFragmentShader(); }
+
+TEString ShaderLibrary::GetInstancedCircle2DVertexShader()
+{
+    return R"(
+            #version 330 core
+            layout(location = 0) in vec3 a_Position;
+            layout(location = 1) in vec2 a_TexCoord;
+
+            layout(location = 2) in vec3 i_Position;
+            layout(location = 3) in float i_Radius;
+            layout(location = 4) in vec4 i_Color;
+            layout(location = 5) in int i_EntityID;
+
+            uniform mat4 u_ViewProjection;
+
+            out vec2 v_LocalPos;
+            out vec4 v_Color;
+            flat out int v_EntityID;
+
+            void main() {
+                vec3 worldPos = vec3(a_Position.xy * (i_Radius * 2.0) + i_Position.xy, i_Position.z + a_Position.z);
+                v_LocalPos = a_Position.xy * 2.0;
+                v_Color = i_Color;
+                v_EntityID = i_EntityID;
+                gl_Position = u_ViewProjection * vec4(worldPos, 1.0);
+            }
+        )";
+}
+
+TEString ShaderLibrary::GetInstancedCircle2DFragmentShader()
+{
+    return R"(
+            #version 330 core
+            in vec2 v_LocalPos;
+            in vec4 v_Color;
+            flat in int v_EntityID;
+
+            out vec4 FragColor;
+
+            void main() {
+                float dist = length(v_LocalPos);
+                if (dist > 1.0)
+                    discard;
+                float aa = fwidth(dist);
+                float alpha = 1.0 - smoothstep(1.0 - aa, 1.0, dist);
+                vec4 outCol = v_Color;
+                outCol.a *= alpha;
+                if (outCol.a < 0.001)
+                    discard;
+                FragColor = outCol;
             }
         )";
 }

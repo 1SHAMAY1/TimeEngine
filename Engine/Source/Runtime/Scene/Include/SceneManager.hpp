@@ -52,7 +52,13 @@ TE_CLASS()
 class TE_API SceneManager
 {
 public:
+    SceneManager() = default;
+    ~SceneManager() = default;
+    SceneManager(const SceneManager &) = delete;
+    SceneManager &operator=(const SceneManager &) = delete;
+
     static SceneManager &Get();
+    static void SetActiveInstance(SceneManager *instance);
 
     // ── Instance & Core Scene Management ──────────────────────────────────
     TEResult<TERef<Scene>, TEString> LoadScene(const TEString &filepath, SceneLoadMode mode = SceneLoadMode::Single);
@@ -93,17 +99,17 @@ public:
         return Get().CreateNewScene(name, mode);
     }
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static bool CloseScene(const TEString &filepath) { return Get().UnloadScene(filepath); }
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static void CloseAllScenes() { Get().UnloadAllScenes(); }
 
     static TERef<Scene> GetCurrentScene() { return Get().GetActiveScene(); }
 
     static void SetCurrentScene(const TERef<Scene> &scene) { Get().SetActiveScene(scene); }
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static bool IsSceneOpen(const TEString &filepath) { return Get().IsSceneLoaded(filepath); }
 
     static void SwitchSceneWithTransition(SceneTransitionType type, float duration,
@@ -113,38 +119,38 @@ public:
         Get().StartTransition(type, duration, targetScenePath, targetMode);
     }
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static bool IsTransitionActive() { return Get().IsTransitioning(); }
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static float GetCurrentTransitionProgress() { return Get().GetTransitionProgress(); }
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static float GetCurrentTransitionAlpha() { return Get().GetTransitionAlpha(); }
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static bool LoadSceneByName(const TEString &filepath, int mode = 0)
     {
         return Get().LoadScene(filepath, static_cast<SceneLoadMode>(mode)).HasValue();
     }
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static bool CreateSceneByName(const TEString &name = "Untitled", int mode = 0)
     {
         return Get().CreateNewScene(name, static_cast<SceneLoadMode>(mode)).HasValue();
     }
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TEString GetActiveSceneName()
     {
         auto active = Get().GetActiveScene();
         return active ? active->GetName() : TEString("");
     }
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static size_t GetLoadedCount() { return Get().GetLoadedScenes().Size(); }
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static void TriggerTransition(int type, float duration, const TEString &targetScenePath = "", int targetMode = 0)
     {
         Get().StartTransition(static_cast<SceneTransitionType>(type), duration, targetScenePath,
@@ -160,11 +166,6 @@ public:
     TEFunction<void(SceneTransitionType)> OnTransitionCompleted;
 
 private:
-    SceneManager() = default;
-    ~SceneManager() = default;
-    SceneManager(const SceneManager &) = delete;
-    SceneManager &operator=(const SceneManager &) = delete;
-
     TERef<Scene> m_ActiveScene;
     TEArray<TERef<Scene>> m_LoadedScenes;
     SceneTransition m_CurrentTransition;

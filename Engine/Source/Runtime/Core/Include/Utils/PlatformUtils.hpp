@@ -20,7 +20,13 @@ public:
     static bool IsFileAssociationRegistered(const TEString &extension, const TEString &appPath);
 
     static TEString GetExecutablePath();
+    static TEString GetApplicationDirectory();
     static TEString GetEngineRootDirectory();
+    static bool RevealInExplorer(const TEString &path);
+
+    // Process Telemetry & Local Time
+    static uint64_t GetProcessMemoryBytes();
+    static TEString FormatLocalTimeHMS();
 
     // Process Management
     static bool LaunchProcess(const TEString &executablePath, const TEString &commandLineArgs,

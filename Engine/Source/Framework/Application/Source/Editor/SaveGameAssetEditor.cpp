@@ -1,36 +1,43 @@
 ﻿#include "PreRequisites.h"
-#include "SaveGameAssetEditor.hpp"
-#include "AssetEditorRegistry.hpp"
 #include "DataAsset.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
+#include "Editor/Traits/AssetEditorTraits.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "TimeGUI.hpp"
 
-void SaveGameAssetEditor::PopulateDefaultProperties(DataAsset &asset) const
+static AssetEditorDescriptorComponent BuildSaveGameEditorDesc()
 {
-    if (!asset.GetAllProperties().IsEmpty())
-        return;
+    DataAssetTraitConfig cfg;
+    cfg.AssetType = "SaveGame";
+    cfg.Category = "Data";
+    cfg.Description = "Typed SaveGame data asset";
+    cfg.IconKey = "Assets/Data/SaveGameIcon";
+    cfg.CreateDefaultTemplateFn = [](const TEString &name) -> TEString
+    { return "SaveGame: " + name + "\nType: SaveGame\nPropertyCount: 0\n"; };
+    cfg.PopulateDefaultsFn = [](DataAsset &asset)
+    {
+        if (!asset.GetAllProperties().IsEmpty())
+            return;
 
-    DataPropertyValue playerName = DataPropertyValue::CreateDefaultForType("String", TEContainerKind::Single);
-    playerName.SetStringVal("Player1");
-    asset.SetProperty("PlayerName", playerName);
+        DataPropertyValue playerName = DataPropertyValue::CreateDefaultForType("String", TEContainerKind::Single);
+        playerName.SetStringVal("Player1");
+        asset.SetProperty("PlayerName", playerName);
 
-    DataPropertyValue levelName = DataPropertyValue::CreateDefaultForType("String", TEContainerKind::Single);
-    levelName.SetStringVal("Level_01");
-    asset.SetProperty("LevelName", levelName);
+        DataPropertyValue levelName = DataPropertyValue::CreateDefaultForType("String", TEContainerKind::Single);
+        levelName.SetStringVal("Level_01");
+        asset.SetProperty("LevelName", levelName);
 
-    DataPropertyValue score = DataPropertyValue::CreateDefaultForType("Int", TEContainerKind::Single);
-    score.IntVal = 0;
-    asset.SetProperty("Score", score);
+        DataPropertyValue score = DataPropertyValue::CreateDefaultForType("Int", TEContainerKind::Single);
+        score.IntVal = 0;
+        asset.SetProperty("Score", score);
 
-    DataPropertyValue playTime = DataPropertyValue::CreateDefaultForType("Float", TEContainerKind::Single);
-    playTime.FloatVal = 0.0f;
-    asset.SetProperty("PlayTimeSeconds", playTime);
+        DataPropertyValue playTime = DataPropertyValue::CreateDefaultForType("Float", TEContainerKind::Single);
+        playTime.FloatVal = 0.0f;
+        asset.SetProperty("PlayTimeSeconds", playTime);
+    };
+    cfg.DrawIconFn = [](UIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
+    { UIIconAtlas::Get().DrawIcon(dl, "Assets/Data/SaveGameIcon", min, max); };
+    return DataAssetTrait::BuildDescriptor(cfg);
 }
 
-void SaveGameAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
-{
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    UIIconAtlas::Get().DrawIcon(dl, "Assets/Data/SaveGameIcon", min, max);
-}
-
-TE_REGISTER_ASSET_EDITOR(SaveGameAssetEditor);
+TE_REGISTER_ASSET_EDITOR_EXT(SaveGame, BuildSaveGameEditorDesc)

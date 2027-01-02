@@ -1,0 +1,36 @@
+ParticleFX: SE_LaserCharge
+Space: 0
+BlendMode: 1
+RenderMode: 3
+Shape: 1
+ShapeRadius: 58.0
+ShapeInnerRadius: 36.0
+Duration: 0.0
+Looping: 1
+StartDelay: 0.0
+WarmupTime: 0.0
+TexturePath: Textures/Particles/Core/SoftGlow.teasset
+FlipBookGrid: 1 1
+FlipBookMode: 0
+MaxParticles: 96
+SpawnRate: 0.0
+LifetimeMin: 0.28
+LifetimeMax: 0.42
+SizeStart: 12.0
+SizeEnd: 4.0
+SizeRandom: 0.7 1.3
+Gravity: 0.0 0.0
+InitialVelocity: 0.0 0.0
+VelocitySpread: 8.0
+Drag: 0.8
+ColorStart: 0.35 0.90 1.0 0.95
+ColorEnd: 1.0 1.0 1.0 0.0
+Attractor: 0.0 0.0 820.0 140.0 1.0
+AlphaCurvePath: ../_Shared/Curves/CRV_SoftBell.teasset
+PhysicsMode: 0
+EnableCollision: 0
+EmitCollisionEvents: 0
+---TSCRIPT---
+// Inward-attractor charge energy orbs collapsing toward emitter muzzle
+on_ready() {
+}

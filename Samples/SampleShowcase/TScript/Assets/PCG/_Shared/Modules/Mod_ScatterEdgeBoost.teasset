@@ -1,0 +1,14 @@
+PCGModule: Mod_ScatterEdgeBoost
+Category: Scatter
+Description: Adds corner landmark anchor points at the asset bounds
+---TSCRIPT---
+on_apply() {
+    var mx = GetBoundsMinX() + 18.0;
+    var my = GetBoundsMinY() + 18.0;
+    var xx = GetBoundsMaxX() - 18.0;
+    var xy = GetBoundsMaxY() - 18.0;
+    AddPoint(mx, my, 1.25, 0.0, "CornerMarker");
+    AddPoint(xx, my, 1.25, 0.0, "CornerMarker");
+    AddPoint(mx, xy, 1.25, 0.0, "CornerMarker");
+    AddPoint(xx, xy, 1.25, 0.0, "CornerMarker");
+}

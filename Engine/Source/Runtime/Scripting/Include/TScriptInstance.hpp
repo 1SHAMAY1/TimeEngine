@@ -7,6 +7,7 @@ using AssetHandle = uint64_t;
 
 // Forward declaration
 class Scene;
+class TScriptAsset;
 
 struct TE_API TScriptInstance
 {
@@ -15,6 +16,7 @@ struct TE_API TScriptInstance
     bool Enabled = true;
 
     void Init(uint64_t entityID, TERef<Scene> scene);
+    void LoadFromAsset(const TScriptAsset &asset);
     void BindObject(void *instance, const TEString &className) { Interpreter.BindObject(instance, className); }
     void DispatchReady();
     void DispatchUpdate(float dt);

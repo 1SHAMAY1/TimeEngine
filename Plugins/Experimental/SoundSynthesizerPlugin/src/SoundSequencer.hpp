@@ -9,6 +9,7 @@ public:
     SoundParamContainer Params;
 
     static int32 NoteNameToMidi(const TEString &noteName);
+    static TEString MidiToNoteName(int32 midiNote);
     static float32 MidiToFreq(int32 midiNote);
     static float32 NoteNameToFreq(const TEString &noteName);
     static float32 BeatsToSeconds(float32 beats, float32 bpm);
@@ -31,4 +32,5 @@ public:
 private:
     SynthScalabilityProfile m_Profile;
     TEArray<SoundSynthEngine> m_TrackSynths;
+    TEString m_SourceDirectory;
 };

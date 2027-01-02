@@ -18,7 +18,8 @@ void MetalVertexArray::Unbind() const
 
 void MetalVertexArray::AddVertexBuffer(const TERef<VertexBuffer> &vertexBuffer)
 {
-    m_VertexBuffer = vertexBuffer;
+    if (vertexBuffer)
+        m_VertexBuffers.Add(vertexBuffer);
 }
 
 void MetalVertexArray::SetIndexBuffer(const TERef<IndexBuffer> &indexBuffer)

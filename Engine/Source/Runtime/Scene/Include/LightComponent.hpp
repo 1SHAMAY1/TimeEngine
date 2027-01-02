@@ -1,10 +1,10 @@
 #pragma once
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 #include "Renderer2D.hpp"
 #include "TEColor.hpp"
 #include "MathUtils.hpp"
 
+TE_ENUM()
 enum class TELightType
 {
     Point = 0,
@@ -12,41 +12,37 @@ enum class TELightType
     Line = 2
 };
 
-TE_CLASS(Component, DisplayName = "Light Component")
-class TE_API LightComponent : public TComponent
+TE_CLASS(Component, DisplayName = "Light Component", Category = "Lights")
+class TE_API LightComponent
 {
 public:
     GENERATED_BODY(LightComponent)
 
-    TE_PROPERTY(float, Intensity, "Intensity", 1.0f)
-    TE_PROPERTY(TEColor, Color, "Color", TEColor::White())
-    TE_PROPERTY(float, Radius, "Radius", 5.0f)
-    TE_PROPERTY(float, InnerAngle, "Inner Angle", 15.0f)
-    TE_PROPERTY(float, OuterAngle, "Outer Angle", 30.0f)
-    TE_PROPERTY(TEVector2, Direction, "Direction", TEVector2(0.0f, -1.0f))
-    TE_PROPERTY(TEVector2, LineOffset, "Line Offset", TEVector2(0.0f, 2.0f))
-    TE_PROPERTY(float, Width, "Width", 0.5f)
-    TE_PROPERTY(float, FalloffExponent, "Falloff Exponent", 2.0f)
+    TE_PROPERTY(DisplayName = "Intensity")
+    float Intensity = 1.0f;
+    TE_PROPERTY(DisplayName = "Color")
+    TEColor Color = TEColor::White();
+    TE_PROPERTY(DisplayName = "Radius")
+    float Radius = 5.0f;
+    TE_PROPERTY(DisplayName = "Inner Angle")
+    float InnerAngle = 15.0f;
+    TE_PROPERTY(DisplayName = "Outer Angle")
+    float OuterAngle = 30.0f;
+    TE_PROPERTY(DisplayName = "Direction")
+    TEVector2 Direction = TEVector2(0.0f, -1.0f);
+    TE_PROPERTY(DisplayName = "Line Offset")
+    TEVector2 LineOffset = TEVector2(0.0f, 2.0f);
+    TE_PROPERTY(DisplayName = "Width")
+    float Width = 0.5f;
+    TE_PROPERTY(DisplayName = "Falloff Exponent")
+    float FalloffExponent = 2.0f;
 
     TELightType Type = TELightType::Point;
 
     LightComponent() = default;
-    virtual ~LightComponent() = default;
+    ~LightComponent() = default;
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
-
-    virtual void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
-                          const TERef<class Material> &material) const override
-    {
-        if (renderer)
-        {
-            TEVector2 pos = {worldModel.m[3][0], worldModel.m[3][1]};
-            float rot = Atan2(worldModel.m[0][1], worldModel.m[0][0]);
-            renderer->DrawLight(*this, pos, rot);
-        }
-    }
-
-    bool ContainsPoint(const TEMatrix4 &worldModel, const TEVector2 &point) const override
+    bool ContainsPoint(const TEMatrix4 &worldModel, const TEVector2 &point) const
     {
         TEVector2 pos = {worldModel.m[3][0], worldModel.m[3][1]};
         float clickRadius = 0.5f;
@@ -54,27 +50,3 @@ public:
         return (dx * dx + dy * dy) <= clickRadius * clickRadius;
     }
 };
-
-#ifdef TE_EDITOR
-TE_REGISTER_ENUM(TELightType, {"Point", TELightType::Point}, {"Spot", TELightType::Spot}, {"Line", TELightType::Line})
-
-// Entity presets registered here - no need to touch EditorLayer.cpp for new light types
-TE_REGISTER_PRESET(PointLight, "Point Light", "Lights",
-                   ([](EntityID id, EntityManager *em) { em->AddComponent<LightComponent>(id); }))
-TE_REGISTER_PRESET(SpotLight, "Spot Light", "Lights",
-                   (
-                       [](EntityID id, EntityManager *em)
-                       {
-                           auto *l = em->AddComponent<LightComponent>(id);
-                           if (l)
-                               l->Type = TELightType::Spot;
-                       }))
-TE_REGISTER_PRESET(LineLight, "Line Light", "Lights",
-                   (
-                       [](EntityID id, EntityManager *em)
-                       {
-                           auto *l = em->AddComponent<LightComponent>(id);
-                           if (l)
-                               l->Type = TELightType::Line;
-                       }))
-#endif

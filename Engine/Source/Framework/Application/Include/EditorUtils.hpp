@@ -1,5 +1,5 @@
 #pragma once
-#include "Asset.hpp"
+#include "AssetWorld.hpp"
 #include "DataAsset.hpp"
 #include "Reflection/TEReflection.hpp"
 #include "PreRequisites.h"
@@ -8,7 +8,7 @@
 #include "TimeGUI.hpp"
 
 class EditorLayer;
-class IEditorPanel;
+struct EditorPanelComponent;
 class Scene;
 
 // ==========================================
@@ -21,12 +21,12 @@ class Scene;
 class TE_API EditorUtils : public TFunctionLibrary
 {
 public:
-    inline static const TEString StaticClassName = "EditorUtils";
+    inline static const TEStringView StaticClassName = "EditorUtils";
 
     // -- Panel helpers ------------------------------------------------
 
-    /// Finds a panel by its ID string. Returns nullptr if not found.
-    static TERef<IEditorPanel> FindPanel(TERef<EditorLayer> editor, const TEString &id);
+    /// Finds a panel descriptor in EditorWorld by its ID string. Returns nullptr if not found.
+    static EditorPanelComponent *FindPanel(TERef<EditorLayer> editor, const TEString &id);
 
     /// Toggles panel visibility by ID.
     static void TogglePanel(TERef<EditorLayer> editor, const TEString &id);
@@ -48,8 +48,12 @@ public:
     /// Draws a color-coded badge label (small, rounded, filled).
     static void DrawBadge(const TEString &label, float r, float g, float b, float a = 1.0f);
 
-    /// Begins a collapsible card-style group with a header. Returns true if expanded.
-    static bool BeginCard(const char *id, const char *header, bool autoResizeY = true);
+    /// Begins a framed glass card-style group with optional header and hover description tooltip.
+    static bool BeginCard(const char *id, const char *header, bool autoResizeY = true,
+                          const char *description = nullptr);
+
+    /// Draws a clean reusable section header with optional hover description tooltip.
+    static void SectionHeader(const char *title, const char *description = nullptr);
 
     /// Ends a card group opened with BeginCard.
     static void EndCard();
@@ -66,11 +70,13 @@ public:
     static bool WarningButton(const TEString &label, const TEVector2 &size = {0.0f, 0.0f});
     static bool ButtonWithIcon(const TEString &label, const TEString &iconKey,
                                const TEVector4 &tint = {0.0f, 0.0f, 0.0f, 0.0f}, const TEVector2 &size = {0.0f, 0.0f},
-                               unsigned int iconTint = 0xFFFFFFFF);
+                               const TEColor &iconTint = TEColor::White());
     static bool SuccessIconButton(const TEString &label, const TEString &iconKey, const TEVector2 &size = {0.0f, 0.0f});
     static bool DangerIconButton(const TEString &label, const TEString &iconKey, const TEVector2 &size = {0.0f, 0.0f});
     static bool PrimaryIconButton(const TEString &label, const TEString &iconKey, const TEVector2 &size = {0.0f, 0.0f});
     static bool WarningIconButton(const TEString &label, const TEString &iconKey, const TEVector2 &size = {0.0f, 0.0f});
+    /// Draws a combo/list item button with a tinted UI/RightArrowIcon prefix when selected (zero ASCII arrows).
+    static bool SelectableArrowItem(const TEString &label, bool selected);
 
     /// Draws a procedural engine-style save/floppy icon into a draw list at the specified rectangle.
     static void DrawSaveIcon(const TEVector2 &min, const TEVector2 &max, bool isDirty = false,
@@ -107,46 +113,48 @@ public:
     // -- Viewport Grid & Vector UI Drawing Helpers ---------------------
 
     /// Draws an infinite procedural 2D grid in world-space onto the Viewport's drawlist
-    static void DrawInfinite2DGrid(TimeGUIDrawList &dl, const TEVector2 &viewportMin, const TEVector2 &viewportSize,
-                                   const TEVector2 &cameraPos, float zoom, float primaryGridStep = 100.0f,
-                                   float subGridDivisions = 10.0f);
+    static void DrawInfinite2DGrid(const TimeGUIDrawList &dl, const TEVector2 &viewportMin,
+                                   const TEVector2 &viewportSize, const TEVector2 &cameraPos, float zoom,
+                                   float primaryGridStep = 100.0f, float subGridDivisions = 10.0f);
 
     /// Draws world-space transform vector handles (Translate arrows, Rotate ring, Scale box)
-    static void DrawTransformGizmo(TimeGUIDrawList &dl, const TEVector2 &screenPos, int gizmoType,
+    static void DrawTransformGizmo(const TimeGUIDrawList &dl, const TEVector2 &screenPos, int gizmoType,
                                    bool isHovered = false, bool isDragging = false);
 
     /// Draws an alternating high-contrast black/white dotted line
-    static void DrawDottedLine(TimeGUIDrawList &dl, const TEVector2 &p1, const TEVector2 &p2,
-                               unsigned int colA = 0xFFFFFFFF, unsigned int colB = 0xFF000000,
+    static void DrawDottedLine(const TimeGUIDrawList &dl, const TEVector2 &p1, const TEVector2 &p2,
+                               const TEColor &colA = TEColor::White(), const TEColor &colB = TEColor::Black(),
                                float segmentLength = 6.0f, float thickness = 1.5f);
 
     /// Draws a circular protractor overlay for interactive rotation
-    static void DrawProtractorGizmo(TimeGUIDrawList &dl, const TEVector2 &center, float radius, float startAngleDeg,
-                                    float currentAngleDeg, float snapStepDeg);
+    static void DrawProtractorGizmo(const TimeGUIDrawList &dl, const TEVector2 &center, float radius,
+                                    float startAngleDeg, float currentAngleDeg, float snapStepDeg);
 
     /// Draws a floating delta / measurement badge in the viewport
-    static void DrawDeltaBadge(TimeGUIDrawList &dl, const TEVector2 &screenPos, const TEString &text);
+    static void DrawDeltaBadge(const TimeGUIDrawList &dl, const TEVector2 &screenPos, const TEString &text);
 
     /// Vector Icon Drawing Helpers for UI Toolbars and Overlays
-    static void DrawVerticalEllipsisIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
-    static void DrawPlayIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
-    static void DrawPauseIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
-    static void DrawStopIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
-    static void DrawRewindIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
-    static void DrawRestartIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
-    static void DrawStandaloneIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
-    static void DrawPackageIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
-    static void DrawSelectIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
-    static void DrawTranslateIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
-    static void DrawRotateIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
-    static void DrawScaleIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
-    static void DrawAddIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
-    static void DrawCrossIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
-    static void DrawChevronLeftIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
-    static void DrawChevronRightIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
-    static void DrawVCSIcon(TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
-    static void DrawVCSIcon(TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max, bool isModified = false,
-                            bool isSyncing = false, unsigned int tintColor = 0xFFFFFFFF);
+    static void DrawVerticalEllipsisIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size,
+                                         unsigned int color);
+    static void DrawPlayIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawPauseIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawStopIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawRewindIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawRestartIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawStandaloneIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawPackageIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawSelectIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawTranslateIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawRotateIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawScaleIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawAddIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawCrossIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawChevronLeftIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawChevronRightIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size,
+                                     unsigned int color);
+    static void DrawVCSIcon(const TimeGUIDrawList &dl, const TEVector2 &center, float size, unsigned int color);
+    static void DrawVCSIcon(const TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max,
+                            bool isModified = false, bool isSyncing = false, unsigned int tintColor = 0xFFFFFFFF);
     static bool DrawNavIconButton(const char *strID, bool isForward, bool enabled,
                                   const TEVector2 &btnSize = TEVector2(24.0f, 24.0f));
 
@@ -172,7 +180,11 @@ public:
     // -- Unified Reflection Type Picker (Primitives, Enums, Structs, Assets, Classes) --
     static TEColor GetTypeColor(const TEString &typeName);
     static bool DrawTypePicker(const TEString &id, TEString &inOutTypeName, TEContainerKind *inOutContainer = nullptr,
-                               uint32_t filterFlags = TETypeFilter_All, TEString *inOutKeyTypeName = nullptr);
+                               uint32_t filterFlags = TETypeFilter_All, TEString *inOutKeyTypeName = nullptr,
+                               float comboWidth = 0.0f);
+    static bool DrawTypePicker(const TEString &id, TEString &inOutTypeName, TEContainerKind *inOutContainer,
+                               const TETypePickerFilter &filter, TEString *inOutKeyTypeName = nullptr,
+                               float comboWidth = 0.0f);
 
     // -- Unified Asset Picker Dropdown with Search, Clear & Drag-and-Drop Slot ----------
     static bool DrawAssetPicker(const TEString &label, AssetHandle &handle, const TEString &expectedAssetType,
@@ -182,6 +194,15 @@ public:
 
     // -- Unified Dynamic Property Value Editor (Primitive / Enum / Struct / Asset / ClassRef / Array) --
     static bool DrawPropertyValueEditor(const TEString &label, DataPropertyValue &value, bool *outDirty = nullptr);
+
+    // -- Organized Reflection Specifier Editors (ONLY for declaration containers, never CDO/Inspector) --
+    static bool DrawPropertySpecEditor(const TEString &id, TEPropertySpec &spec,
+                                       TEMemberModifiers modifiers = TEMemberModifiers::Public(),
+                                       const TEArray<TEString> *conditionCandidates = nullptr,
+                                       const TEArray<TEString> *onRepCandidates = nullptr,
+                                       const TEString &typeName = "");
+    static bool DrawFunctionSpecEditor(const TEString &id, TEFunctionSpec &spec,
+                                       TEMemberModifiers modifiers = TEMemberModifiers::Public());
 
     template <typename T, typename... Args> static TERef<T> CreateEditorResource(Args &&...args)
     {

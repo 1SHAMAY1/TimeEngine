@@ -1,0 +1,9 @@
+﻿Texture2D: TEX_Frame_HoloSciFi
+ImagePath: TEX_Frame_HoloSciFi.png
+Width: 0
+Height: 0
+Channels: 0
+FilterMode: Linear
+WrapMode: ClampToEdge
+GenerateMipmaps: false
+PremultipliedAlpha: false

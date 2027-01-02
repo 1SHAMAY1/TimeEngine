@@ -1,158 +1,119 @@
 #pragma once
 
 #include "PreRequisites.h"
-#include "Scene.hpp"
+#include "AI/StateTreeNodes.hpp"
 #include "GameplayUtils.hpp"
 #include "MathUtils.hpp"
 #include "EngineTypes/TEString.hpp"
 
-#if defined(TE_HAS_PLUGIN_GAMEPLAYTAGPLUGIN) || defined(TE_PLUGIN_GAMEPLAYTAGPLUGIN)
-#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTag.hpp"
-#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagComponent.hpp"
-#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagContainer.hpp"
-#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagManager.hpp"
-#endif
-
-enum class StateTaskStatus
-{
-    Running,
-    Succeeded,
-    Failed
-};
-
-class TE_API IStateTask
-{
-public:
-    virtual ~IStateTask() = default;
-
-    virtual void EnterState(Entity agent) {}
-    virtual StateTaskStatus TickState(Entity agent, float dt) = 0;
-    virtual void ExitState(Entity agent) {}
-    virtual TEString GetTaskType() const = 0;
-    virtual TERef<IStateTask> Clone() const = 0;
-};
+// Pure reflected POD task parameter structs (zero virtuals, zero IStateTask hierarchy).
+// All built-in tasks self-register into StateTreeNodeRegistry in StateTreeTasks.cpp;
+// game C++ modules and plugins register additional tasks via TE_REGISTER_STATETREE_TASK
+// or StateTreeNodeRegistry::RegisterTask without modifying engine code.
 
 // 1. Move to position task (via NavigationAgent2DComponent)
-class TE_API STMoveToPositionTask : public IStateTask
+TE_STRUCT()
+struct TE_API STMoveToPositionTask
 {
-public:
-    TEVector2 TargetPosition = {0.0f, 0.0f};
-    bool bPatrolMode = false;
+    GENERATED_BODY(STMoveToPositionTask)
 
-    virtual void EnterState(Entity agent) override;
-    virtual StateTaskStatus TickState(Entity agent, float dt) override;
-    virtual void ExitState(Entity agent) override;
-    virtual TEString GetTaskType() const override { return "STMoveToPositionTask"; }
-    virtual TERef<IStateTask> Clone() const override { return CreateRef<STMoveToPositionTask>(*this); }
+    TE_PROPERTY(DisplayName = "Target Position")
+    TEVector2 TargetPosition = {0.0f, 0.0f};
+
+    TE_PROPERTY(DisplayName = "Patrol Mode")
+    bool bPatrolMode = false;
 };
 
 // 2. Move to entity task
-class TE_API STMoveToEntityTask : public IStateTask
+TE_STRUCT()
+struct TE_API STMoveToEntityTask
 {
-public:
-    uint64_t TargetEntityID = 0;
-    TEString TargetEntityName = "";
+    GENERATED_BODY(STMoveToEntityTask)
 
-    virtual void EnterState(Entity agent) override;
-    virtual StateTaskStatus TickState(Entity agent, float dt) override;
-    virtual void ExitState(Entity agent) override;
-    virtual TEString GetTaskType() const override { return "STMoveToEntityTask"; }
-    virtual TERef<IStateTask> Clone() const override { return CreateRef<STMoveToEntityTask>(*this); }
+    TE_PROPERTY(DisplayName = "Target Entity ID")
+    uint64_t TargetEntityID = 0;
+
+    TE_PROPERTY(DisplayName = "Target Entity Name")
+    TEString TargetEntityName = "";
 };
 
 // 3. Play animation task
-class TE_API STPlayAnimationTask : public IStateTask
+TE_STRUCT()
+struct TE_API STPlayAnimationTask
 {
-public:
-    TEString ClipName = "idle";
+    GENERATED_BODY(STPlayAnimationTask)
 
-    virtual void EnterState(Entity agent) override;
-    virtual StateTaskStatus TickState(Entity agent, float dt) override;
-    virtual void ExitState(Entity agent) override;
-    virtual TEString GetTaskType() const override { return "STPlayAnimationTask"; }
-    virtual TERef<IStateTask> Clone() const override { return CreateRef<STPlayAnimationTask>(*this); }
+    TE_PROPERTY(DisplayName = "Clip Name")
+    TEString ClipName = "idle";
 };
 
 // 4. Wait task
-class TE_API STWaitTask : public IStateTask
+TE_STRUCT()
+struct TE_API STWaitTask
 {
-public:
-    float Duration = 1.0f;
-    float Elapsed = 0.0f;
+    GENERATED_BODY(STWaitTask)
 
-    virtual void EnterState(Entity agent) override;
-    virtual StateTaskStatus TickState(Entity agent, float dt) override;
-    virtual void ExitState(Entity agent) override;
-    virtual TEString GetTaskType() const override { return "STWaitTask"; }
-    virtual TERef<IStateTask> Clone() const override { return CreateRef<STWaitTask>(*this); }
+    TE_PROPERTY(DisplayName = "Duration", ClampMin = 0.0)
+    float Duration = 1.0f;
+
+    float Elapsed = 0.0f;
 };
 
 // 5. Look at task
-class TE_API STLookAtTask : public IStateTask
+TE_STRUCT()
+struct TE_API STLookAtTask
 {
-public:
-    uint64_t TargetEntityID = 0;
+    GENERATED_BODY(STLookAtTask)
 
-    virtual void EnterState(Entity agent) override;
-    virtual StateTaskStatus TickState(Entity agent, float dt) override;
-    virtual void ExitState(Entity agent) override;
-    virtual TEString GetTaskType() const override { return "STLookAtTask"; }
-    virtual TERef<IStateTask> Clone() const override { return CreateRef<STLookAtTask>(*this); }
+    TE_PROPERTY(DisplayName = "Target Entity ID")
+    uint64_t TargetEntityID = 0;
 };
 
 // 6. Play sound task
-class TE_API STPlaySoundTask : public IStateTask
+TE_STRUCT()
+struct TE_API STPlaySoundTask
 {
-public:
-    TEString SoundClip = "";
+    GENERATED_BODY(STPlaySoundTask)
 
-    virtual void EnterState(Entity agent) override;
-    virtual StateTaskStatus TickState(Entity agent, float dt) override;
-    virtual void ExitState(Entity agent) override;
-    virtual TEString GetTaskType() const override { return "STPlaySoundTask"; }
-    virtual TERef<IStateTask> Clone() const override { return CreateRef<STPlaySoundTask>(*this); }
+    TE_PROPERTY(DisplayName = "Sound Clip")
+    TEString SoundClip = "";
 };
 
 // 7. Execute TScript task
-class TE_API STExecuteTScriptTask : public IStateTask
+TE_STRUCT()
+struct TE_API STExecuteTScriptTask
 {
-public:
-    TEString ScriptPath = "";
-    TEString FunctionName = "tick_task";
+    GENERATED_BODY(STExecuteTScriptTask)
 
-    virtual void EnterState(Entity agent) override;
-    virtual StateTaskStatus TickState(Entity agent, float dt) override;
-    virtual void ExitState(Entity agent) override;
-    virtual TEString GetTaskType() const override { return "STExecuteTScriptTask"; }
-    virtual TERef<IStateTask> Clone() const override { return CreateRef<STExecuteTScriptTask>(*this); }
+    TE_PROPERTY(DisplayName = "Script Path")
+    TEString ScriptPath = "";
+
+    TE_PROPERTY(DisplayName = "Function Name")
+    TEString FunctionName = "tick_task";
 };
 
-// 8. Set tag task (Direct PPB guarded)
-class TE_API STSetTagTask : public IStateTask
+// 8. Set tag task
+TE_STRUCT()
+struct TE_API STSetTagTask
 {
-public:
-    TEString AddTag = "";
-    TEString RemoveTag = "";
+    GENERATED_BODY(STSetTagTask)
 
-    virtual void EnterState(Entity agent) override;
-    virtual StateTaskStatus TickState(Entity agent, float dt) override;
-    virtual void ExitState(Entity agent) override;
-    virtual TEString GetTaskType() const override { return "STSetTagTask"; }
-    virtual TERef<IStateTask> Clone() const override { return CreateRef<STSetTagTask>(*this); }
+    TE_PROPERTY(DisplayName = "Add Tag")
+    TEString AddTag = "";
+
+    TE_PROPERTY(DisplayName = "Remove Tag")
+    TEString RemoveTag = "";
 };
 
 // 9. Debug print log task
-class TE_API STDebugLogTask : public IStateTask
+TE_STRUCT()
+struct TE_API STDebugLogTask
 {
-public:
-    TEString Message = "StateTree Debug Log";
+    GENERATED_BODY(STDebugLogTask)
 
-    virtual void EnterState(Entity agent) override;
-    virtual StateTaskStatus TickState(Entity agent, float dt) override;
-    virtual void ExitState(Entity agent) override;
-    virtual TEString GetTaskType() const override { return "STDebugLogTask"; }
-    virtual TERef<IStateTask> Clone() const override { return CreateRef<STDebugLogTask>(*this); }
+    TE_PROPERTY(DisplayName = "Message")
+    TEString Message = "StateTree Debug Log";
 };
 
 TE_API TEArray<TEString> GetRegisteredStateTaskTypes();
-TE_API TERef<IStateTask> CreateStateTaskByType(const TEString &typeName);
+TE_API StateTreeTaskInstance CreateStateTaskByType(const TEString &typeName);

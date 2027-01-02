@@ -1,0 +1,68 @@
+ParticleFX: SE_FireSmoke
+Space: 0
+BlendMode: 0
+RenderMode: 3
+Shape: 1
+ShapeRadius: 12.0
+ShapeInnerRadius: 0.0
+ShapeBoxExtents: 12.0 6.0
+ShapeLineLength: 20.0
+ConeAngleDeg: 18.0
+Duration: 0.0
+Looping: 1
+StartDelay: 0.0
+VortexStrength: 0.0
+VortexRadialPull: 0.0
+FunnelSlope: 0.0
+FunnelBaseRadius: 8.0
+FunnelExponent: 1.0
+CoherentHelix: 0
+ConeTaper: -0.8
+HorizontalDrag: 0.35
+InwardPull: 0.0
+TurbulenceStrength: 18.0
+TurbulenceFreq: 1.6
+StreakLength: 0.05
+AlignToVelocity: 0
+StretchBySpeed: 0.0
+WarmupTime: 0.0
+TrailLength: 0
+TrailRecordInterval: 0.025
+TexturePath: Textures/Particles/FlipBooks/TEX_SmokeBurst_4x4.teasset
+UVPanSpeed: 0.0 0.0
+FlipBookGrid: 4 4
+FlipBookMode: 2
+FlipBookFPS: 12.0
+MaxParticles: 96
+SpawnRate: 0.0
+LifetimeMin: 1.4
+LifetimeMax: 2.4
+SizeStart: 28.0
+SizeEnd: 68.0
+SizeRandom: 0.78 1.25
+SpeedScale: 0.8 1.25
+RotationStartDeg: 0.0 360.0
+AngularVelocityDeg: -22.0 22.0
+ColorVariation: 0.05
+Gravity: 18.0 16.0
+InitialVelocity: 8.0 46.0
+VelocitySpread: 14.0
+Drag: 0.45
+ColorStart: 0.28 0.24 0.22 0.20
+ColorEnd: 0.16 0.15 0.15 0.0
+SizeCurvePath: ../_Shared/Curves/CRV_SmokeExpand.teasset
+AlphaCurvePath: ../_Shared/Curves/CRV_SoftBell.teasset
+ParamCollection: ../_Shared/ParamCollections/PC_GlobalWind.teasset
+Module: ../_Shared/Modules/MOD_WindSway.teasset
+PhysicsMode: 0
+EnableCollision: 0
+CollisionFloorY: -100.0
+Restitution: 0.2
+ParticleCollisionRadius: 4.0
+ParticleMass: 0.5
+ParticleFriction: 0.2
+EmitCollisionEvents: 0
+---TSCRIPT---
+// Sparse translucent rising smoke wisps spawned well above the flame tip
+on_ready() {
+}

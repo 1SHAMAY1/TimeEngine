@@ -1,8 +1,18 @@
 #include "Renderer/Metal/MetalFramebuffer.hpp"
+#include "RHIDeferredDestroyQueue.hpp"
 #include "Log.h"
 
 #ifdef TE_SUPPORT_METAL
 #import <Metal/Metal.h>
+
+static void ReleaseMetalFramebufferTexDeferred(uint64_t handle, uint64_t /*aux*/)
+{
+    if (handle != 0u)
+    {
+        id<MTLTexture> tex = (__bridge_transfer id<MTLTexture>)reinterpret_cast<void *>(static_cast<uintptr_t>(handle));
+        tex = nil;
+    }
+}
 #endif
 
 MetalFramebuffer::MetalFramebuffer(const FramebufferSpecification &spec)
@@ -16,14 +26,14 @@ MetalFramebuffer::~MetalFramebuffer()
 #ifdef TE_SUPPORT_METAL
     if (m_ColorTexture)
     {
-        id<MTLTexture> tex = (__bridge_transfer id<MTLTexture>)m_ColorTexture;
-        tex = nil;
+        RHIDeferredDestroyQueue::Enqueue(ReleaseMetalFramebufferTexDeferred,
+                                         static_cast<uint64_t>(reinterpret_cast<uintptr_t>(m_ColorTexture)));
         m_ColorTexture = nullptr;
     }
     if (m_DepthTexture)
     {
-        id<MTLTexture> tex = (__bridge_transfer id<MTLTexture>)m_DepthTexture;
-        tex = nil;
+        RHIDeferredDestroyQueue::Enqueue(ReleaseMetalFramebufferTexDeferred,
+                                         static_cast<uint64_t>(reinterpret_cast<uintptr_t>(m_DepthTexture)));
         m_DepthTexture = nullptr;
     }
 #endif
@@ -34,14 +44,14 @@ void MetalFramebuffer::Invalidate()
 #ifdef TE_SUPPORT_METAL
     if (m_ColorTexture)
     {
-        id<MTLTexture> tex = (__bridge_transfer id<MTLTexture>)m_ColorTexture;
-        tex = nil;
+        RHIDeferredDestroyQueue::Enqueue(ReleaseMetalFramebufferTexDeferred,
+                                         static_cast<uint64_t>(reinterpret_cast<uintptr_t>(m_ColorTexture)));
         m_ColorTexture = nullptr;
     }
     if (m_DepthTexture)
     {
-        id<MTLTexture> tex = (__bridge_transfer id<MTLTexture>)m_DepthTexture;
-        tex = nil;
+        RHIDeferredDestroyQueue::Enqueue(ReleaseMetalFramebufferTexDeferred,
+                                         static_cast<uint64_t>(reinterpret_cast<uintptr_t>(m_DepthTexture)));
         m_DepthTexture = nullptr;
     }
 

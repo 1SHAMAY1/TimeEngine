@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "SoundParamContainer.hpp"
+#include "DataAsset.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include <cstdlib>
 
@@ -161,45 +162,83 @@ float32 SoundParamContainer::EvaluateBinding(const SoundParamBinding &binding) c
 
 bool SoundParamCollection::SaveToFile(const TEString &filePath) const
 {
-    TEString out = "SoundParamCollection: " + Name + "\n";
+    DataAsset dataAsset(Name, "SoundParamCollection");
+    TEString extras;
     for (size_t i = 0; i < Params.GetEntries().Size(); ++i)
     {
         const SoundParamEntry &e = Params.GetEntries()[i];
-        if (e.Type == ESoundParamType::Trigger)
+        switch (e.Type)
         {
-            out += "Trigger: " + e.Name + "\n";
-        }
-        else if (e.Type == ESoundParamType::Float)
-        {
-            out += "Param: " + e.Name + " | Float | " + TEString::FromFloat(e.FloatValue) + "\n";
-        }
-        else if (e.Type == ESoundParamType::Int)
-        {
-            out += "Param: " + e.Name + " | Int | " + TEString::FromInt(e.IntValue) + "\n";
-        }
-        else if (e.Type == ESoundParamType::Bool)
-        {
-            out += "Param: " + e.Name + " | Bool | " + (e.BoolValue ? TEString("true") : TEString("false")) + "\n";
-        }
-        else if (e.Type == ESoundParamType::String)
-        {
-            out += "Param: " + e.Name + " | String | " + e.StringValue + "\n";
+        case ESoundParamType::Trigger:
+            extras += "Trigger: " + e.Name + "\n";
+            break;
+        case ESoundParamType::Float:
+            dataAsset.SetFloat(e.Name, e.FloatValue);
+            break;
+        case ESoundParamType::Int:
+            dataAsset.SetInt(e.Name, e.IntValue);
+            break;
+        case ESoundParamType::Bool:
+            dataAsset.SetBool(e.Name, e.BoolValue);
+            break;
+        case ESoundParamType::String:
+            dataAsset.SetString(e.Name, e.StringValue);
+            break;
         }
     }
     for (size_t i = 0; i < Params.GetBindings().Size(); ++i)
     {
         const SoundParamBinding &b = Params.GetBindings()[i];
-        out += "Bind: " + b.SourceParam + " | " + b.TargetPath + " | " + TEString::FromFloat(b.OutMin) + " | " +
-               TEString::FromFloat(b.OutMax) + "\n";
+        extras += "Bind: " + b.SourceParam + " | " + b.TargetPath + " | " + TEString::FromFloat(b.OutMin) + " | " +
+                  TEString::FromFloat(b.OutMax) + "\n";
     }
-    return TEFileSystem::WriteAllText(filePath, out);
+    if (!dataAsset.SaveToFile(filePath))
+        return false;
+    if (!extras.IsEmpty())
+    {
+        const TEString content = TEFileSystem::ReadAllText(filePath) + extras;
+        return TEFileSystem::WriteAllText(filePath, content);
+    }
+    return true;
 }
 
 bool SoundParamCollection::LoadFromFile(const TEString &filePath)
 {
-    if (!TEFileSystem::Exists(filePath))
+    DataAsset dataAsset;
+    if (!dataAsset.LoadFromFile(filePath))
         return false;
+
     Params.Clear();
+    if (!dataAsset.GetName().IsEmpty())
+        Name = dataAsset.GetName();
+
+    for (const auto &[key, val] : dataAsset.GetAllProperties())
+    {
+        switch (val.Type)
+        {
+        case EDataPropertyType::Float:
+            Params.SetFloat(key, val.FloatVal);
+            break;
+        case EDataPropertyType::Double:
+            Params.SetFloat(key, static_cast<float32>(val.DoubleVal));
+            break;
+        case EDataPropertyType::Int:
+            Params.SetInt(key, val.IntVal);
+            break;
+        case EDataPropertyType::Int64:
+            Params.SetInt(key, static_cast<int32>(val.Int64Val));
+            break;
+        case EDataPropertyType::Bool:
+            Params.SetBool(key, val.BoolVal);
+            break;
+        case EDataPropertyType::String:
+            Params.SetString(key, val.GetStringVal());
+            break;
+        default:
+            break;
+        }
+    }
+
     TEFileSystem::ForEachLine(filePath,
                               [&](const TEString &rawLine) -> bool
                               {
@@ -212,29 +251,9 @@ bool SoundParamCollection::LoadFromFile(const TEString &filePath)
                                   TEString key = TrimLocal(line.Substr(0, colon));
                                   TEString val = TrimLocal(line.Substr(colon + 1));
 
-                                  if (key == "SoundParamCollection")
-                                  {
-                                      Name = val;
-                                  }
-                                  else if (key == "Trigger")
+                                  if (key == "Trigger")
                                   {
                                       Params.RegisterTrigger(val);
-                                  }
-                                  else if (key == "Param")
-                                  {
-                                      TEArray<TEString> parts = SplitByPipe(val);
-                                      if (parts.Size() >= 3)
-                                      {
-                                          ESoundParamType type = StringToSoundParamType(parts[1]);
-                                          if (type == ESoundParamType::Float)
-                                              Params.SetFloat(parts[0], static_cast<float32>(atof(parts[2].c_str())));
-                                          else if (type == ESoundParamType::Int)
-                                              Params.SetInt(parts[0], atoi(parts[2].c_str()));
-                                          else if (type == ESoundParamType::Bool)
-                                              Params.SetBool(parts[0], parts[2] == "true" || parts[2] == "1");
-                                          else if (type == ESoundParamType::String)
-                                              Params.SetString(parts[0], parts[2]);
-                                      }
                                   }
                                   else if (key == "Bind")
                                   {

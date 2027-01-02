@@ -1,12 +1,12 @@
 #include "PreRequisites.h"
 #include "PlayerAsset.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "CapsuleColliderComponent.hpp"
 #include "Log.h"
 #include "PlayerMovementComponent2D.hpp"
 #include "SpriteComponent.hpp"
 #include "Utils/TEFileSystem.hpp"
-
-TE_REGISTER_ASSET(PlayerAsset)
 
 PlayerAsset::PlayerAsset() { EnsureDefaultComponents(); }
 
@@ -31,8 +31,6 @@ bool PlayerAsset::LoadFromFile(const TEString &path)
     if (!TEFileSystem::Exists(path))
         return false;
 
-    m_AssetPath = path;
-    m_Handle = AssetRegistry::RegisterPath(path);
     m_Name = path.GetStem();
 
     bool inSource = false;
@@ -171,22 +169,79 @@ bool PlayerAsset::SaveToFile(const TEString &path)
             content += "---BeginECS---\n" + ecsText + "---EndECS---\n";
     }
 
-    m_AssetPath = path;
     return TEFileSystem::WriteAllText(path, content);
 }
 
-void PlayerAsset::OnContentBrowserCreate(const TEString &path)
+void PlayerAsset::CreateDefaultOnDisk(const TEString &path)
 {
     TEFileSystem::CreateDirectories(path);
     TEString baseName = "NewPlayer";
-    TEString finalPath = path / (baseName + ".teplayer");
-    int counter = 1;
+    TEString finalPath = path / (baseName + ".teasset");
+    int32 counter = 1;
     while (TEFileSystem::Exists(finalPath))
     {
-        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teplayer");
+        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
     }
 
     auto p = CreateRef<PlayerAsset>();
     p->SetName(finalPath.GetStem());
     p->SaveToFile(finalPath);
 }
+
+static AssetTypeDescriptor MakePlayerAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "Player";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<PlayerAsset>>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Gameplay/PlayerIcon.png";
+    desc.DefaultHoverDescription =
+        "Player Asset: Defines player appearance, physics attributes, and movement characteristics.";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = CreateRef<PlayerAsset>();
+        if (!asset->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<PlayerAsset>(h, asset);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = w.GetPayloadRef<PlayerAsset>(h);
+        return asset && asset->SaveToFile(path);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        auto srcAsset = w.GetPayloadRef<PlayerAsset>(src);
+        if (!srcAsset)
+            return false;
+        auto clone = CreateRef<PlayerAsset>();
+        clone->SetName(srcAsset->GetName());
+        clone->SetSpritePath(srcAsset->GetSpritePath());
+        clone->SetDefaultMovementMode(srcAsset->GetDefaultMovementMode());
+        clone->SetMaxSpeed(srcAsset->GetMaxSpeed());
+        clone->SetAcceleration(srcAsset->GetAcceleration());
+        clone->SetFriction(srcAsset->GetFriction());
+        clone->SetJumpForce(srcAsset->GetJumpForce());
+        clone->SetColliderSize(srcAsset->GetColliderSize());
+        clone->SetSourceText(srcAsset->GetSourceText());
+        if (srcAsset->GetComponents().IsInitialized())
+            clone->GetComponents().DeserializeFromText(srcAsset->GetComponents().SerializeToText());
+        w.SetPayloadRef<PlayerAsset>(dst, clone);
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<PlayerAsset>();
+        asset->SetName(name.IsEmpty() ? "NewPlayer" : name);
+        w.SetPayloadRef<PlayerAsset>(h, asset);
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
+    { PlayerAsset::CreateDefaultOnDisk(path); };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(Player, MakePlayerAssetDescriptor())

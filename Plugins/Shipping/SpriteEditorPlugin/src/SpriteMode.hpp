@@ -1,34 +1,36 @@
 #pragma once
 
 #include "Dialogs/SpriteExportLayer.hpp"
-#include "EditorMode.hpp"
+#include "Editor/ECS/EditorComponents.hpp"
 #include "Framebuffer.hpp"
 #include "RenderCommand.hpp"
 #include "SpriteEditorTypes.hpp"
 #include "Submodes/ISubmode.hpp"
 
 class SpriteEditorLayer;
+class PixelPaintSubmode;
 
-class SpriteMode : public EditorMode
+class SpriteMode
 {
 public:
     SpriteMode();
-    virtual ~SpriteMode();
+    ~SpriteMode();
 
-    virtual bool ShouldHideStandardPanels() const override { return true; }
-    virtual bool WantsFullscreenWorkspace() const override { return true; }
+    bool ShouldHideStandardPanels() const { return true; }
+    bool WantsFullscreenWorkspace() const { return true; }
 
     TEScope<SpriteExportLayer> m_ExportLayer;
+    PixelPaintSubmode *m_PixelPaintSubmode = nullptr;
 
-    virtual TEString GetName() const override { return "Sprite Mode"; }
-    virtual TEString GetWorkspaceWindowName() const override { return "Sprite Studio"; }
-    virtual TEString GetIcon() const override { return "S"; }
+    TEString GetName() const { return "Sprite Mode"; }
+    TEString GetWorkspaceWindowName() const { return "Sprite Studio"; }
+    TEString GetIcon() const { return "S"; }
 
-    virtual void OnEnter() override;
-    virtual void OnUpdate(float dt) override;
-    virtual void OnTimeGUIRender() override; // Renders decentralized submode UI
-    virtual void OnExit() override;
-    virtual bool OnShortcut(const TEString &shortcutId) override;
+    void OnEnter();
+    void OnUpdate(float dt);
+    void OnTimeGUIRender(); // Renders decentralized submode UI
+    void OnExit();
+    bool OnShortcut(const TEString &shortcutId);
 
     // Submode Management
     void SwitchSubmode(int newIdx);
@@ -41,10 +43,10 @@ public:
     // Export & Rendering
     void RefreshPreview();
     void PerformExport();
-    void RenderVectorShapes(TimeGUI::TimeGUIDrawList dl, TEVector2 origin, TEVector2 cellSize, float zoom = 1.0f,
+    void RenderVectorShapes(TimeGUIDrawList dl, TEVector2 origin, TEVector2 cellSize, float zoom = 1.0f,
                             TEVector2 pan = TEVector2(0, 0), int hoveredIdx = -1, int selectedIdx = -1,
                             int frameIndex = -1, int onlyGroupIdx = -1);
-    void RenderPixelGrid(TimeGUI::TimeGUIDrawList dl, TEVector2 origin, TEVector2 cellSize, float zoom = 1.0f,
+    void RenderPixelGrid(TimeGUIDrawList dl, TEVector2 origin, TEVector2 cellSize, float zoom = 1.0f,
                          TEVector2 pan = TEVector2(0, 0), int frameIndex = -1);
 
     void AddColorToHistory(TEVector4 color);

@@ -1,0 +1,11 @@
+PCGModule: Mod_PathRoadCarver
+Category: Topology
+Description: Stamps the primary TEPath2D road onto the grid and clears overlapping prop points
+---TSCRIPT---
+on_apply() {
+    if (GetPathCount() > 0) {
+        var margin = GetParam("RoadMargin", 6.0);
+        StampPathOntoGrid(0, 1, 257, 0.0);
+        ExcludeAlongPath(0, margin);
+    }
+}

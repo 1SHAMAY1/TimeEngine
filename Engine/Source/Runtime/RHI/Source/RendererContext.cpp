@@ -22,6 +22,7 @@ GraphicsAPI RendererContext::s_API = GraphicsAPI::Metal;
 #else
 GraphicsAPI RendererContext::s_API = GraphicsAPI::OpenGL;
 #endif
+void *RendererContext::s_NativeWindow = nullptr;
 
 bool RendererContext::IsAPISupported(GraphicsAPI api)
 {
@@ -139,6 +140,10 @@ void RendererContext::SetAPI(GraphicsAPI api)
 }
 
 GraphicsAPI RendererContext::GetAPI() { return s_API; }
+
+void RendererContext::SetNativeWindow(void *window) { s_NativeWindow = window; }
+
+void *RendererContext::GetNativeWindow() { return s_NativeWindow; }
 
 void RendererContext::EnableBestGPU()
 {

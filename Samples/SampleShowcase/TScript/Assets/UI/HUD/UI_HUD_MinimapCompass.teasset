@@ -1,0 +1,123 @@
+UIAsset: UI_HUD_MinimapCompass
+# TimeEngine Pure-ECS UI Layout Asset (.teasset)
+DesignResolution: 1920.0 1080.0
+DPIScaleRule: 0
+InputConfig: 0|0|0|0|0|0
+ECSNode: 1|0|CompassRoot|1
+ECSComp: 1|TagComponent
+ECSComp: 1|TransformComponent
+ECSComp: 1|HUDCanvasComponent
+ECSProp: ReferenceSize=1920.0 1080.0
+ECSProp: ScaleRule=0
+ECSProp: Visible=true
+ECSProp: Active=true
+ECSProp: IsModal=false
+ECSComp: 1|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=1.00 1.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=1920.0 1080.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=0
+ECSProp: Visible=true
+ECSNode: 2|1|CompassTape|1
+ECSComp: 2|TagComponent
+ECSComp: 2|TransformComponent
+ECSComp: 2|HUDRectComponent
+ECSProp: AnchorMin=0.50 0.00
+ECSProp: AnchorMax=0.50 0.00
+ECSProp: Offset=0.0 22.0
+ECSProp: Size=520.0 44.0
+ECSProp: Pivot=0.50 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 2|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=1.00 1.00 1.00 1.00
+ECSProp: BorderColor=0.42 0.72 1.00 0.45
+ECSProp: BorderWidth=1.0
+ECSProp: NineSliceBordersPx=14.0 14.0 14.0 14.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_DarkGlass.png
+ECSNode: 3|2|Directions|1
+ECSComp: 3|TagComponent
+ECSComp: 3|TransformComponent
+ECSComp: 3|HUDRectComponent
+ECSProp: AnchorMin=0.50 0.50
+ECSProp: AnchorMax=0.50 0.50
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=500.0 30.0
+ECSProp: Pivot=0.50 0.50
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 3|HUDTextComponent
+ECSProp: Text=W    ·    NW    ·    ▲ N    ·    NE    ·    E
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=14.0
+ECSProp: Color=0.90 0.94 1.00 0.95
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=1
+ECSProp: VAlign=1
+ECSNode: 4|1|MinimapFrame|1
+ECSComp: 4|TagComponent
+ECSComp: 4|TransformComponent
+ECSComp: 4|HUDRectComponent
+ECSProp: AnchorMin=1.00 0.00
+ECSProp: AnchorMax=1.00 0.00
+ECSProp: Offset=-28.0 28.0
+ECSProp: Size=180.0 180.0
+ECSProp: Pivot=1.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 4|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=1.00 1.00 1.00 1.00
+ECSProp: BorderColor=0.00 0.00 0.00 0.00
+ECSProp: BorderWidth=0.0
+ECSProp: NineSliceBordersPx=18.0 18.0 18.0 18.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_HoloSciFi.png
+ECSNode: 5|4|MapRing|1
+ECSComp: 5|TagComponent
+ECSComp: 5|TransformComponent
+ECSComp: 5|HUDRectComponent
+ECSProp: AnchorMin=0.50 0.50
+ECSProp: AnchorMax=0.50 0.50
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=136.0 136.0
+ECSProp: Pivot=0.50 0.50
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 5|HUDImageComponent
+ECSProp: DrawAs=1
+ECSProp: Tint=0.24 0.85 1.00 0.55
+ECSProp: BorderColor=0.00 0.00 0.00 0.00
+ECSProp: BorderWidth=0.0
+ECSProp: NineSliceBordersPx=0.0 0.0 0.0 0.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Gauges/TEX_Gauge_RadialRing.png
+ECSNode: 6|4|Coords|1
+ECSComp: 6|TagComponent
+ECSComp: 6|TransformComponent
+ECSComp: 6|HUDRectComponent
+ECSProp: AnchorMin=0.50 1.00
+ECSProp: AnchorMax=0.50 1.00
+ECSProp: Offset=0.0 -8.0
+ECSProp: Size=160.0 20.0
+ECSProp: Pivot=0.50 1.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=3
+ECSProp: Visible=true
+ECSComp: 6|HUDTextComponent
+ECSProp: Text=X:240  Y:-118
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_Silkscreen.teasset
+ECSProp: FontSize=11.0
+ECSProp: Color=0.68 0.90 1.00 0.92
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=1
+ECSProp: VAlign=1

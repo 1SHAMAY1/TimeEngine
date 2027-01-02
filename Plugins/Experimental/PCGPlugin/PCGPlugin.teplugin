@@ -1,7 +1,7 @@
 ﻿Name: PCGPlugin
-Version: 1.0.0
+Version: 2.0.0
 Author: TimeEngine Team
-Description: 2D/3D Procedural Content Generation (PCG) Toolset Library, Node Graph Evaluator, and Asset Editor Plugin
+Description: Zero-graph, data-driven deterministic 2D Procedural Content Generation (PCG) data toolset, TScript pipeline runner, and asset editor plugin
 State: Experimental
 Category: Engine
 SubCategory: PCG

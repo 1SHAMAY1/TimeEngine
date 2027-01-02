@@ -1,6 +1,7 @@
 #include "PreRequisites.h"
 #include "ECS/SystemScheduler.hpp"
 #include "ECS/Query.hpp"
+#include "TransformComponent.hpp"
 #include "CharacterBody2DComponent.hpp"
 #include "PlayerMovementComponent2D.hpp"
 #include "ProjectileMovementComponent.hpp"
@@ -13,16 +14,40 @@ void UpdateMovementSystem(EntityManager &manager, float dt)
     cbQuery.ForEach([dt](EntityID, CharacterBody2DComponent &cb) { cb.Tick(dt); });
 
     ComponentQuery<PlayerMovementComponent2D> pmQuery(manager);
-    pmQuery.ForEach([dt](EntityID, PlayerMovementComponent2D &pm) { pm.Tick(dt); });
+    pmQuery.ForEach([&manager, dt](EntityID id, PlayerMovementComponent2D &pm) { pm.UpdateMovement(manager, id, dt); });
 
     ComponentQuery<ProjectileMovementComponent> projQuery(manager);
-    projQuery.ForEach([dt](EntityID, ProjectileMovementComponent &proj) { proj.Tick(dt); });
+    projQuery.ForEach([&manager, dt](EntityID id, ProjectileMovementComponent &proj)
+                      { proj.UpdateMovement(manager, id, dt); });
 
     ComponentQuery<RotationComponent> rotQuery(manager);
-    rotQuery.ForEach([dt](EntityID, RotationComponent &rot) { rot.Tick(dt); });
+    rotQuery.ForEach([&manager, dt](EntityID id, RotationComponent &rot) { rot.UpdateMovement(manager, id, dt); });
 
     ComponentQuery<RigidBody2DComponent> rb2dQuery(manager);
     rb2dQuery.ForEach([dt](EntityID, RigidBody2DComponent &rb) { rb.Tick(dt); });
 }
 
-TE_REGISTER_SYSTEM("MovementSystem", ESystemPhase::Logic, ETickMode::PerFrame, 0.0f, UpdateMovementSystem)
+namespace
+{
+struct MovementSystemAutoReg
+{
+    MovementSystemAutoReg()
+    {
+        SystemDescriptor desc;
+        desc.Name = "MovementSystem";
+        desc.Phase = ESystemPhase::Logic;
+        desc.Func = UpdateMovementSystem;
+        desc.Mode = ETickMode::PerFrame;
+        desc.Rate = 0.0f;
+        desc.bRunOnMainThread = false;
+        desc.WriteMask.Set(ComponentTypeID::Get<TransformComponent>());
+        desc.WriteMask.Set(ComponentTypeID::Get<CharacterBody2DComponent>());
+        desc.WriteMask.Set(ComponentTypeID::Get<PlayerMovementComponent2D>());
+        desc.WriteMask.Set(ComponentTypeID::Get<ProjectileMovementComponent>());
+        desc.WriteMask.Set(ComponentTypeID::Get<RotationComponent>());
+        desc.WriteMask.Set(ComponentTypeID::Get<RigidBody2DComponent>());
+        SystemScheduler::RegisterDescriptor(desc);
+    }
+};
+static MovementSystemAutoReg s_MovementSystemAutoReg;
+} // namespace

@@ -35,7 +35,7 @@ struct UIMargin
     UIMargin(float all) : Left(all), Top(all), Right(all), Bottom(all) {}
 };
 
-// Full Canvas Slot definition (UMG-compatible)
+// Full Canvas Slot definition
 struct UICanvasSlot
 {
     UIAnchor Anchors = UIAnchor::TopLeft();

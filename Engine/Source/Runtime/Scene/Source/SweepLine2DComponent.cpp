@@ -1,5 +1,6 @@
 #include "PreRequisites.h"
 #include "SweepLine2DComponent.hpp"
+#include "Scene.hpp"
 #include "GameplayUtils.hpp"
 #include "Renderer2D.hpp"
 #include "TransformComponent.hpp"
@@ -9,15 +10,15 @@ void SweepLine2DComponent::Tick(float deltaTime)
     // Runtime tick logic
 }
 
-bool SweepLine2DComponent::PerformSweep(Scene *scene)
+bool SweepLine2DComponent::PerformSweep(Scene *scene, EntityID ownerID)
 {
-    if (!Enabled || !scene)
+    if (!Enabled || !scene || ownerID == NullEntity)
     {
         HitResult = TESpatialHitResult{};
         return false;
     }
 
-    auto *transform = GetOwnerEntity().GetComponent<TransformComponent>();
+    auto *transform = scene->GetEntityManager().GetComponent<TransformComponent>(ownerID);
     if (!transform)
     {
         HitResult = TESpatialHitResult{};

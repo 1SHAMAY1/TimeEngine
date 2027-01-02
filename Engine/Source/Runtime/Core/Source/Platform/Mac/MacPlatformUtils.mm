@@ -7,11 +7,13 @@
 #include "EngineTypes/TEString.hpp"
 
 #import <Cocoa/Cocoa.h>
+#include <mach/mach.h>
 #include <mach-o/dyld.h>
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <signal.h>
+#include <time.h>
 
 TEString PlatformUtils::OpenFolder(const char *initialPath)
 {
@@ -112,34 +114,64 @@ TEString PlatformUtils::GetExecutablePath()
     return TEString();
 }
 
+TEString PlatformUtils::GetApplicationDirectory()
+{
+    TEString exeDir = GetExecutablePath().GetParentPath();
+    if (exeDir.GetFilename() == "MacOS")
+    {
+        TEString contentsDir = exeDir.GetParentPath();
+        if (contentsDir.GetFilename() == "Contents")
+        {
+            TEString appBundleDir = contentsDir.GetParentPath();
+            if (appBundleDir.EndsWith(".app"))
+            {
+                return appBundleDir.GetParentPath();
+            }
+        }
+    }
+    return exeDir;
+}
+
 TEString PlatformUtils::GetEngineRootDirectory()
 {
     static TEString s_EngineRoot = "";
     if (!s_EngineRoot.IsEmpty())
         return s_EngineRoot;
 
+    auto isValidEngineRoot = [](const TEString &dir) -> bool
+    {
+        return TEFileSystem::Exists(dir / "Premake5.lua") || TEFileSystem::Exists(dir / "Engine" / "Source") ||
+               (TEFileSystem::Exists(dir / "Plugins") && TEFileSystem::Exists(dir / "Resources"));
+    };
+
     TEString exeDir = GetExecutablePath().GetParentPath();
     TEString current = exeDir;
-    for (int i = 0; i < 6 && !current.IsEmpty(); ++i)
+    for (int i = 0; i < 8 && !current.IsEmpty(); ++i)
     {
-        if (TEFileSystem::Exists(current / "Premake5.lua") || TEFileSystem::Exists(current / "Engine"))
+        if (isValidEngineRoot(current))
         {
             s_EngineRoot = current;
             return s_EngineRoot;
         }
-        current = current.GetParentPath();
+        TEString parent = current.GetParentPath();
+        if (parent == current)
+            break;
+        current = parent;
     }
 
     TEString cwd = TEFileSystem::GetCurrentWorkingDirectory();
     current = cwd;
-    for (int i = 0; i < 6 && !current.IsEmpty(); ++i)
+    for (int i = 0; i < 8 && !current.IsEmpty(); ++i)
     {
-        if (TEFileSystem::Exists(current / "Premake5.lua") || TEFileSystem::Exists(current / "Engine"))
+        if (isValidEngineRoot(current))
         {
             s_EngineRoot = current;
             return s_EngineRoot;
         }
-        current = current.GetParentPath();
+        TEString parent = current.GetParentPath();
+        if (parent == current)
+            break;
+        current = parent;
     }
 
     s_EngineRoot = cwd;
@@ -247,6 +279,41 @@ bool PlatformUtils::ExecuteProcess(const TEString &command, const TEString &work
 
     outExitCode = pclose(pipe);
     return (outExitCode == 0);
+}
+
+bool PlatformUtils::RevealInExplorer(const TEString &path)
+{
+    if (path.IsEmpty())
+        return false;
+
+    @autoreleasepool
+    {
+        NSString *nsPath = [NSString stringWithUTF8String:path.c_str()];
+        NSURL *url = [NSURL fileURLWithPath:nsPath];
+        if (!url)
+            return false;
+        [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[url]];
+        return true;
+    }
+}
+
+uint64_t PlatformUtils::GetProcessMemoryBytes()
+{
+    mach_task_basic_info_data_t taskInfo;
+    mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
+    if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO, reinterpret_cast<task_info_t>(&taskInfo), &count) ==
+        KERN_SUCCESS)
+        return static_cast<uint64_t>(taskInfo.resident_size);
+    return 0;
+}
+
+TEString PlatformUtils::FormatLocalTimeHMS()
+{
+    const time_t now = time(nullptr);
+    struct tm localTm;
+    if (!localtime_r(&now, &localTm))
+        return "00:00:00";
+    return TEString::Format("%02d:%02d:%02d", localTm.tm_hour, localTm.tm_min, localTm.tm_sec);
 }
 
 #endif // TE_PLATFORM_MACOS

@@ -3,6 +3,8 @@
 #include "Utils/PlatformUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include <commdlg.h>
+#include <psapi.h>
+#include <shellapi.h>
 #include <shlobj.h>
 #include <windows.h>
 
@@ -190,34 +192,48 @@ TEString PlatformUtils::GetExecutablePath()
     return TEString();
 }
 
+TEString PlatformUtils::GetApplicationDirectory() { return GetExecutablePath().GetParentPath(); }
+
 TEString PlatformUtils::GetEngineRootDirectory()
 {
     static TEString s_EngineRoot = "";
     if (!s_EngineRoot.IsEmpty())
         return s_EngineRoot;
 
+    auto isValidEngineRoot = [](const TEString &dir) -> bool
+    {
+        return TEFileSystem::Exists(dir / "Premake5.lua") || TEFileSystem::Exists(dir / "Engine" / "Source") ||
+               (TEFileSystem::Exists(dir / "Plugins") && TEFileSystem::Exists(dir / "Resources"));
+    };
+
     TEString exeDir = GetExecutablePath().GetParentPath();
     TEString current = exeDir;
-    for (int i = 0; i < 6 && !current.IsEmpty(); ++i)
+    for (int i = 0; i < 8 && !current.IsEmpty(); ++i)
     {
-        if (TEFileSystem::Exists(current / "Premake5.lua") || TEFileSystem::Exists(current / "Engine"))
+        if (isValidEngineRoot(current))
         {
             s_EngineRoot = current;
             return s_EngineRoot;
         }
-        current = current.GetParentPath();
+        TEString parent = current.GetParentPath();
+        if (parent == current)
+            break;
+        current = parent;
     }
 
     TEString cwd = TEFileSystem::GetCurrentWorkingDirectory();
     current = cwd;
-    for (int i = 0; i < 6 && !current.IsEmpty(); ++i)
+    for (int i = 0; i < 8 && !current.IsEmpty(); ++i)
     {
-        if (TEFileSystem::Exists(current / "Premake5.lua") || TEFileSystem::Exists(current / "Engine"))
+        if (isValidEngineRoot(current))
         {
             s_EngineRoot = current;
             return s_EngineRoot;
         }
-        current = current.GetParentPath();
+        TEString parent = current.GetParentPath();
+        if (parent == current)
+            break;
+        current = parent;
     }
 
     s_EngineRoot = cwd;
@@ -359,4 +375,40 @@ bool PlatformUtils::ExecuteProcess(const TEString &command, const TEString &work
     CloseHandle(hStdErrRead);
 
     return (outExitCode == 0);
+}
+
+bool PlatformUtils::RevealInExplorer(const TEString &path)
+{
+    if (path.IsEmpty())
+        return false;
+
+    TEString winPath = path;
+    winPath.Replace("/", "\\");
+
+    TEString args;
+    if (TEFileSystem::IsDirectory(path))
+        args = "\"" + winPath + "\"";
+    else
+        args = "/select,\"" + winPath + "\"";
+
+    HINSTANCE res = ShellExecuteA(NULL, "open", "explorer.exe", args.c_str(), NULL, SW_SHOWNORMAL);
+    return reinterpret_cast<uintptr_t>(res) > 32u;
+}
+
+uint64_t PlatformUtils::GetProcessMemoryBytes()
+{
+    PROCESS_MEMORY_COUNTERS_EX pmc;
+    ZeroMemory(&pmc, sizeof(pmc));
+    pmc.cb = sizeof(pmc);
+    if (GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&pmc), sizeof(pmc)))
+        return static_cast<uint64_t>(pmc.WorkingSetSize);
+    return 0;
+}
+
+TEString PlatformUtils::FormatLocalTimeHMS()
+{
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    return TEString::Format("%02u:%02u:%02u", static_cast<unsigned int>(st.wHour),
+                            static_cast<unsigned int>(st.wMinute), static_cast<unsigned int>(st.wSecond));
 }

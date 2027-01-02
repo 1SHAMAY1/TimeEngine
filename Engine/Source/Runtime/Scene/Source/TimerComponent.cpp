@@ -1,5 +1,8 @@
 #include "PreRequisites.h"
 #include "TimerComponent.hpp"
+#include "SceneManager.hpp"
+#include "Scene.hpp"
+#include "ECS/ScriptComponent.hpp"
 
 TimerComponent::~TimerComponent() { ClearAllTimers(); }
 
@@ -11,7 +14,16 @@ Timer::TimerRef TimerComponent::ScheduleInternal(const TEString &name, float int
         interval,
         [this, name, repeat]()
         {
-            DispatchScriptTimer(name);
+            if (auto activeScene = SceneManager::Get().GetActiveScene())
+            {
+                ComponentQuery<ScriptComponent> scQuery(activeScene->GetEntityManager());
+                scQuery.ForEach(
+                    [&name](EntityID, ScriptComponent &sc)
+                    {
+                        for (auto &script : sc.Scripts)
+                            script.DispatchTimer(name);
+                    });
+            }
             if (!repeat)
             {
                 for (int i = 0; i < (int)m_Timers.size(); ++i)

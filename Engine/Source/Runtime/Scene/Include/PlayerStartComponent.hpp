@@ -1,24 +1,25 @@
 #pragma once
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 #include "Renderer2D.hpp"
 #include "MathUtils.hpp"
 
-TE_CLASS(Component, DisplayName = "Player Start Component")
-class TE_API PlayerStartComponent : public TComponent
+TE_CLASS(Component, DisplayName = "Player Start Component", Category = "Gameplay")
+class TE_API PlayerStartComponent
 {
 public:
     GENERATED_BODY(PlayerStartComponent)
 
-    TE_PROPERTY(int, PlayerIndex, "Player Index", 0)
-    TE_PROPERTY(bool, bIsEnabled, "Enabled", true)
+    TE_PROPERTY(DisplayName = "Player Index")
+    int PlayerIndex = 0;
+    TE_PROPERTY(DisplayName = "Enabled")
+    bool bIsEnabled = true;
 
     PlayerStartComponent() = default;
-    virtual ~PlayerStartComponent() override = default;
+    ~PlayerStartComponent() = default;
 
-    virtual void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
-                          const TERef<class Material> &material) const override
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel, const TERef<class Material> &material) const
     {
+        (void)material;
         if (!renderer)
             return;
 
@@ -27,11 +28,4 @@ public:
         renderer->DrawCircle(worldPos, 0.4f, TEColor(0.2f, 0.8f, 1.0f, 0.8f));
         renderer->DrawQuad(TEMatrix4::Scale(worldModel, TEVector(0.5f, 0.5f, 1.0f)), TEColor(0.2f, 0.8f, 1.0f, 0.5f));
     }
-
-    virtual TEString GetClassName() const override { return StaticClassName; }
 };
-
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(PlayerStart, "Player Start", "Gameplay",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<PlayerStartComponent>(id); })
-#endif

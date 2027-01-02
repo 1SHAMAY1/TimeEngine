@@ -22,6 +22,12 @@ enum class TScriptTokenType
     Vec2Kw,
     If,
     Else,
+    Switch,
+    Case,
+    Default,
+    Break,
+    Parallel,
+    Branch,
     While,
     For,
     Return,
@@ -29,10 +35,9 @@ enum class TScriptTokenType
     Or,
     Not,
     PublicKw,
-    PrivateKw,
-    ProtectedKw,
+    StaticKw,
     ClassKw,
-    TRegisterPropertyKw,
+    TEPropertyKw,
 
     // Events
     OnReady,
@@ -75,6 +80,7 @@ enum class TScriptTokenType
     Comma,
     Colon,
     Semicolon,
+    Hash,
     Newline,
 
     // Meta

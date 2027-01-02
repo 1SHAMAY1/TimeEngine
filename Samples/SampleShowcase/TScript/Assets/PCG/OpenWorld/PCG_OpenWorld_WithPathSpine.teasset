@@ -1,0 +1,36 @@
+PCGAsset: PCG_OpenWorld_WithPathSpine
+ModeId: OpenWorldWithSpine
+GeneratorMode: 2
+QualityTier: 2
+Seed: 1337
+Chunk: 0|0
+Bounds: -256.00|-256.00|256.00|256.00
+Spacing: 32.00
+Jitter: 0.250
+TargetCount: 220
+Noise: 0.00620|3|0.000
+Moisture: 1|0.00520|2
+Grid: 48|48
+RoomCount: 5
+EmbedLinearSpine: 1
+FilterPointsByGrid: 1
+DisallowedScatterFlags: 836
+NodeRoles: Entry|Village|Shrine|Ruin|Sanctum
+NodeLayout: 52.00|44.00|72.00|58.00|58.00|88.00|0.350|12|2|36.00|26.00
+ParamCollection: ../_Shared/ParamCollections/PCG_WorldParams.teasset
+Module: ../_Shared/Modules/Mod_TopDownAutoTiles.teasset
+Biome: Water|0.000|0.280|0.000|1.000|2|0|4|WaterProp|0.100|0.300|0.600|1.000
+Biome: Coast|0.280|0.360|0.000|1.000|1|1|1|Reed|0.760|0.700|0.460|1.000
+Biome: Desert|0.360|0.660|0.000|0.360|1|1|1|DryRock|0.770|0.610|0.320|1.000
+Biome: Meadow|0.360|0.660|0.360|0.630|1|1|1|Wildflower|0.320|0.660|0.300|1.000
+Biome: Forest|0.360|0.660|0.630|1.000|1|1|1|Pine|0.160|0.460|0.240|1.000
+Biome: Highland|0.660|1.000|0.000|1.000|1|2|1|Stone|0.500|0.530|0.590|1.000
+---TSCRIPT---
+// Open-World Top-Down Biomes + Data-Driven Linear Path Spine
+// All roles, biome bands, road widths and auto-tile rules live in data & modules.
+on_generate() {
+    AssignPointBiomesFromGrid();
+    if (GetPathCount() > 0) {
+        ScatterAlongPath(0, 64.0, 22.0, "RoadLantern");
+    }
+}

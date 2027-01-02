@@ -1,21 +1,17 @@
 #pragma once
 #include "PreRequisites.h"
-#include "EditorMode.hpp"
+#include "Editor/ECS/EditorComponents.hpp"
 
-class TE_API SelectionMode : public EditorMode
+class TE_API SelectionMode
 {
 public:
     SelectionMode() = default;
-    virtual ~SelectionMode() override = default;
+    ~SelectionMode() = default;
 
-    virtual TEString GetName() const override { return "Selection Mode"; }
-    virtual TEString GetIcon() const override { return ""; }
+    static EditorModeComponent BuildDescriptor();
 
-    virtual bool ShouldHideStandardPanels() const override { return false; }
-    virtual bool WantsFullscreenWorkspace() const override { return false; }
-
-    virtual void OnEnter() override;
-    virtual void OnUpdate(float dt) override;
-    virtual void OnTimeGUIRender() override;
-    virtual void OnExit() override;
+    void OnEnter();
+    void OnUpdate(float dt);
+    void OnTimeGUIRender();
+    void OnExit();
 };

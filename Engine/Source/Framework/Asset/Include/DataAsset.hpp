@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Asset.hpp"
+#include "PreRequisites.h"
 #include "GameplayUtils.hpp"
 #include "TEColor.hpp"
 #include "MathUtils.hpp"
@@ -65,6 +65,9 @@ struct TE_API DataPropertyValue
 
     TEString GetTypeName() const;
     void SetTypeName(const TEString &typeName);
+    TETypeId GetTypeId() const;
+    TETypeId GetKeyTypeId() const;
+    void *GetDataPtr();
 
     const TEString &GetStringVal() const;
     void SetStringVal(const TEString &s);
@@ -137,6 +140,70 @@ inline void DataPropertyValue::SetTypeName(const TEString &typeName)
     }
 }
 
+inline TETypeId DataPropertyValue::GetTypeId() const
+{
+    if (TypeId != TE_INVALID_TYPE_ID)
+        return TypeId;
+    const TEString name = GetTypeName();
+    return name.IsEmpty() ? TE_INVALID_TYPE_ID : TEReflectionRegistry::Get().InternTypeId(name);
+}
+
+inline TETypeId DataPropertyValue::GetKeyTypeId() const
+{
+    const TEString keyName = GetKeyTypeName();
+    return keyName.IsEmpty() ? TE_INVALID_TYPE_ID : TEReflectionRegistry::Get().InternTypeId(keyName);
+}
+
+inline void *DataPropertyValue::GetDataPtr()
+{
+    if (Container == TEContainerKind::Array || Type == EDataPropertyType::Array)
+        return &EnsureArrayElements();
+    if (Container == TEContainerKind::Map || Type == EDataPropertyType::Map)
+        return &EnsureMapEntries();
+    if (Container == TEContainerKind::Set || Type == EDataPropertyType::Set)
+        return &EnsureSetElements();
+
+    switch (Type)
+    {
+    case EDataPropertyType::Int:
+        return &IntVal;
+    case EDataPropertyType::Int64:
+        return &Int64Val;
+    case EDataPropertyType::Float:
+        return &FloatVal;
+    case EDataPropertyType::Double:
+        return &DoubleVal;
+    case EDataPropertyType::Bool:
+        return &BoolVal;
+    case EDataPropertyType::String:
+        return &EnsureComplex().StringVal;
+    case EDataPropertyType::Vector2:
+        return &Vec2Val;
+    case EDataPropertyType::Vector3:
+        return &Vec3Val;
+    case EDataPropertyType::Vector4:
+        return &Vec4Val;
+    case EDataPropertyType::Color:
+        return &ColorVal;
+    case EDataPropertyType::AssetHandle:
+    case EDataPropertyType::ObjectRef:
+        return &HandleVal;
+    case EDataPropertyType::Enum:
+        return &EnumVal;
+    case EDataPropertyType::Struct:
+        return &EnsureStructFields();
+    case EDataPropertyType::ClassRef:
+        return &EnsureComplex().ClassRefName;
+    case EDataPropertyType::Array:
+        return &EnsureArrayElements();
+    case EDataPropertyType::Map:
+        return &EnsureMapEntries();
+    case EDataPropertyType::Set:
+        return &EnsureSetElements();
+    }
+    return &EnsureComplex().StringVal;
+}
+
 inline const TEString &DataPropertyValue::GetStringVal() const
 {
     static const TEString s_Empty = "";
@@ -196,34 +263,23 @@ inline const TEString &DataPropertyValue::GetKeyTypeName() const
 inline void DataPropertyValue::SetKeyTypeName(const TEString &keyType) { EnsureComplex().KeyTypeName = keyType; }
 
 TE_CLASS()
-class TE_API DataAsset : public Asset
+class TE_API DataAsset
 {
 public:
     GENERATED_BODY(DataAsset)
 
     DataAsset();
-    DataAsset(const TEString &name, const TEString &typeName = "DataAsset");
+    explicit DataAsset(const TEString &name, const TEString &typeName = "DataAsset");
     virtual ~DataAsset() = default;
 
-    // Asset Interface Overrides
-    virtual AssetHandle GetHandle() const override { return m_Handle; }
-    virtual const TEString &GetType() const override { return m_AssetTypeName; }
-    virtual const TEString &GetName() const override { return m_Name; }
-    virtual const TEString &GetHoverDescription() const override { return m_Description; }
+    const TEString &GetName() const { return m_Name; }
+    void SetName(const TEString &name) { m_Name = name; }
 
-    virtual TEString GetDefaultIconPath() const override
-    {
-        return "Resources/Editor/Icons/Assets/Data/DataAssetIcon.png";
-    }
-
-    virtual TERef<Asset> Clone() const override;
-    virtual bool LoadFromFile(const TEString &path) override;
+    virtual bool LoadFromFile(const TEString &path);
     virtual bool SaveToFile(const TEString &path);
-    virtual void OnContentBrowserCreate(const TEString &path) override;
+    static void CreateDefaultOnDisk(const TEString &path);
 
     // Data Asset Property System
-    void SetName(const TEString &name) { m_Name = name; }
-    void SetHandle(AssetHandle handle) { m_Handle = handle; }
     void SetDataAssetTypeName(const TEString &typeName) { m_DataAssetTypeName = typeName; }
     const TEString &GetDataAssetTypeName() const { return m_DataAssetTypeName; }
 
@@ -288,10 +344,7 @@ public:
     virtual bool DeserializeRowString(const TEString &rowStr);
 
 protected:
-    AssetHandle m_Handle = 0;
     TEString m_Name = "NewDataAsset";
-    TEString m_AssetTypeName = "DataAsset";
     TEString m_DataAssetTypeName = "DataAsset";
-    TEString m_Description = "Universal TimeEngine structured data asset";
     TEMap<TEString, DataPropertyValue> m_Properties;
 };

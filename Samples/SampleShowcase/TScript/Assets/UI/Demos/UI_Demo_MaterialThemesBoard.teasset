@@ -1,0 +1,333 @@
+UIAsset: UI_Demo_MaterialThemesBoard
+# TimeEngine Pure-ECS UI Layout Asset (.teasset)
+DesignResolution: 1920.0 1080.0
+DPIScaleRule: 0
+InputConfig: 0|0|0|0|0|0
+ECSNode: 1|0|ThemeDemoRoot|1
+ECSComp: 1|TagComponent
+ECSComp: 1|TransformComponent
+ECSComp: 1|HUDCanvasComponent
+ECSProp: ReferenceSize=1920.0 1080.0
+ECSProp: ScaleRule=0
+ECSProp: Visible=true
+ECSProp: Active=true
+ECSProp: IsModal=false
+ECSComp: 1|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=1.00 1.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=1920.0 1080.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=0
+ECSProp: Visible=true
+ECSNode: 2|1|Header|1
+ECSComp: 2|TagComponent
+ECSComp: 2|TransformComponent
+ECSComp: 2|HUDRectComponent
+ECSProp: AnchorMin=0.50 0.14
+ECSProp: AnchorMax=0.50 0.14
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=1080.0 42.0
+ECSProp: Pivot=0.50 0.50
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 2|HUDTextComponent
+ECSProp: Text=MD_UI MATERIAL THEMES  //  LIVE SHADER BRUSHES
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_Audiowide.teasset
+ECSProp: FontSize=24.0
+ECSProp: Color=0.38 0.90 1.00 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=1
+ECSProp: VAlign=1
+ECSNode: 3|1|ThemeGrid|1
+ECSComp: 3|TagComponent
+ECSComp: 3|TransformComponent
+ECSComp: 3|HUDRectComponent
+ECSProp: AnchorMin=0.50 0.54
+ECSProp: AnchorMax=0.50 0.54
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=1080.0 580.0
+ECSProp: Pivot=0.50 0.50
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 3|HUDLayoutGroupComponent
+ECSProp: Mode=3
+ECSProp: Spacing=24.0
+ECSProp: ContentPadding=12.0 12.0 12.0 12.0
+ECSProp: GridColumns=2
+ECSProp: HAlign=0
+ECSProp: VAlign=0
+ECSNode: 4|3|Swatch_1|1
+ECSComp: 4|TagComponent
+ECSComp: 4|TransformComponent
+ECSComp: 4|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=480.0 240.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 4|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=1.00 1.00 1.00 1.00
+ECSProp: BorderColor=0.45 0.78 1.00 1.00
+ECSProp: BorderWidth=1.5
+ECSProp: NineSliceBordersPx=18.0 18.0 18.0 18.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_DarkGlass.png
+ECSProp: MaterialPath=Materials/UI/MAT_UI_FrostedGlass.teasset
+ECSComp: 4|HUDLayoutGroupComponent
+ECSProp: Mode=2
+ECSProp: Spacing=12.0
+ECSProp: ContentPadding=24.0 22.0 24.0 22.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=1
+ECSProp: VAlign=0
+ECSNode: 5|4|STitle_1|1
+ECSComp: 5|TagComponent
+ECSComp: 5|TransformComponent
+ECSComp: 5|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=420.0 42.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 5|HUDTextComponent
+ECSProp: Text=FROSTED GLASS
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=22.0
+ECSProp: Color=0.45 0.78 1.00 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=1
+ECSProp: VAlign=1
+ECSNode: 6|4|SSub_1|1
+ECSComp: 6|TagComponent
+ECSComp: 6|TransformComponent
+ECSComp: 6|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=420.0 26.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 6|HUDTextComponent
+ECSProp: Text=Materials/UI/MAT_UI_FrostedGlass.teasset
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsRegular.teasset
+ECSProp: FontSize=12.0
+ECSProp: Color=0.86 0.90 0.96 0.92
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=1
+ECSProp: VAlign=1
+ECSNode: 7|3|Swatch_2|1
+ECSComp: 7|TagComponent
+ECSComp: 7|TransformComponent
+ECSComp: 7|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=480.0 240.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 7|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=1.00 1.00 1.00 1.00
+ECSProp: BorderColor=1.00 0.84 0.36 1.00
+ECSProp: BorderWidth=1.5
+ECSProp: NineSliceBordersPx=18.0 18.0 18.0 18.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_GoldFantasy.png
+ECSProp: MaterialPath=Materials/UI/MAT_UI_GoldBevel.teasset
+ECSComp: 7|HUDLayoutGroupComponent
+ECSProp: Mode=2
+ECSProp: Spacing=12.0
+ECSProp: ContentPadding=24.0 22.0 24.0 22.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=1
+ECSProp: VAlign=0
+ECSNode: 8|7|STitle_2|1
+ECSComp: 8|TagComponent
+ECSComp: 8|TransformComponent
+ECSComp: 8|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=420.0 42.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 8|HUDTextComponent
+ECSProp: Text=GOLD BEVEL
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_UncialAntiqua.teasset
+ECSProp: FontSize=22.0
+ECSProp: Color=1.00 0.84 0.36 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=1
+ECSProp: VAlign=1
+ECSNode: 9|7|SSub_2|1
+ECSComp: 9|TagComponent
+ECSComp: 9|TransformComponent
+ECSComp: 9|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=420.0 26.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 9|HUDTextComponent
+ECSProp: Text=Materials/UI/MAT_UI_GoldBevel.teasset
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsRegular.teasset
+ECSProp: FontSize=12.0
+ECSProp: Color=0.86 0.90 0.96 0.92
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=1
+ECSProp: VAlign=1
+ECSNode: 10|3|Swatch_3|1
+ECSComp: 10|TagComponent
+ECSComp: 10|TransformComponent
+ECSComp: 10|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=480.0 240.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=3
+ECSProp: Visible=true
+ECSComp: 10|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=1.00 1.00 1.00 1.00
+ECSProp: BorderColor=0.20 0.94 1.00 1.00
+ECSProp: BorderWidth=1.5
+ECSProp: NineSliceBordersPx=18.0 18.0 18.0 18.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_HoloSciFi.png
+ECSProp: MaterialPath=Materials/UI/MAT_UI_HolographicHUD.teasset
+ECSComp: 10|HUDLayoutGroupComponent
+ECSProp: Mode=2
+ECSProp: Spacing=12.0
+ECSProp: ContentPadding=24.0 22.0 24.0 22.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=1
+ECSProp: VAlign=0
+ECSNode: 11|10|STitle_3|1
+ECSComp: 11|TagComponent
+ECSComp: 11|TransformComponent
+ECSComp: 11|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=420.0 42.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 11|HUDTextComponent
+ECSProp: Text=HOLOGRAPHIC HUD
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_Audiowide.teasset
+ECSProp: FontSize=22.0
+ECSProp: Color=0.20 0.94 1.00 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=1
+ECSProp: VAlign=1
+ECSNode: 12|10|SSub_3|1
+ECSComp: 12|TagComponent
+ECSComp: 12|TransformComponent
+ECSComp: 12|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=420.0 26.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 12|HUDTextComponent
+ECSProp: Text=Materials/UI/MAT_UI_HolographicHUD.teasset
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsRegular.teasset
+ECSProp: FontSize=12.0
+ECSProp: Color=0.86 0.90 0.96 0.92
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=1
+ECSProp: VAlign=1
+ECSNode: 13|3|Swatch_4|1
+ECSComp: 13|TagComponent
+ECSComp: 13|TransformComponent
+ECSComp: 13|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=480.0 240.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=4
+ECSProp: Visible=true
+ECSComp: 13|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=1.00 1.00 1.00 1.00
+ECSProp: BorderColor=0.98 0.82 0.24 1.00
+ECSProp: BorderWidth=1.5
+ECSProp: NineSliceBordersPx=18.0 18.0 18.0 18.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_PixelArcade.png
+ECSComp: 13|HUDLayoutGroupComponent
+ECSProp: Mode=2
+ECSProp: Spacing=12.0
+ECSProp: ContentPadding=24.0 22.0 24.0 22.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=1
+ECSProp: VAlign=0
+ECSNode: 14|13|STitle_4|1
+ECSComp: 14|TagComponent
+ECSComp: 14|TransformComponent
+ECSComp: 14|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=420.0 42.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 14|HUDTextComponent
+ECSProp: Text=PIXEL ARCADE
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PressStart2P.teasset
+ECSProp: FontSize=22.0
+ECSProp: Color=0.98 0.82 0.24 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=1
+ECSProp: VAlign=1
+ECSNode: 15|13|SSub_4|1
+ECSComp: 15|TagComponent
+ECSComp: 15|TransformComponent
+ECSComp: 15|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=420.0 26.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 15|HUDTextComponent
+ECSProp: Text=Nearest-filtered 9-slice skin
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsRegular.teasset
+ECSProp: FontSize=12.0
+ECSProp: Color=0.86 0.90 0.96 0.92
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=1
+ECSProp: VAlign=1

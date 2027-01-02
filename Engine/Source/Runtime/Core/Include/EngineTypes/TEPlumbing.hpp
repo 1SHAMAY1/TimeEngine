@@ -90,6 +90,9 @@ template <typename Base, typename Derived> struct TEIsBaseOf
 
 template <typename Base, typename Derived> inline constexpr bool TEIsBaseOf_v = TEIsBaseOf<Base, Derived>::Value;
 
+// Type trait: Is Trivially Copyable
+template <typename T> inline constexpr bool TEIsTriviallyCopyable_v = std::is_trivially_copyable_v<T>;
+
 // Type trait: Is Integral
 template <typename T> inline constexpr bool TEIsIntegral_v = std::is_integral_v<T>;
 

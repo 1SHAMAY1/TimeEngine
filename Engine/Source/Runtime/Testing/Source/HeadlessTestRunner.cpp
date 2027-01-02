@@ -1,10 +1,25 @@
 #include "PreRequisites.h"
 #include "HeadlessTestRunner.hpp"
 #include "TestRegistry.hpp"
+#include "AssetManager.hpp"
+#include "Audio/AudioEngine.hpp"
+#include "MaterialLibrary.hpp"
+#include "RenderCommand.hpp"
+#include "ShaderLibrary.hpp"
+#include "TENestedViewportManager.hpp"
+#include "TERenderTargetPool.hpp"
+#include "Time/Timer.hpp"
 #include "Plugin/PluginManager.hpp"
 #include "ShortcutManager.hpp"
+#include "Threading/TaskSystem.hpp"
+#include "AnimationSubsystem.hpp"
+#include "ECS/SystemScheduler.hpp"
+#include "TScriptInterpreter.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "Log.h"
+#ifdef TE_EDITOR
+#include "Editor/ECS/EditorWorld.hpp"
+#endif
 #include <chrono>
 #include <iostream>
 #include <iomanip>
@@ -86,7 +101,12 @@ int HeadlessTestRunner::Run(int argc, char **argv)
     std::cout << "======================================================================\n" << std::flush;
 
     PluginManager::Initialize();
-    PluginManager::LoadAllDiscoveredPlugins();
+    const auto &discoveredPlugins = PluginManager::GetDiscoveredPlugins();
+    for (size_t pi = 0; pi < discoveredPlugins.Num(); ++pi)
+    {
+        if (!discoveredPlugins[pi].Path.IsEmpty())
+            PluginManager::LoadPlugin(discoveredPlugins[pi].Path);
+    }
 
     auto &tests = TestRegistry::GetTests();
     size_t totalRun = 0;
@@ -231,8 +251,31 @@ int HeadlessTestRunner::Run(int argc, char **argv)
         TEFileSystem::WriteAllText(jsonOutputFile, jsonContent);
     }
 
+    TaskSystem::ShutdownWidgetThread();
+    TaskSystem::ShutdownRenderThread();
+    TaskSystem::ShutdownAudioThread();
+    TaskSystem::ShutdownPhysicsThread();
+    TaskSystem::ShutdownAllPools();
+#ifdef TE_EDITOR
+    EditorWorld::ShutdownResources();
+#endif
     ShortcutManager::Shutdown();
+    AssetManager::Shutdown();
+    Timer::Shutdown();
+    TENestedViewportManager::Get().Clear();
+    TERenderTargetPool::Get().Clear();
+    MaterialLibrary::Clear();
+    ShaderLibrary::ClearCache();
+    AnimationSubsystem::Get().Shutdown();
+    SystemScheduler::ShutdownPools();
+    TScriptInterpreter::ShutdownParallelPool();
     PluginManager::Shutdown();
+    AudioEngine::Shutdown();
+    TENestedViewportManager::Get().Clear();
+    TERenderTargetPool::Get().Clear();
+    MaterialLibrary::Clear();
+    ShaderLibrary::ClearCache();
+    RenderCommand::Shutdown();
     s_RunnerExitCode = (failedCount == 0) ? 0 : 1;
     return s_RunnerExitCode;
 }

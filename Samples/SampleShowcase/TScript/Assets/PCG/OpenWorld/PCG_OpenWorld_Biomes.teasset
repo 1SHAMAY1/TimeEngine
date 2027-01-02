@@ -1,0 +1,29 @@
+PCGAsset: PCG_OpenWorld_Biomes
+ModeId: OpenWorldChunk
+GeneratorMode: 2
+QualityTier: 2
+Seed: 1337
+Chunk: 0|0
+Bounds: -256.00|-256.00|256.00|256.00
+Spacing: 34.00
+Jitter: 0.250
+TargetCount: 180
+Noise: 0.00650|3|0.000
+Moisture: 1|0.00550|2
+Grid: 32|32
+FilterPointsByGrid: 1
+DisallowedScatterFlags: 836
+ParamCollection: ../_Shared/ParamCollections/PCG_WorldParams.teasset
+Module: ../_Shared/Modules/Mod_BiomeNoiseFilter.teasset
+Module: ../_Shared/Modules/Mod_TopDownAutoTiles.teasset
+TypedParam: FilterThreshold|0|0.1500|0.0000|1.0000
+Biome: Water|0.000|0.300|0.000|1.000|2|0|4|WaterProp|0.110|0.310|0.620|1.000
+Biome: Coast|0.300|0.390|0.000|1.000|1|1|1|Shell|0.760|0.710|0.480|1.000
+Biome: Desert|0.390|0.680|0.000|0.380|1|1|1|Cactus|0.780|0.630|0.330|1.000
+Biome: Meadow|0.390|0.680|0.380|0.640|1|1|1|Bush|0.330|0.660|0.310|1.000
+Biome: Forest|0.390|0.680|0.640|1.000|1|1|1|Pine|0.170|0.470|0.250|1.000
+Biome: Highland|0.680|1.000|0.000|1.000|1|2|1|Boulder|0.500|0.530|0.580|1.000
+---TSCRIPT---
+on_generate() {
+    AssignPointBiomesFromGrid();
+}

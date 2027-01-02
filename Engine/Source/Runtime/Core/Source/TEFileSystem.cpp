@@ -76,6 +76,15 @@ bool TEFileSystem::CopyFile(const TEString &from, const TEString &to, bool overw
     return fs::copy_file(fs::path(from.c_str()), dst, options, ec);
 }
 
+bool TEFileSystem::Rename(const TEString &from, const TEString &to)
+{
+    if (from.IsEmpty() || to.IsEmpty())
+        return false;
+    std::error_code ec;
+    fs::rename(fs::path(from.c_str()), fs::path(to.c_str()), ec);
+    return !ec;
+}
+
 uint64_t TEFileSystem::FileSize(const TEString &path)
 {
     if (path.IsEmpty())
@@ -192,9 +201,20 @@ TEString TEFileSystem::ReadAllText(const TEString &path)
 
     std::string contents;
     stream.seekg(0, std::ios::end);
-    contents.resize(static_cast<size_t>(stream.tellg()));
+    const std::streampos endPos = stream.tellg();
     stream.seekg(0, std::ios::beg);
-    stream.read(&contents[0], contents.size());
+    if (endPos > 0)
+    {
+        contents.resize(static_cast<size_t>(endPos));
+        stream.read(&contents[0], static_cast<std::streamsize>(contents.size()));
+        contents.resize(static_cast<size_t>(stream.gcount()));
+    }
+    else
+    {
+        // Fallback for virtual/non-seekable files (e.g., Linux /proc/*) where tellg() returns 0 or -1.
+        stream.clear();
+        contents.assign((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+    }
     stream.close();
 
     return TEString(contents);
@@ -205,7 +225,7 @@ bool TEFileSystem::WriteAllText(const TEString &path, const TEString &content)
     if (path.IsEmpty())
         return false;
 
-    std::ofstream stream(path.c_str(), std::ios::out | std::ios::trunc);
+    std::ofstream stream(path.c_str(), std::ios::out | std::ios::binary | std::ios::trunc);
     if (!stream.is_open())
         return false;
 
@@ -264,8 +284,20 @@ bool TEFileSystem::ForEachLine(const TEString &path, const std::function<bool(co
         return false;
 
     std::string line;
+    bool isFirstLine = true;
     while (std::getline(stream, line))
     {
+        // Strip UTF-8 BOM if present at the beginning of the file
+        if (isFirstLine)
+        {
+            isFirstLine = false;
+            if (line.size() >= 3 && static_cast<unsigned char>(line[0]) == 0xEF &&
+                static_cast<unsigned char>(line[1]) == 0xBB && static_cast<unsigned char>(line[2]) == 0xBF)
+            {
+                line.erase(0, 3);
+            }
+        }
+
         // Strip trailing \r if present (Windows CRLF)
         if (!line.empty() && line.back() == '\r')
             line.pop_back();

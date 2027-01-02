@@ -1,0 +1,11 @@
+// AssetType: TScript
+// Blank Sprite starter (uses default variables & lifecycle hooks)
+on_init() {
+    width = 32
+    height = 32
+    total_frames = 1
+}
+
+on_draw(frame, time) {
+    clear(bg_color)
+}

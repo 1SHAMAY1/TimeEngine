@@ -1,0 +1,14 @@
+ViewModelAsset: VM_AudioSettings
+Name: VM_AudioSettings
+Field: MasterVolume|float|0.85
+FieldSpec: 0	cat=Audio	tt=Master bus volume
+Field: MusicVolume|float|0.65
+FieldSpec: 1	cat=Audio	tt=Music bus volume
+Field: SFXVolume|float|0.90
+FieldSpec: 2	cat=Audio	tt=Effects bus volume
+Field: VoiceVolume|float|0.75
+FieldSpec: 3	cat=Audio	tt=Voice bus volume
+Field: Muted|bool|false
+FieldSpec: 4	cat=Audio	tt=Global mute toggle
+Field: Subtitles|bool|true
+FieldSpec: 5	cat=Accessibility	tt=Show captions

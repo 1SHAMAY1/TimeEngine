@@ -16,6 +16,9 @@ enum class ASTNodeType
     UnaryOp,
     Call,
     If,
+    Switch,
+    Break,
+    Parallel,
     While,
     ForRange,
     ForCStyle,
@@ -23,7 +26,6 @@ enum class ASTNodeType
     Block,
     VarDecl,
     PropertyDecl,
-    AccessModifier,
     EventFunc,
     ClassDecl,
     StructDecl,
@@ -33,8 +35,9 @@ enum class ASTNodeType
 struct ASTNode
 {
     ASTNodeType type;
+    int32_t line = 0;
 
-    ASTNode(ASTNodeType t) : type(t) {}
+    ASTNode(ASTNodeType t, int32_t srcLine = 0) : type(t), line(srcLine) {}
     virtual ~ASTNode() = default;
 };
 
@@ -132,6 +135,34 @@ struct IfNode : public ASTNode
     }
 };
 
+struct SwitchCaseDecl
+{
+    TEArray<ExprNode> values; // Multiple stacked case labels share one body; empty if isDefault
+    TERef<BlockNode> body;
+    bool isDefault = false;
+};
+
+struct SwitchNode : public ASTNode
+{
+    ExprNode expr;
+    TEArray<SwitchCaseDecl> cases;
+    SwitchNode(ExprNode e, TEArray<SwitchCaseDecl> c = {})
+        : ASTNode(ASTNodeType::Switch), expr(TEMove(e)), cases(TEMove(c))
+    {
+    }
+};
+
+struct BreakNode : public ASTNode
+{
+    BreakNode() : ASTNode(ASTNodeType::Break) {}
+};
+
+struct ParallelNode : public ASTNode
+{
+    TEArray<TERef<BlockNode>> branches;
+    ParallelNode(TEArray<TERef<BlockNode>> b = {}) : ASTNode(ASTNodeType::Parallel), branches(TEMove(b)) {}
+};
+
 struct WhileNode : public ASTNode
 {
     ExprNode condition;
@@ -175,8 +206,9 @@ struct VarDeclNode : public ASTNode
     TEString type;
     TEString name;
     ExprNode init;
-    VarDeclNode(TEString t, TEString n, ExprNode i = nullptr)
-        : ASTNode(ASTNodeType::VarDecl), type(TEMove(t)), name(TEMove(n)), init(TEMove(i))
+    bool isStatic = false;
+    VarDeclNode(TEString t, TEString n, ExprNode i = nullptr, bool stat = false)
+        : ASTNode(ASTNodeType::VarDecl), type(TEMove(t)), name(TEMove(n)), init(TEMove(i)), isStatic(stat)
     {
     }
 };
@@ -186,23 +218,13 @@ struct PropertyDeclNode : public ASTNode
     TEString type;
     TEString name;
     TScriptValue defaultValue;
-    PropertyDeclNode(TEString t, TEString n, TScriptValue def)
-        : ASTNode(ASTNodeType::PropertyDecl), type(TEMove(t)), name(TEMove(n)), defaultValue(TEMove(def))
+    bool isStatic = false;
+    bool isReadOnly = false;
+    PropertyDeclNode(TEString t, TEString n, TScriptValue def, bool stat = false)
+        : ASTNode(ASTNodeType::PropertyDecl), type(TEMove(t)), name(TEMove(n)), defaultValue(TEMove(def)),
+          isStatic(stat)
     {
     }
-};
-
-enum class ScriptAccessModifier
-{
-    Public,
-    Private,
-    Protected
-};
-
-struct AccessModifierNode : public ASTNode
-{
-    ScriptAccessModifier modifier;
-    AccessModifierNode(ScriptAccessModifier m) : ASTNode(ASTNodeType::AccessModifier), modifier(m) {}
 };
 
 struct ScriptParam
@@ -214,11 +236,14 @@ struct ScriptParam
 struct EventFuncNode : public ASTNode
 {
     TEString eventName;
+    TEString returnType;
     TEArray<ScriptParam> params;
     TERef<BlockNode> body;
-    AccessModifierNode access{ScriptAccessModifier::Public};
-    EventFuncNode(TEString name, TEArray<ScriptParam> p, TERef<BlockNode> b)
-        : ASTNode(ASTNodeType::EventFunc), eventName(TEMove(name)), params(TEMove(p)), body(TEMove(b))
+    bool isStatic = false;
+    TEFunctionSpec spec;
+    EventFuncNode(TEString name, TEArray<ScriptParam> p, TERef<BlockNode> b, TEString retType = "")
+        : ASTNode(ASTNodeType::EventFunc), eventName(TEMove(name)), returnType(TEMove(retType)), params(TEMove(p)),
+          body(TEMove(b))
     {
     }
 };
@@ -227,7 +252,7 @@ struct ClassDeclNode : public ASTNode
 {
     TEString className;
     TEArray<TEString> baseClasses;
-    TEArray<StmtNode> members; // VarDeclNode, PropertyDeclNode, EventFuncNode, AccessModifierNode
+    TEArray<StmtNode> members; // VarDeclNode, PropertyDeclNode, EventFuncNode
     ClassDeclNode(TEString name, TEArray<TEString> bases = {})
         : ASTNode(ASTNodeType::ClassDecl), className(TEMove(name)), baseClasses(TEMove(bases))
     {

@@ -1,0 +1,18 @@
+MaterialModule: MOD_PixelPaletteCycle
+Category: Color
+Param: CycleSpeed|float|2.0
+Param: PaletteIndex|int|0
+---TSCRIPT---
+// Discrete pixel-art palette index cycler
+on_ready() {
+    t = 0.0;
+    palette_step = 0.0;
+}
+
+on_update(dt) {
+    t = t + dt * cycle_speed;
+    palette_step = sin(t);
+}
+---VARIABLES---
+Var: cycle_speed|float|2.00
+Var: palette_step|float|0.00

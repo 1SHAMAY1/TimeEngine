@@ -1,9 +1,0 @@
----BeginTScript---
-sound_cue "Cue_Hit" {
-    clip = "Resources/Audio/SFX/SFX_Hit.wav"
-    volume = 0.95
-    pitch = 1.00
-    loop = false
-    spatial = false
-}
----EndTScript---

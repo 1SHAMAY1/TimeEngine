@@ -1,5 +1,6 @@
 #pragma once
 
+#include "PreRequisites.h"
 #include "EngineTypes/TEString.hpp"
 
 class TTSGameplayTagFilter

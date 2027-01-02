@@ -1,4 +1,5 @@
 #pragma once
+#include "KeyCodes.hpp"
 #include "InputMappingContext.hpp"
 
 class InputRemapper

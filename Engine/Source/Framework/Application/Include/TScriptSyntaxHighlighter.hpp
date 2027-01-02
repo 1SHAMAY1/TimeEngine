@@ -9,9 +9,13 @@
 enum class TScriptSyntaxTokenType
 {
     Default,
-    Keyword,
+    ControlKeyword,
+    DeclarationKeyword,
+    BoolNilConstant,
     Type,
+    FunctionCall,
     Hook,
+    PropertyField,
     GlobalAPI,
     Macro,
     Number,
@@ -26,7 +30,7 @@ struct TScriptHighlightedToken
 {
     TScriptSyntaxTokenType type = TScriptSyntaxTokenType::Default;
     TEString text;
-    unsigned int color = TIMEGUI_COL32(220, 220, 220, 255);
+    unsigned int color = 0xFFDCDCDC;
     int line = 1;
     int column = 1;
 };

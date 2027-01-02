@@ -10,6 +10,7 @@ public:
     virtual ~DirectX11VertexBuffer();
 
     virtual void Bind() const override;
+    void BindToSlot(uint32_t slot) const;
     virtual void Unbind() const override;
     virtual void SetData(const void *data, uint32_t size) override;
     virtual void SetData(float *vertices, uint32_t size) const override;

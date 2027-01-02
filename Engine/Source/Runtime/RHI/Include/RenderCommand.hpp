@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include "PreRequisites.h"
 #include "RendererAPI.hpp"
+#include "RHIDeferredDestroyQueue.hpp"
 #include "MathUtils.hpp"
 
 class TE_API RenderCommand
@@ -47,6 +48,23 @@ public:
             s_RendererAPI->DrawIndexed(vao, indexCount);
     }
 
+    static void DrawIndexedInstanced(uint32_t vao, uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex = 0,
+                                     int32_t vertexOffset = 0, uint32_t firstInstance = 0)
+    {
+        EnsureAPI();
+        if (s_RendererAPI && instanceCount > 0 && indexCount > 0)
+            s_RendererAPI->DrawIndexedInstanced(vao, indexCount, instanceCount, firstIndex, vertexOffset,
+                                                firstInstance);
+    }
+
+    static void DrawArraysInstanced(uint32_t vao, uint32_t vertexCount, uint32_t instanceCount,
+                                    uint32_t firstVertex = 0, uint32_t firstInstance = 0)
+    {
+        EnsureAPI();
+        if (s_RendererAPI && instanceCount > 0 && vertexCount > 0)
+            s_RendererAPI->DrawArraysInstanced(vao, vertexCount, instanceCount, firstVertex, firstInstance);
+    }
+
     static void SetBlendMode(int blendMode)
     {
         EnsureAPI();
@@ -54,12 +72,75 @@ public:
             s_RendererAPI->SetBlendMode(blendMode);
     }
 
+    static void SetWireframe(bool enabled)
+    {
+        EnsureAPI();
+        if (s_RendererAPI)
+            s_RendererAPI->SetWireframe(enabled);
+    }
+
     static void Present()
     {
         EnsureAPI();
         if (s_RendererAPI)
             s_RendererAPI->Present();
+        RHIDeferredDestroyQueue::Drain();
     }
+
+    static bool CreateSecondarySwapChain(uint32_t surfaceId, void *nativeWindowHandle, uint32_t width, uint32_t height)
+    {
+        EnsureAPI();
+        return s_RendererAPI ? s_RendererAPI->CreateSecondarySwapChain(surfaceId, nativeWindowHandle, width, height)
+                             : false;
+    }
+
+    static void ResizeSecondarySwapChain(uint32_t surfaceId, uint32_t width, uint32_t height)
+    {
+        EnsureAPI();
+        if (s_RendererAPI)
+            s_RendererAPI->ResizeSecondarySwapChain(surfaceId, width, height);
+    }
+
+    static bool BeginSecondarySwapChain(uint32_t surfaceId, uint32_t width, uint32_t height,
+                                        const TEVector4 &clearColor)
+    {
+        EnsureAPI();
+        return s_RendererAPI ? s_RendererAPI->BeginSecondarySwapChain(surfaceId, width, height, clearColor) : false;
+    }
+
+    static void EndSecondarySwapChain(uint32_t surfaceId)
+    {
+        EnsureAPI();
+        if (s_RendererAPI)
+            s_RendererAPI->EndSecondarySwapChain(surfaceId);
+    }
+
+    static void PresentSecondarySwapChain(uint32_t surfaceId)
+    {
+        EnsureAPI();
+        if (s_RendererAPI)
+            s_RendererAPI->PresentSecondarySwapChain(surfaceId);
+    }
+
+    static void DestroySecondarySwapChain(uint32_t surfaceId)
+    {
+        EnsureAPI();
+        if (s_RendererAPI)
+            s_RendererAPI->DestroySecondarySwapChain(surfaceId);
+    }
+
+    static void DestroyAllSecondarySwapChains()
+    {
+        EnsureAPI();
+        if (s_RendererAPI)
+            s_RendererAPI->DestroyAllSecondarySwapChains();
+    }
+
+    static bool SupportsNativeHalfVSync() { return s_RendererAPI ? s_RendererAPI->SupportsNativeHalfVSync() : false; }
+
+    static float GetRefreshIntervalMs() { return s_RendererAPI ? s_RendererAPI->GetRefreshIntervalMs() : 16.6667f; }
+
+    static float GetLastPresentWaitMs() { return s_RendererAPI ? s_RendererAPI->GetLastPresentWaitMs() : 0.0f; }
 
     static bool LoadLoader(void *(*loadProc)(const char *));
 
@@ -116,6 +197,32 @@ public:
             s_RendererAPI->SetBlendFuncSeparate(srcRGB, dstRGB, srcAlpha, dstAlpha);
     }
 
+    static bool SupportsGpuTimestamps() { return s_RendererAPI ? s_RendererAPI->SupportsGpuTimestamps() : false; }
+
+    static void BeginGpuProfileFrame()
+    {
+        if (s_RendererAPI)
+            s_RendererAPI->BeginGpuProfileFrame();
+    }
+
+    static void EndGpuProfileFrame()
+    {
+        if (s_RendererAPI)
+            s_RendererAPI->EndGpuProfileFrame();
+    }
+
+    static void BeginGpuProfileScope(const char *name)
+    {
+        if (s_RendererAPI && name)
+            s_RendererAPI->BeginGpuProfileScope(name);
+    }
+
+    static void EndGpuProfileScope()
+    {
+        if (s_RendererAPI)
+            s_RendererAPI->EndGpuProfileScope();
+    }
+
     static RendererAPI *GetAPIInstance()
     {
         EnsureAPI();
@@ -129,7 +236,35 @@ public:
     }
 
     static void RecreateAPI();
+    static void Shutdown();
 
 private:
     inline static TEScope<RendererAPI> s_RendererAPI = nullptr;
 };
+
+class TE_API ScopedGpuProfile
+{
+public:
+    explicit ScopedGpuProfile(const char *name) : m_Active(name != nullptr)
+    {
+        if (m_Active)
+            RenderCommand::BeginGpuProfileScope(name);
+    }
+
+    ~ScopedGpuProfile()
+    {
+        if (m_Active)
+            RenderCommand::EndGpuProfileScope();
+    }
+
+private:
+    bool m_Active = false;
+};
+
+#ifndef TE_GPU_PROFILE_SCOPE
+#if defined(TE_SHIPPING)
+#define TE_GPU_PROFILE_SCOPE(name)
+#else
+#define TE_GPU_PROFILE_SCOPE(name) ScopedGpuProfile TE_CONCAT(teGpuProfileScope_, __LINE__)(name)
+#endif
+#endif

@@ -1,24 +1,38 @@
 #pragma once
 #include "EntityManager.hpp"
-#include "Editor/Panels/IEditorPanel.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 
-class TE_API InspectorPanel : public IEditorPanel
+class TE_API InspectorPanel
 {
 public:
     InspectorPanel();
-    TEString GetID() const override { return "Inspector"; }
-    TEString GetTitle() const override { return "Properties"; }
-    bool IsDefaultOpen() const override { return true; }
-    EDockLocation GetDefaultDockLocation() const override { return EDockLocation::RightBottom; }
-    int GetDefaultDockPriority() const override { return 10; }
-    void OnTimeGUIRender(TERef<EditorLayer> editor) override;
+    TEString GetID() const { return "Inspector"; }
+    TEString GetTitle() const { return "Properties"; }
+    bool IsVisible() const { return m_Visible; }
+    void SetVisible(bool visible) { m_Visible = visible; }
+    bool IsDefaultOpen() const { return true; }
+    EEditorDockSlot GetDefaultDockLocation() const { return EEditorDockSlot::RightBottom; }
+    int GetDefaultDockPriority() const { return 10; }
+    void RequestOpenAddComponentForCapture() { m_AddComponentCaptureStage = 2; }
+    void ClearAddComponentCapture()
+    {
+        m_AddComponentCaptureStage = 0;
+        m_ShouldOpenAddComponentPopup = false;
+    }
+    void OnTimeGUIRender(TERef<EditorLayer> editor);
 
 private:
+    bool m_Visible = true;
     TERef<class UISearchBar> m_SearchBar;
-    class TComponent *m_SelectedComponent = nullptr;
+    TEString m_AddComponentFilter;
+    TEString m_AddComponentCategory = "All";
+    bool m_ShowAddComponentFilters = false;
+    ComponentID m_SelectedComponentID = NullComponentID;
     Entity m_SelectedToAddComponent;
     bool m_ShouldOpenAddComponentPopup = false;
-    class TComponent *m_ComponentParentForAdd = nullptr;
-    class TComponent *m_RenamingComponent = nullptr;
+    int32_t m_AddComponentCaptureStage = 0;
+    TEVector2 m_LastAddComponentAnchor = TEVector2(920.0f, 380.0f);
+    ComponentID m_ComponentParentForAddID = NullComponentID;
+    ComponentID m_RenamingComponentID = NullComponentID;
     bool m_FocusedRenamingInput = false;
 };

@@ -1,0 +1,6 @@
+TTSAsset: TTS_Guide_Welcome
+Text: <color=gold>Welcome to the Audio Showcase!</color> <pause time="300ms"/> Walk left for the campfire, right for the waterfall, and trigger any station to audition clips.
+Volume: 1.00
+Pitch: 1.00
+Rate: 1.00
+EnableAcoustics: true

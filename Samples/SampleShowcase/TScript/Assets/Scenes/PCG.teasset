@@ -1,0 +1,403 @@
+Scene: PCG
+Entities:
+  - Entity: 1
+    Tag: Main Camera
+    TransformComponent:
+      Transform: 0.00 0.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    PlayerCameraComponent:
+      bFollowOwner: false
+      SmoothSpeed: 8.00
+      FollowOffset: 0.00 0.00
+      OrthographicSize: 10.50
+      bPerspective: false
+      FOV: 60.00
+      NearClip: 0.10
+      FarClip: 1000.00
+      bUseDeadzone: false
+      DeadzoneSize: 2.00 2.00
+      bPixelPerfect: false
+      PixelsPerUnit: 16.00
+      bClampToBounds: false
+      MinBounds: -100.00 -100.00
+      MaxBounds: 100.00 100.00
+      TraumaDecayRate: 1.20
+      MaxShakeOffset: 1.50
+      MaxShakeRotationDegrees: 5.00
+  - Entity: 2
+    Tag: World_AmbientLight
+    TransformComponent:
+      Transform: 0.00 0.00 0.00|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    AmbientLightComponent:
+      SkyColor: 0.18 0.24 0.34 1.00
+      HorizonColor: 0.36 0.40 0.46 1.00
+      GroundColor: 0.12 0.13 0.15 1.00
+      Intensity: 0.72
+      HorizonHeight: 0.50
+      HorizonSpread: 0.25
+  - Entity: 3
+    Tag: Biome_WaterBasin_Base
+    TransformComponent:
+      Transform: 0.00 0.00 -2.00|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    SpriteComponent:
+      TexturePath: Textures/Materials/Noise/TEX_WaterCaustics_Noise.png
+      TextureHandle: 0
+      MaterialHandle: 0
+      Color: 0.12 0.36 0.64 1.00
+      Size: 34.00 22.00
+      UVRect: 0.00 0.00 4.00 3.00
+      FlipX: false
+      FlipY: false
+  - Entity: 4
+    Tag: Biome_Coast_SandShelf
+    TransformComponent:
+      Transform: -2.00 0.00 -1.60|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    SpriteComponent:
+      TexturePath: Textures/Materials/Albedo/TEX_Cobblestone_Albedo.teasset
+      TextureHandle: 0
+      MaterialHandle: 0
+      Color: 0.79 0.72 0.48 1.00
+      Size: 27.50 16.50
+      UVRect: 0.00 0.00 5.00 3.00
+      FlipX: false
+      FlipY: false
+  - Entity: 5
+    Tag: Biome_Meadow_Central
+    TransformComponent:
+      Transform: -1.50 0.20 -1.40|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    SpriteComponent:
+      TexturePath: Textures/Materials/Albedo/TEX_FoliageCluster_Albedo.teasset
+      TextureHandle: 0
+      MaterialHandle: 0
+      Color: 0.36 0.68 0.34 1.00
+      Size: 18.00 13.00
+      UVRect: 0.00 0.00 3.00 2.00
+      FlipX: false
+      FlipY: false
+  - Entity: 6
+    Tag: Biome_Desert_SouthWest
+    TransformComponent:
+      Transform: -8.50 -4.80 -1.35|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    SpriteComponent:
+      TexturePath: Textures/Materials/Albedo/TEX_Cobblestone_Albedo.teasset
+      TextureHandle: 0
+      MaterialHandle: 0
+      Color: 0.80 0.63 0.34 1.00
+      Size: 11.50 6.80
+      UVRect: 0.00 0.00 2.00 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 7
+    Tag: Biome_Forest_NorthEast
+    TransformComponent:
+      Transform: 5.80 3.60 -1.30|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    SpriteComponent:
+      TexturePath: Textures/Materials/Albedo/TEX_FoliageCluster_Albedo.teasset
+      TextureHandle: 0
+      MaterialHandle: 0
+      Color: 0.17 0.44 0.24 1.00
+      Size: 11.50 8.50
+      UVRect: 0.00 0.00 3.00 2.00
+      FlipX: false
+      FlipY: false
+  - Entity: 8
+    Tag: Biome_Highland_NorthRidge
+    TransformComponent:
+      Transform: -1.80 6.20 -1.25|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    SpriteComponent:
+      TexturePath: Textures/Materials/Albedo/TEX_StoneBrick_Albedo.teasset
+      TextureHandle: 0
+      MaterialHandle: 0
+      Color: 0.54 0.58 0.64 1.00
+      Size: 14.50 4.60
+      UVRect: 0.00 0.00 4.00 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 9
+    Tag: SpineRoad_Path2D
+    TransformComponent:
+      Transform: 0.00 0.00 -0.80|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    Path2DComponent:
+      bShowInEditor: true
+      DebugColor: 0.96 0.80 0.28 1.00
+      PathData: SpineRoad|2|0|1.400|8|1.250|-10.500,-1.800;-5.200,1.400;0.200,-1.200;5.400,2.200;10.200,-0.400|1.100,1.350,1.250,1.200,1.350|Entry,Village,Shrine,Ruin,Sanctum
+  - Entity: 10
+    Tag: POI_Entry_Clearing
+    TransformComponent:
+      Transform: -10.50 -1.80 -1.00|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    SpriteComponent:
+      TexturePath: Textures/EngineAssets/Tilesets/Starter_Terrain_Tiles.png
+      TextureHandle: 0
+      MaterialHandle: 0
+      Color: 0.50 0.72 0.52 1.00
+      Size: 3.40 3.00
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 11
+    Tag: POI_Village_Clearing
+    TransformComponent:
+      Transform: -5.20 1.40 -1.00|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    SpriteComponent:
+      TexturePath: Textures/Materials/Albedo/TEX_WeatheredWood_Albedo.teasset
+      TextureHandle: 0
+      MaterialHandle: 0
+      Color: 0.82 0.70 0.54 1.00
+      Size: 3.80 3.20
+      UVRect: 0.00 0.00 2.00 2.00
+      FlipX: false
+      FlipY: false
+  - Entity: 12
+    Tag: POI_Shrine_Clearing
+    TransformComponent:
+      Transform: 0.20 -1.20 -1.00|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    SpriteComponent:
+      TexturePath: Textures/Materials/Albedo/TEX_Cobblestone_Albedo.teasset
+      TextureHandle: 0
+      MaterialHandle: 0
+      Color: 0.68 0.78 0.90 1.00
+      Size: 3.60 3.20
+      UVRect: 0.00 0.00 2.00 2.00
+      FlipX: false
+      FlipY: false
+  - Entity: 13
+    Tag: POI_Ruin_Clearing
+    TransformComponent:
+      Transform: 5.40 2.20 -1.00|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    SpriteComponent:
+      TexturePath: Textures/Materials/Albedo/TEX_StoneBrick_Albedo.teasset
+      TextureHandle: 0
+      MaterialHandle: 0
+      Color: 0.64 0.62 0.66 1.00
+      Size: 3.80 3.40
+      UVRect: 0.00 0.00 2.00 2.00
+      FlipX: false
+      FlipY: false
+  - Entity: 14
+    Tag: POI_Sanctum_Clearing
+    TransformComponent:
+      Transform: 10.20 -0.40 -1.00|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    SpriteComponent:
+      TexturePath: Textures/Materials/Albedo/TEX_CrystalFacet_Albedo.teasset
+      TextureHandle: 0
+      MaterialHandle: 0
+      Color: 0.68 0.50 0.92 1.00
+      Size: 4.20 3.80
+      UVRect: 0.00 0.00 2.00 2.00
+      FlipX: false
+      FlipY: false
+  - Entity: 15
+    Tag: Explorer_Mannequin2D_Entry
+    TransformComponent:
+      Transform: -10.50 -1.80 0.20|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    SpriteComponent:
+      TexturePath: Textures/EngineAssets/Mannequin2D/TopDown/Male/Mannequin2D_TopDown_Male_Idle_Down.png
+      TextureHandle: 0
+      MaterialHandle: 0
+      Color: 1.00 1.00 1.00 1.00
+      Size: 1.45 1.45
+      UVRect: 0.00 0.00 1.00 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 16
+    Tag: VFX_Village_Campfire
+    TransformComponent:
+      Transform: -5.20 1.40 0.15|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    ParticleEmitterComponent:
+      EffectAsset: VFX/Fire/FX_StylizedFire.teasset
+      AutoPlay: true
+      bPreviewInEditor: true
+      WorldScale: 0.65
+      bShowFrame: false
+      bShowFrameInGame: false
+      FrameColor: 0.08 0.09 0.13 0.85
+  - Entity: 17
+    Tag: VFX_Forest_FallingLeaves
+    TransformComponent:
+      Transform: 5.80 4.60 0.15|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    ParticleEmitterComponent:
+      EffectAsset: VFX/Weather/FX_FallingLeaves.teasset
+      AutoPlay: true
+      bPreviewInEditor: true
+      WorldScale: 0.90
+      bShowFrame: false
+      bShowFrameInGame: false
+      FrameColor: 0.08 0.09 0.13 0.85
+  - Entity: 18
+    Tag: VFX_Highland_Waterfall
+    TransformComponent:
+      Transform: -2.20 5.60 0.15|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    ParticleEmitterComponent:
+      EffectAsset: VFX/Water/FX_Waterfall.teasset
+      AutoPlay: true
+      bPreviewInEditor: true
+      WorldScale: 0.70
+      bShowFrame: false
+      bShowFrameInGame: false
+      FrameColor: 0.08 0.09 0.13 0.85
+  - Entity: 19
+    Tag: VFX_Sanctum_Portal
+    TransformComponent:
+      Transform: 10.20 -0.40 0.15|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    ParticleEmitterComponent:
+      EffectAsset: VFX/Magic/FX_ArcanePortal.teasset
+      AutoPlay: true
+      bPreviewInEditor: true
+      WorldScale: 0.80
+      bShowFrame: false
+      bShowFrameInGame: false
+      FrameColor: 0.08 0.09 0.13 0.85
+  - Entity: 20
+    Tag: Light_Entry_Emerald
+    TransformComponent:
+      Transform: -10.50 -1.80 0.00|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    LightComponent:
+      Intensity: 0.40
+      Color: 0.28 0.92 0.56 1.00
+      Radius: 4.00
+      InnerAngle: 15.00
+      OuterAngle: 30.00
+      Direction: 0.00 -1.00
+      LineOffset: 0.00 0.00
+      Width: 0.50
+      FalloffExponent: 2.30
+  - Entity: 21
+    Tag: Light_Village_Warm
+    TransformComponent:
+      Transform: -5.20 1.40 0.00|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    LightComponent:
+      Intensity: 0.45
+      Color: 1.00 0.72 0.34 1.00
+      Radius: 4.60
+      InnerAngle: 15.00
+      OuterAngle: 30.00
+      Direction: 0.00 -1.00
+      LineOffset: 0.00 0.00
+      Width: 0.50
+      FalloffExponent: 2.30
+  - Entity: 22
+    Tag: Light_Shrine_Aqua
+    TransformComponent:
+      Transform: 0.20 -1.20 0.00|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    LightComponent:
+      Intensity: 0.42
+      Color: 0.36 0.86 1.00 1.00
+      Radius: 4.20
+      InnerAngle: 15.00
+      OuterAngle: 30.00
+      Direction: 0.00 -1.00
+      LineOffset: 0.00 0.00
+      Width: 0.50
+      FalloffExponent: 2.30
+  - Entity: 23
+    Tag: Light_Sanctum_Arcane
+    TransformComponent:
+      Transform: 10.20 -0.40 0.00|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    LightComponent:
+      Intensity: 0.50
+      Color: 0.78 0.40 1.00 1.00
+      Radius: 4.80
+      InnerAngle: 15.00
+      OuterAngle: 30.00
+      Direction: 0.00 -1.00
+      LineOffset: 0.00 0.00
+      Width: 0.50
+      FalloffExponent: 2.30
+  - Entity: 24
+    Tag: Collectible_Shrine_Relic
+    TransformComponent:
+      Transform: 0.20 -1.20 0.15|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    SpriteComponent:
+      TexturePath: Textures/EngineAssets/Sprites/Starter_Collectibles.png
+      TextureHandle: 0
+      MaterialHandle: 0
+      Color: 1.00 1.00 1.00 1.00
+      Size: 0.85 0.85
+      UVRect: 0.50 0.00 0.75 1.00
+      FlipX: false
+      FlipY: false
+  - Entity: 25
+    Tag: Collectible_Ruin_Potion
+    TransformComponent:
+      Transform: 5.40 2.20 0.15|0.00 0.00 0.00|1.00 1.00 1.00
+      Parent: 0
+    SpriteComponent:
+      TexturePath: Textures/EngineAssets/Sprites/Starter_Collectibles.png
+      TextureHandle: 0
+      MaterialHandle: 0
+      Color: 1.00 1.00 1.00 1.00
+      Size: 0.80 0.80
+      UVRect: 0.75 0.00 1.00 1.00
+      FlipX: false
+      FlipY: false
+---BeginSceneScript---
+// Open-World Top-Down PCG Showcase Consumer Script
+// Evaluates PCG_OpenWorld_WithPathSpine.teasset and populates the live Path2DComponent + props
+// through GameplayUtils and typed ObjectRef component TE_FUNCTION() calls.
+on_ready() {
+    var pcg = PCGUtils.EvaluateAsset("PCG/OpenWorld/PCG_OpenWorld_WithPathSpine.teasset", 1337);
+    if (pcg == nil) {
+        return;
+    }
+
+    var scale = 0.045;
+    var roadEnt = GameplayUtils.FindEntity(scene, "SpineRoad_Path2D");
+    if (roadEnt.is_valid && pcg.GetPathCount() > 0) {
+        var roadComp = GameplayUtils.GetComponent(scene, roadEnt.id, "Path2DComponent");
+        if (roadComp != nil) {
+            roadComp.Clear();
+            roadComp.SetName("SpineRoad");
+            roadComp.SetMode(2);
+            roadComp.SetCornerRadius(1.2);
+            var len = pcg.GetPathLength(0);
+            var d = 0.0;
+            while (d <= len) {
+                roadComp.AddPoint(pcg.SamplePathX(0, d) * scale, pcg.SamplePathY(0, d) * scale);
+                d = d + 32.0;
+            }
+        }
+    }
+
+    var count = pcg.GetPointCount();
+    var maxSpawn = 32;
+    var i = 0;
+    while (i < count && i < maxSpawn) {
+        var px = pcg.GetPointX(i) * scale;
+        var py = pcg.GetPointY(i) * scale;
+        var prop = GameplayUtils.SpawnEntity(scene, "LivePCGProp_" + i, vec2(px, py));
+        GameplayUtils.AddComponentByName(scene, prop.id, "SpriteComponent");
+        var sp = GameplayUtils.GetComponent(scene, prop.id, "SpriteComponent");
+        if (sp != nil) {
+            sp.SetTexturePath("Textures/EngineAssets/Sprites/Starter_Collectibles.png");
+            sp.SetSize(0.45, 0.45);
+            sp.SetUVRect(0.0, 0.0, 0.25, 1.0);
+        }
+        i = i + 1;
+    }
+
+    PCGUtils.ReleaseAsset(pcg);
+}
+---EndSceneScript---

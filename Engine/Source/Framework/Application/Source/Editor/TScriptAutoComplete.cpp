@@ -5,6 +5,25 @@
 #include "TScriptSyntaxHighlighter.hpp"
 #include "Reflection/TEReflection.hpp"
 #include "ComponentRegistry.hpp"
+#include "EngineTypes/TEMap.hpp"
+
+static TEMap<TEString, TScriptAutoComplete::CompletionSourceFn> &GetExternalCompletionSources()
+{
+    static TEMap<TEString, TScriptAutoComplete::CompletionSourceFn> s_Sources;
+    return s_Sources;
+}
+
+void TScriptAutoComplete::RegisterCompletionSourceFn(const TEString &sourceId, CompletionSourceFn fn)
+{
+    if (sourceId.IsEmpty() || !fn)
+        return;
+    GetExternalCompletionSources()[sourceId] = TEMove(fn);
+}
+
+void TScriptAutoComplete::UnregisterCompletionSourceFn(const TEString &sourceId)
+{
+    GetExternalCompletionSources().Remove(sourceId);
+}
 
 const TEArray<TScriptCompletionItem> &TScriptAutoComplete::GetAllBuiltins()
 {
@@ -77,6 +96,11 @@ const TEArray<TScriptCompletionItem> &TScriptAutoComplete::GetAllBuiltins()
         {"if", "if (${1:condition})\n{\n    ${2}\n}", "If condition statement", TScriptCompletionKind::Snippet},
         {"ifelse", "if (${1:condition})\n{\n    ${2}\n}\nelse\n{\n    ${3}\n}", "If-else branch",
          TScriptCompletionKind::Snippet},
+        {"switch", "switch (${1:value})\n{\n    case ${2:1}:\n        ${3}\n    default:\n        ${4}\n}",
+         "Switch-case branch statement", TScriptCompletionKind::Snippet},
+        {"parallel", "parallel\n{\n    branch {\n        ${1}\n    }\n    branch {\n        ${2}\n    }\n}",
+         "Execute independent task branches concurrently", TScriptCompletionKind::Snippet},
+        {"break", "break;", "Exit current loop or switch case", TScriptCompletionKind::Keyword},
         {"while", "while (${1:condition})\n{\n    ${2}\n}", "While loop", TScriptCompletionKind::Snippet},
 
         // Language Keywords & Property Macro
@@ -84,8 +108,6 @@ const TEArray<TScriptCompletionItem> &TScriptAutoComplete::GetAllBuiltins()
         {"const", "const ", "Constant qualifier", TScriptCompletionKind::Keyword},
         {"return", "return ${1};", "Return statement", TScriptCompletionKind::Keyword},
         {"public:", "public:\n    ", "Public class member access section", TScriptCompletionKind::Keyword},
-        {"private:", "private:\n    ", "Private class member access section", TScriptCompletionKind::Keyword},
-        {"protected:", "protected:\n    ", "Protected class member access section", TScriptCompletionKind::Keyword},
         {"TE_PROPERTY", "TE_PROPERTY(${1:DisplayName = \"Name\"})", "Expose property to inspector",
          TScriptCompletionKind::Snippet},
 
@@ -97,8 +119,7 @@ const TEArray<TScriptCompletionItem> &TScriptAutoComplete::GetAllBuiltins()
         {"uint64", "uint64", "64-bit unsigned integer / Entity ID", TScriptCompletionKind::Type},
         {"string", "string", "String literal type", TScriptCompletionKind::Type},
         {"bool", "bool", "Boolean type (true / false)", TScriptCompletionKind::Type},
-        {"vec2", "vec2", "2D vector type (x, y)", TScriptCompletionKind::Type},
-        {"TComponent", "TComponent", "Base component class for TScript", TScriptCompletionKind::Type}};
+        {"vec2", "vec2", "2D vector type (x, y)", TScriptCompletionKind::Type}};
     return builtins;
 }
 
@@ -227,7 +248,7 @@ TEArray<TScriptCompletionItem> TScriptAutoComplete::GetCompletions(const TEStrin
         [&](const TEString &fnName, const TEFuncId &)
         {
             const TEFunctionDesc *fnDesc = TEReflectionRegistry::Get().FindFunction(fnName);
-            if (fnDesc && fnDesc->HasFlag(TEFunc_Private))
+            if (!fnDesc)
                 return;
 
             int dotIdx = fnName.Find(".");
@@ -291,7 +312,7 @@ TEArray<TScriptCompletionItem> TScriptAutoComplete::GetCompletions(const TEStrin
             }
         });
 
-    // Wire TEReflectionRegistry classes (and public/protected reflected properties)
+    // Wire TEReflectionRegistry classes (reflected properties are always public in True-ECS)
     TEReflectionRegistry::Get().GetAllClasses().ForEach(
         [&](const TEString &clsName, const TEClass &cls)
         {
@@ -307,20 +328,43 @@ TEArray<TScriptCompletionItem> TScriptAutoComplete::GetCompletions(const TEStrin
             {
                 for (const auto &prop : cls.GetProperties())
                 {
-                    if (prop.HasFlag(TEProp_Private))
-                        continue;
                     TEString fullProp = clsName + "." + prop.GetName();
                     if (!addedLabels.Contains(fullProp) &&
                         (contextWord.IsEmpty() || StartsWithIgnoreCase(fullProp, contextWord) ||
                          StartsWithIgnoreCase(prop.GetName(), contextWord)))
                     {
                         addedLabels.Add(fullProp);
-                        results.Add(
-                            {fullProp, fullProp, "Property (" + clsName + ")", TScriptCompletionKind::Property});
+                        TEString detail =
+                            prop.GetTooltip().IsEmpty() ? ("Property (" + clsName + ")") : prop.GetTooltip();
+                        results.Add({fullProp, fullProp, detail, TScriptCompletionKind::Property});
                     }
                 }
             }
         });
+
+    // Decentralized completion sources registered by owning engine modules & plugins
+    {
+        auto &sources = GetExternalCompletionSources();
+        sources.ForEach(
+            [&](const TEString &, const CompletionSourceFn &fn)
+            {
+                if (!fn)
+                    return;
+                TEArray<TScriptCompletionItem> ext;
+                fn(contextWord, linePrefix, scriptSource, ext);
+                for (const auto &item : ext)
+                {
+                    if (item.Label.IsEmpty() || addedLabels.Contains(item.Label))
+                        continue;
+                    if (contextWord.IsEmpty() || StartsWithIgnoreCase(item.Label, contextWord) ||
+                        StartsWithIgnoreCase(item.InsertText, contextWord))
+                    {
+                        addedLabels.Add(item.Label);
+                        results.Add(item);
+                    }
+                }
+            });
+    }
 
     for (const auto &item : all)
     {
@@ -461,11 +505,8 @@ void TScriptAutoComplete::RegisterWithUICodeEdit()
         { return TScriptAutoComplete::GetCodeCompletions(prefix, linePrefix, fullSource); });
 }
 
-namespace
-{
 struct TScriptUICodeEditAutoRegistrar
 {
     TScriptUICodeEditAutoRegistrar() { TScriptAutoComplete::RegisterWithUICodeEdit(); }
 };
 static TScriptUICodeEditAutoRegistrar s_TScriptUICodeEditAutoRegistrar;
-} // namespace

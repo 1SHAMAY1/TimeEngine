@@ -1,0 +1,146 @@
+UIAsset: UI_Theme_PixelArcade
+# TimeEngine Pure-ECS UI Layout Asset (.teasset)
+DesignResolution: 1920.0 1080.0
+DPIScaleRule: 0
+InputConfig: 0|0|0|0|0|0
+ECSNode: 1|0|ThemeRoot|1
+ECSComp: 1|TagComponent
+ECSComp: 1|TransformComponent
+ECSComp: 1|HUDCanvasComponent
+ECSProp: ReferenceSize=1920.0 1080.0
+ECSProp: ScaleRule=0
+ECSProp: Visible=true
+ECSProp: Active=true
+ECSProp: IsModal=false
+ECSComp: 1|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=1.00 1.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=1920.0 1080.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=0
+ECSProp: Visible=true
+ECSNode: 2|1|ThemeCard|1
+ECSComp: 2|TagComponent
+ECSComp: 2|TransformComponent
+ECSComp: 2|HUDRectComponent
+ECSProp: AnchorMin=0.50 0.50
+ECSProp: AnchorMax=0.50 0.50
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=460.0 260.0
+ECSProp: Pivot=0.50 0.50
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 2|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=1.00 1.00 1.00 1.00
+ECSProp: BorderColor=0.98 0.82 0.22 1.00
+ECSProp: BorderWidth=1.5
+ECSProp: NineSliceBordersPx=16.0 16.0 16.0 16.0
+ECSProp: Rounding=10.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_PixelArcade.png
+ECSComp: 2|HUDLayoutGroupComponent
+ECSProp: Mode=2
+ECSProp: Spacing=12.0
+ECSProp: ContentPadding=28.0 24.0 28.0 24.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=1
+ECSProp: VAlign=0
+ECSNode: 3|2|ThemeTitle|1
+ECSComp: 3|TagComponent
+ECSComp: 3|TransformComponent
+ECSComp: 3|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=404.0 42.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 3|HUDTextComponent
+ECSProp: Text=PIXEL ARCADE
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PressStart2P.teasset
+ECSProp: FontSize=26.0
+ECSProp: Color=0.98 0.82 0.22 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=1
+ECSProp: VAlign=1
+ECSNode: 4|2|ThemeSub|1
+ECSComp: 4|TagComponent
+ECSComp: 4|TransformComponent
+ECSComp: 4|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=404.0 24.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 4|HUDTextComponent
+ECSProp: Text=8-Bit Crisp Nearest  //  Retro HUD
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsRegular.teasset
+ECSProp: FontSize=13.0
+ECSProp: Color=0.82 0.86 0.94 0.90
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=1
+ECSProp: VAlign=1
+ECSNode: 5|2|SampleBar|1
+ECSComp: 5|TagComponent
+ECSComp: 5|TransformComponent
+ECSComp: 5|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=360.0 16.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=3
+ECSProp: Visible=true
+ECSComp: 5|HUDGaugeComponent
+ECSProp: Value=0.76
+ECSProp: Min=0.00
+ECSProp: Max=1.00
+ECSProp: Kind=0
+ECSProp: InnerRadiusFrac=0.72
+ECSProp: FillColor=0.98 0.82 0.22 1.00
+ECSProp: TrackColor=0.10 0.14 0.22 0.85
+ECSProp: CornerRadius=6.0
+ECSProp: TrackTexturePath=Textures/UI/Gauges/TEX_Gauge_LinearTrack.png
+ECSProp: FillTexturePath=Textures/UI/Gauges/TEX_Gauge_LinearFill.png
+ECSNode: 6|2|SampleBtn|1
+ECSComp: 6|TagComponent
+ECSComp: 6|TransformComponent
+ECSComp: 6|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=220.0 44.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=4
+ECSProp: Visible=true
+ECSComp: 6|HUDButtonComponent
+ECSProp: Label=PREVIEW STYLE
+ECSProp: OnClickAction=Theme_Preview
+ECSProp: Enabled=true
+ECSProp: ToggleMode=false
+ECSProp: Checked=false
+ECSProp: NormalColor=0.14 0.22 0.34 0.92
+ECSProp: HoverColor=0.20 0.32 0.50 0.96
+ECSProp: PressedColor=0.10 0.44 0.78 1.00
+ECSProp: BorderColor=0.35 0.58 0.90 0.65
+ECSProp: TextColor=0.96 0.97 0.99 1.00
+ECSProp: Rounding=6.0
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PressStart2P.teasset
+ECSProp: FontSize=14.0
+ECSProp: SkinSliceBordersPx=12.0 12.0 12.0 12.0
+ECSProp: NormalSkinPath=Textures/UI/Buttons/TEX_Btn_Dark_Normal.png
+ECSProp: HoverSkinPath=Textures/UI/Buttons/TEX_Btn_Dark_Hover.png
+ECSProp: PressedSkinPath=Textures/UI/Buttons/TEX_Btn_Dark_Pressed.png
+ECSComp: 6|HUDNavComponent
+ECSProp: Focusable=true
+ECSProp: ShowFocusRing=true

@@ -1,0 +1,15 @@
+PCGAsset: PCG_Scatter_RoadsideProps
+ModeId: Scatter
+GeneratorMode: 2
+QualityTier: 2
+Seed: 8840
+Bounds: -256.00|-256.00|256.00|256.00
+TargetCount: 0
+Path: WindingTrail|1|0|20.000|8|26.000|-220.000,-120.000;-80.000,40.000;70.000,-50.000;220.000,110.000|22.000,26.000,30.000,24.000|TrailStart,BendA,BendB,TrailEnd
+---TSCRIPT---
+on_generate() {
+    if (GetPathCount() > 0) {
+        ScatterAlongPath(0, 44.0, 22.0, "LanternLeft");
+        ScatterAlongPath(0, 44.0, -22.0, "LanternRight");
+    }
+}

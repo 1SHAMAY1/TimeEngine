@@ -1,0 +1,11 @@
+AudioBusAsset: Bus_Voice
+BusName: Voice
+ParentBusName: Master
+ParentBusPath: 
+Volume: 1.00
+Pitch: 1.0
+Muted: false
+Solo: false
+MaxConcurrentVoices: 2
+DuckingTargetBus: Music
+DuckingAmount: 0.55

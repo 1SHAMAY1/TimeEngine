@@ -10,7 +10,8 @@
 enum class SpriteCreationMode
 {
     Vector,
-    PixelPaint
+    PixelPaint,
+    TScript
 };
 
 enum class VectorShapeType

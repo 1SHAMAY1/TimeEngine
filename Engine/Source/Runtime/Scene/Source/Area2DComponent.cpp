@@ -5,19 +5,20 @@
 
 Area2DComponent::Area2DComponent()
 {
-    isTrigger = true;
-    isStatic = false;
-    shape.type = CollisionType::AABB;
+    Collider.isTrigger = true;
+    Collider.isStatic = false;
+    Collider.shape.type = CollisionType::AABB;
 }
 
 void Area2DComponent::OnAttach()
 {
-    isTrigger = true;
-    isStatic = false;
+    Collider.isTrigger = true;
+    Collider.isStatic = false;
 }
 
 void Area2DComponent::Tick(float deltaTime)
 {
+    (void)deltaTime;
     // Per-frame monitoring updates if needed
 }
 
@@ -26,8 +27,8 @@ void Area2DComponent::OnUpdateShape(const TEMatrix4 &worldTransform)
     TEVector2 pos = {worldTransform[3].x, worldTransform[3].y};
     TEVector2 halfSize = {Size.x * 0.5f * TEVector::Length(TEVector(worldTransform[0])),
                           Size.y * 0.5f * TEVector::Length(TEVector(worldTransform[1]))};
-    shape.aabb.min = {pos.x - halfSize.x, pos.y - halfSize.y};
-    shape.aabb.max = {pos.x + halfSize.x, pos.y + halfSize.y};
+    Collider.shape.aabb.min = {pos.x - halfSize.x, pos.y - halfSize.y};
+    Collider.shape.aabb.max = {pos.x + halfSize.x, pos.y + halfSize.y};
 }
 
 void Area2DComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldTransform,
@@ -49,7 +50,7 @@ void Area2DComponent::OnRender(Renderer2D *renderer, const TEMatrix4 &worldTrans
     renderer->DrawLine(TEVector2(c3.x, c3.y), TEVector2(c0.x, c0.y), kThickness, col);
 }
 
-void Area2DComponent::UpdateOverlaps(const TEArray<EntityID> &newOverlaps)
+void Area2DComponent::UpdateOverlaps(const TEArray<EntityID> &newOverlaps, EntityID selfID)
 {
     if (!MonitoringEnabled)
         return;
@@ -58,7 +59,7 @@ void Area2DComponent::UpdateOverlaps(const TEArray<EntityID> &newOverlaps)
     for (size_t i = 0; i < newOverlaps.Num(); ++i)
     {
         EntityID id = newOverlaps[i];
-        if (id == GetOwnerEntity().GetID())
+        if (selfID != NullEntity && id == selfID)
             continue;
 
         newSet.Add(id);

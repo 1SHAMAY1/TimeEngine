@@ -11,6 +11,7 @@ public:
     static void Register(const TEString &name, const TERef<Material> &material);
     static TERef<Material> Get(const TEString &name);
     static bool Exists(const TEString &name);
+    static void Clear();
 
     // MaterialParamCollection Cache (O(1) shared global parameters)
     static void RegisterCollection(const TEString &nameOrPath, const TERef<MaterialParamCollection> &collection);

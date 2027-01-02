@@ -3,42 +3,12 @@
 #include "ComponentRegistry.hpp"
 #include "RigidBody2DComponent.hpp"
 
-TE_CLASS(Component, DisplayName = "StaticBody 2D Component")
-class TE_API StaticBody2DComponent : public TComponent
+TE_CLASS(Component, DisplayName = "StaticBody 2D Component", Category = "Physics")
+class TE_API StaticBody2DComponent
 {
 public:
     GENERATED_BODY(StaticBody2DComponent)
 
-    TE_PROPERTY(bool, Enabled, "Enabled", true)
-
-    virtual void OnInitialize() override
-    {
-        TComponent::OnInitialize();
-        auto *rb = GetOwnerEntity().GetComponent<RigidBody2DComponent>();
-        if (!rb)
-        {
-            rb = GetOwnerEntity().AddComponent<RigidBody2DComponent>();
-        }
-        if (rb)
-        {
-            rb->SetRigidBodyType(ERigidBodyType2D::Static);
-            rb->Mass = 0.0f;
-        }
-    }
-
-    virtual TEString GetClassName() const override { return StaticClassName; }
+    TE_PROPERTY(DisplayName = "Enabled")
+    bool Enabled = true;
 };
-
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(StaticBody2DComponent, "Static Body 2D", "Physics & Collisions",
-                   [](EntityID id, EntityManager *em)
-                   {
-                       em->AddComponent<StaticBody2DComponent>(id);
-                       auto *rb = em->AddComponent<RigidBody2DComponent>(id);
-                       if (rb)
-                       {
-                           rb->SetRigidBodyType(ERigidBodyType2D::Static);
-                           rb->Mass = 0.0f;
-                       }
-                   })
-#endif

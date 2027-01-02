@@ -1,36 +1,40 @@
 #include "PreRequisites.h"
 #include "TScriptLexer.hpp"
 
-static const TEMap<TEString, TScriptTokenType> s_Keywords = {
-    {"var", TScriptTokenType::Var},
-    {"float", TScriptTokenType::FloatKw},
-    {"int", TScriptTokenType::IntKw},
-    {"string", TScriptTokenType::StringKw},
-    {"bool", TScriptTokenType::BoolKw},
-    {"TEVector2", TScriptTokenType::Vec2Kw},
-    {"if", TScriptTokenType::If},
-    {"else", TScriptTokenType::Else},
-    {"while", TScriptTokenType::While},
-    {"for", TScriptTokenType::For},
-    {"return", TScriptTokenType::Return},
-    {"and", TScriptTokenType::And},
-    {"or", TScriptTokenType::Or},
-    {"not", TScriptTokenType::Not},
-    {"true", TScriptTokenType::True},
-    {"false", TScriptTokenType::False},
-    {"nil", TScriptTokenType::Nil},
-    {"null", TScriptTokenType::Nil},
-    {"public", TScriptTokenType::PublicKw},
-    {"private", TScriptTokenType::PrivateKw},
-    {"protected", TScriptTokenType::ProtectedKw},
-    {"class", TScriptTokenType::ClassKw},
-    {"T_REGISTER_PROPERTY", TScriptTokenType::TRegisterPropertyKw},
-    {"on_ready", TScriptTokenType::OnReady},
-    {"on_update", TScriptTokenType::OnUpdate},
-    {"on_collision", TScriptTokenType::OnCollision},
-    {"on_input", TScriptTokenType::OnInput},
-    {"on_timer", TScriptTokenType::OnTimer},
-    {"on_destroy", TScriptTokenType::OnDestroy}};
+static const TEMap<TEString, TScriptTokenType> s_Keywords = {{"var", TScriptTokenType::Var},
+                                                             {"float", TScriptTokenType::FloatKw},
+                                                             {"int", TScriptTokenType::IntKw},
+                                                             {"string", TScriptTokenType::StringKw},
+                                                             {"bool", TScriptTokenType::BoolKw},
+                                                             {"TEVector2", TScriptTokenType::Vec2Kw},
+                                                             {"if", TScriptTokenType::If},
+                                                             {"else", TScriptTokenType::Else},
+                                                             {"switch", TScriptTokenType::Switch},
+                                                             {"case", TScriptTokenType::Case},
+                                                             {"default", TScriptTokenType::Default},
+                                                             {"break", TScriptTokenType::Break},
+                                                             {"parallel", TScriptTokenType::Parallel},
+                                                             {"branch", TScriptTokenType::Branch},
+                                                             {"while", TScriptTokenType::While},
+                                                             {"for", TScriptTokenType::For},
+                                                             {"return", TScriptTokenType::Return},
+                                                             {"and", TScriptTokenType::And},
+                                                             {"or", TScriptTokenType::Or},
+                                                             {"not", TScriptTokenType::Not},
+                                                             {"true", TScriptTokenType::True},
+                                                             {"false", TScriptTokenType::False},
+                                                             {"nil", TScriptTokenType::Nil},
+                                                             {"null", TScriptTokenType::Nil},
+                                                             {"public", TScriptTokenType::PublicKw},
+                                                             {"static", TScriptTokenType::StaticKw},
+                                                             {"class", TScriptTokenType::ClassKw},
+                                                             {"TE_PROPERTY", TScriptTokenType::TEPropertyKw},
+                                                             {"on_ready", TScriptTokenType::OnReady},
+                                                             {"on_update", TScriptTokenType::OnUpdate},
+                                                             {"on_collision", TScriptTokenType::OnCollision},
+                                                             {"on_input", TScriptTokenType::OnInput},
+                                                             {"on_timer", TScriptTokenType::OnTimer},
+                                                             {"on_destroy", TScriptTokenType::OnDestroy}};
 
 TScriptLexer::TScriptLexer(TEString source) : m_Source(TEMove(source)) {}
 
@@ -82,7 +86,9 @@ void TScriptLexer::SkipWhitespaceAndComments()
             break;
         case '\n':
             return; // Let token loop handle newline as token
-        case '#':   // Python comment
+        case '#':   // Attribute #[...] or Python comment
+            if (PeekNext() == '[')
+                return;
             while (!IsAtEnd() && Peek() != '\n')
                 Advance();
             break;
@@ -254,6 +260,9 @@ TEArray<TScriptToken> TScriptLexer::Tokenize()
             break;
         case ':':
             tokens.push_back(MakeToken(TScriptTokenType::Colon));
+            break;
+        case '#':
+            tokens.push_back(MakeToken(TScriptTokenType::Hash));
             break;
         case '%':
             tokens.push_back(MakeToken(TScriptTokenType::Percent));

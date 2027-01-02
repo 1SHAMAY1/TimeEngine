@@ -1,50 +1,37 @@
 #include "PreRequisites.h"
 #include "UserEnumAsset.hpp"
-#include "AssetRegistry.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
-#include "AssetManager.hpp"
 
-TE_REGISTER_ASSET(UserEnumAsset);
-
-UserEnumAsset::UserEnumAsset(const TEString &name) : m_Name(name) {}
-
-TERef<Asset> UserEnumAsset::Clone() const
+void UserEnumAsset::AddEntry(const TEString &name, int64 value, const TEString &displayName)
 {
-    auto copy = CreateRef<UserEnumAsset>(m_Name);
-    copy->m_Entries = m_Entries;
-    copy->m_SourcePath = m_SourcePath;
-    copy->m_IsBitmask = m_IsBitmask;
-    return copy;
-}
-
-void UserEnumAsset::AddEntry(const TEString &name, int64_t value, const TEString &displayName)
-{
-    m_Entries.Add(TEEnumEntry(name, value, displayName));
+    Entries.Add(TEEnumEntry(name, value, displayName));
 }
 
 void UserEnumAsset::RemoveEntry(size_t index)
 {
-    if (index < m_Entries.Num())
-        m_Entries.RemoveAt(index);
+    if (index < Entries.Num())
+        Entries.RemoveAt(index);
 }
 
 void UserEnumAsset::RegisterInReflection() const
 {
-    if (m_Name.IsEmpty())
+    if (Name.IsEmpty())
         return;
 
     auto &reg = TEReflectionRegistry::Get();
-    if (!m_SourcePath.IsEmpty())
-        reg.UnregisterTypesBySourcePath(m_SourcePath);
+    if (!SourcePath.IsEmpty())
+        reg.UnregisterTypesBySourcePath(SourcePath);
 
-    TEReflectedEnum en(m_Name, TETypeSource::EditorAsset, m_SourcePath);
-    en.Entries = m_Entries;
-    en.IsBitmask = m_IsBitmask;
+    TEReflectedEnum en(Name, TETypeSource::EditorAsset, SourcePath);
+    en.Entries = Entries;
+    en.IsBitmask = IsBitmask;
     reg.RegisterEnum(en);
 }
 
-bool UserEnumAsset::LoadFromFile(const TEString &path)
+bool UserEnumAsset::LoadFromFile(UserEnumAsset &outAsset, const TEString &path)
 {
     if (!TEFileSystem::Exists(path))
     {
@@ -52,22 +39,21 @@ bool UserEnumAsset::LoadFromFile(const TEString &path)
         return false;
     }
 
-    m_SourcePath = path;
-    m_Handle = AssetRegistry::RegisterPath(path);
-    m_Entries.Clear();
-    m_IsBitmask = false;
+    outAsset.SourcePath = path;
+    outAsset.Entries.Clear();
+    outAsset.IsBitmask = false;
 
     bool ok = TEFileSystem::ForEachLine(path,
-                                        [this](const TEString &line)
+                                        [&](const TEString &line)
                                         {
                                             if (line.StartsWith("UserEnum: "))
                                             {
-                                                m_Name = line.Mid(10).Trim();
+                                                outAsset.Name = line.Mid(10).Trim();
                                             }
                                             else if (line.StartsWith("Bitmask: "))
                                             {
                                                 TEString bStr = line.Mid(9).Trim();
-                                                m_IsBitmask =
+                                                outAsset.IsBitmask =
                                                     (bStr == "1" || bStr.Equals("true", ESearchCase::IgnoreCase));
                                             }
                                             else if (line.StartsWith("Entry: "))
@@ -76,28 +62,28 @@ bool UserEnumAsset::LoadFromFile(const TEString &path)
                                                 if (parts.Num() >= 2)
                                                 {
                                                     TEString name = parts[0];
-                                                    int64_t value = parts[1].ToInt64();
+                                                    int64 value = parts[1].ToInt64();
                                                     TEString display = parts.Num() >= 3 ? parts[2] : name;
-                                                    m_Entries.Add(TEEnumEntry(name, value, display));
+                                                    outAsset.Entries.Add(TEEnumEntry(name, value, display));
                                                 }
                                             }
                                             return true;
                                         });
     if (ok)
-        RegisterInReflection();
+        outAsset.RegisterInReflection();
     return ok;
 }
 
-bool UserEnumAsset::SaveToFile(const TEString &path)
+bool UserEnumAsset::SaveToFile(UserEnumAsset &asset, const TEString &path)
 {
-    m_SourcePath = path;
+    asset.SourcePath = path;
     TEString content;
-    content += "UserEnum: " + m_Name + "\n";
-    content += TEString("Bitmask: ") + (m_IsBitmask ? "1" : "0") + "\n";
-    content += "EntryCount: " + TEString::FromInt(m_Entries.Num()) + "\n";
-    for (size_t i = 0; i < m_Entries.Num(); ++i)
+    content += "UserEnum: " + asset.Name + "\n";
+    content += TEString("Bitmask: ") + (asset.IsBitmask ? "1" : "0") + "\n";
+    content += "EntryCount: " + TEString::FromInt(TECast<int32>(asset.Entries.Num())) + "\n";
+    for (size_t i = 0; i < asset.Entries.Num(); ++i)
     {
-        const TEEnumEntry &e = m_Entries[i];
+        const TEEnumEntry &e = asset.Entries[i];
         content += "Entry: " + e.Name + "|" + TEString::FromInt64(e.Value) + "|" + e.DisplayName + "\n";
     }
 
@@ -107,12 +93,63 @@ bool UserEnumAsset::SaveToFile(const TEString &path)
         return false;
     }
 
-    RegisterInReflection();
+    asset.RegisterInReflection();
     return true;
 }
 
-void UserEnumAsset::OnContentBrowserCreate(const TEString &path)
+static AssetTypeDescriptor MakeUserEnumAssetDescriptor()
 {
-    m_Name = path.GetStem();
-    SaveToFile(path);
+    AssetTypeDescriptor desc;
+    desc.TypeName = "UserEnum";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<UserEnumAsset>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Data/UserEnumIcon.png";
+    desc.DefaultHoverDescription = "User-defined reflected enum asset";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto *data = w.GetData<UserEnumAsset>(h);
+        if (!data)
+            data = w.AddData<UserEnumAsset>(h);
+        return data && UserEnumAsset::LoadFromFile(*data, path);
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        const auto *data = w.GetData<UserEnumAsset>(h);
+        if (!data)
+            return false;
+        UserEnumAsset copy = *data;
+        return UserEnumAsset::SaveToFile(copy, path);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        const auto *srcData = w.GetData<UserEnumAsset>(src);
+        if (!srcData)
+            return false;
+        auto *dstData = w.GetData<UserEnumAsset>(dst);
+        if (!dstData)
+            dstData = w.AddData<UserEnumAsset>(dst);
+        if (!dstData)
+            return false;
+        *dstData = *srcData;
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto *data = w.AddData<UserEnumAsset>(h);
+        if (!data)
+            return false;
+        data->Name = name.IsEmpty() ? "NewEnum" : name;
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
+    {
+        UserEnumAsset en;
+        en.Name = path.GetStem();
+        UserEnumAsset::SaveToFile(en, path);
+    };
+    return desc;
 }
+
+TE_REGISTER_ASSET_TYPE(UserEnum, MakeUserEnumAssetDescriptor())

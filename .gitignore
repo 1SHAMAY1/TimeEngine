@@ -60,11 +60,11 @@ recent_projects.txt
 TimeEditor/Info.plist
 TimeEditor/TimeEditor.rc
 
-# ImGui Layouts & Editor Runtime Temp Files
+# UI Layouts & Editor Runtime Temp Files
 Config/
+**/Config/
 /Config/
 *.ini
-imgui.ini
 temp_viewport_capture.png
 *.bak
 
@@ -73,6 +73,10 @@ Saved/
 **/Saved/
 Saved
 **/Saved
+
+# Editor snapshot history directories
+.te/
+**/.te/
 
 # Engine Runtime Logs
 **/*_TimeEngineLog.json
@@ -91,3 +95,10 @@ Core_TimeEngineLog.json
 __pycache__/
 *.py[cod]
 .github/reports/
+
+# VitePress Documentation Site (Tools/DocsSite/)
+Tools/DocsSite/node_modules/
+Tools/DocsSite/.vitepress/cache/
+Tools/DocsSite/.vitepress/dist/
+Tools/DocsSite/.vitepress/generated/
+

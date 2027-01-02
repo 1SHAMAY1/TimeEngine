@@ -4,25 +4,31 @@
 #include "../Core/SkeletalPoseEvaluator.hpp"
 #include "PreRequisites.h"
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 #include "TEColor.hpp"
 #include "MathUtils.hpp"
 
-class SkeletalMesh2DComponent : public TComponent
+class SkeletalMesh2DComponent
 {
 public:
     GENERATED_BODY(SkeletalMesh2DComponent)
 
-    TE_PROPERTY(bool, Playing, "Playing", true)
-    TE_PROPERTY(bool, Loop, "Loop", true)
-    TE_PROPERTY(float, TimeScale, "Time Scale", 1.0f)
-    TE_PROPERTY(TEString, DefaultAnimation, "Default Animation", "idle")
-    TE_PROPERTY(TEString, ActiveSkin, "Skin", "default")
-    TE_PROPERTY(TEColor, TintColor, "Tint Color", TEColor::White())
-    TE_PROPERTY(bool, ShowBoneGizmos, "Show Bone Gizmos", false)
+    TE_PROPERTY(DisplayName = "Playing")
+    bool Playing = true;
+    TE_PROPERTY(DisplayName = "Loop")
+    bool Loop = true;
+    TE_PROPERTY(DisplayName = "Time Scale")
+    float TimeScale = 1.0f;
+    TE_PROPERTY(DisplayName = "Default Animation")
+    TEString DefaultAnimation = "idle";
+    TE_PROPERTY(DisplayName = "Skin")
+    TEString ActiveSkin = "default";
+    TE_PROPERTY(DisplayName = "Tint Color")
+    TEColor TintColor = TEColor::White();
+    TE_PROPERTY(DisplayName = "Show Bone Gizmos")
+    bool ShowBoneGizmos = false;
 
     SkeletalMesh2DComponent();
-    virtual ~SkeletalMesh2DComponent() = default;
+    ~SkeletalMesh2DComponent() = default;
 
     void OnCreate();
     void OnUpdate(float dt);

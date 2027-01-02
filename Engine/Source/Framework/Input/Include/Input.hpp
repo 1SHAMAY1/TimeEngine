@@ -6,6 +6,8 @@
 #include "Events/Event.h"
 #include "KeyCodes.hpp"
 #include "MouseCodes.hpp"
+#include "InputRouting.hpp"
+#include "MathUtils.hpp"
 
 struct TE_API InputState
 {
@@ -25,13 +27,6 @@ struct TE_API MouseDelta
     MouseDelta(float x, float y) : x(x), y(y) {}
 };
 
-enum class ECursorLockMode : uint8_t
-{
-    None = 0,    // Normal free cursor
-    Locked = 1,  // Hidden and locked to center (FPS / Look)
-    Confined = 2 // Normal or hidden, constrained to viewport
-};
-
 class Input
 {
 public:
@@ -42,6 +37,22 @@ public:
     TE_API static float GetMouseX();
     TE_API static float GetMouseY();
     TE_API static TEPair<float, float> GetMousePosition();
+
+    // --- Routed Gameplay Queries (gated by InputRouting policy & viewport-local coords) ---
+    TE_FUNCTION()
+    TE_API static bool IsGameplayKeyPressed(KeyCode key);
+
+    TE_FUNCTION()
+    TE_API static bool IsGameplayMouseButtonPressed(MouseCode button);
+
+    TE_FUNCTION()
+    TE_API static bool GetGameplayMouseButtonDown(int button);
+
+    TE_FUNCTION()
+    TE_API static TEVector2 GetViewportMousePosition();
+
+    TE_FUNCTION()
+    TE_API static MouseDelta GetViewportMouseDelta();
 
     TE_API static void OnKeyPressed(KeyCode key, Event *e, bool isRepeat);
     TE_API static void OnKeyReleased(KeyCode key, Event *e);
@@ -59,15 +70,13 @@ public:
     TE_API static bool IsCursorVisible();
 
     // --- Mouse Scroll ---
-    TE_API static MouseDelta GetMouseScrollDelta(); // (x, y)
+    TE_API static MouseDelta GetMouseScrollDelta();  // (x, y) — drains accumulated delta
+    TE_API static MouseDelta PeekMouseScrollDelta(); // (x, y) — non-destructive peek
     TE_API static void SetMouseScrollDelta(float x, float y);
 
     // --- Mouse Buttons ---
     TE_API static bool GetMouseButtonDown(int button); // 0=left, 1=right, 2=middle
     TE_API static bool GetMouseButtonUp(int button);
-
-    // --- TimeGUI Key Mapping ---
-    TE_API static TimeGUIKey ToTimeGUIKey(KeyCode key);
 
 private:
     static void *s_Window;
@@ -77,6 +86,11 @@ private:
     static TEMap<MouseCode, InputState> s_MouseStates;
     static float s_MouseScrollX;
     static float s_MouseScrollY;
+    static float s_LastMouseX;
+    static float s_LastMouseY;
+    static float s_MouseDeltaX;
+    static float s_MouseDeltaY;
+    static bool s_HasLastMouse;
     static bool s_MouseButtonDown[3];
     static bool s_MouseButtonUp[3];
 };

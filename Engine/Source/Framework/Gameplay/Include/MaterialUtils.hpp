@@ -11,31 +11,31 @@ TE_CLASS()
 class TE_API MaterialUtils
 {
 public:
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TERef<Material> GetMaterial(const TEString &pathOrName);
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TERef<MaterialParamCollection> GetCollection(const TEString &pathOrName);
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static TERef<MaterialInstance> CreateDynamicInstance(const TERef<Material> &baseMaterial);
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static void SetCollectionFloat(const TEString &collectionPath, const TEString &paramName, float32 value);
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static void SetCollectionColor(const TEString &collectionPath, const TEString &paramName, const TEColor &color);
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static void LerpInstanceFloat(const TERef<MaterialInstance> &target, const TEString &paramName, float32 fromVal,
                                   float32 toVal, float32 alpha);
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static void SetMaterialQuality(int32 qualityLevel);
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static int32 GetMaterialQuality();
 
-    TE_FUNCTION(Static, Public)
+    TE_FUNCTION()
     static float32 GetMaterialMemoryUsageMB();
 };

@@ -1,5 +1,4 @@
 #pragma once
-#include "Asset.hpp"
 #include "EngineTypes/TEMap.hpp"
 #include "MaterialTypes.hpp"
 #include "PreRequisites.h"
@@ -20,7 +19,7 @@ public:
 
 // Standalone user-editable MaterialModule .teasset with Variable Registry + TScript hook
 TE_CLASS()
-class TE_API MaterialModuleAsset : public Asset, public IMaterialModule
+class TE_API MaterialModuleAsset : public IMaterialModule
 {
 public:
     GENERATED_BODY(MaterialModuleAsset)
@@ -42,31 +41,11 @@ public:
     TEArray<MaterialParamEntry> &GetVariables() { return m_Variables; }
     const TEArray<MaterialParamEntry> &GetVariables() const { return m_Variables; }
 
-    // Asset Interface
-    virtual AssetHandle GetHandle() const override { return m_Handle; }
-    virtual const TEString &GetType() const override
-    {
-        static TEString s_Type = "MaterialModule";
-        return s_Type;
-    }
-    virtual const TEString &GetName() const override { return m_Name; }
-    virtual const TEString &GetHoverDescription() const override
-    {
-        static TEString s_Desc = "Reusable Material Module (.teasset)";
-        return s_Desc;
-    }
-    virtual TEString GetDefaultIconPath() const override
-    {
-        return "Resources/Editor/Icons/Assets/Core/MaterialIcon.png";
-    }
-    virtual TERef<class Texture> GetIcon() const override { return nullptr; }
-    virtual TERef<class Texture> GetThumbnail() const override { return nullptr; }
-    virtual TERef<Asset> Clone() const override;
-    virtual bool LoadFromFile(const TEString &path) override;
-    virtual void OnContentBrowserCreate(const TEString &path) override;
-
+    const TEString &GetName() const { return m_Name; }
     void SetName(const TEString &name) { m_Name = name; }
-    void SetHandle(AssetHandle handle) { m_Handle = handle; }
+
+    bool LoadFromFile(const TEString &path);
+    static void CreateDefaultOnDisk(const TEString &path);
 
 private:
     TEString m_Name = "NewMaterialModule";
@@ -74,7 +53,6 @@ private:
     EMaterialQualityLevel m_MinQuality = EMaterialQualityLevel::Low;
     TEArray<MaterialParamEntry> m_Variables;
     TEString m_TScriptSource;
-    AssetHandle m_Handle = 0;
 };
 
 class TE_API MaterialModuleRegistry

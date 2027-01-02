@@ -87,7 +87,7 @@ void OpenGLVertexArray::AddVertexBuffer(const TERef<VertexBuffer> &vertexBuffer)
         return;
     }
 
-    uint32_t index = 0;
+    uint32_t index = m_VertexBufferIndexOffset;
     for (const auto &element : layout)
     {
         switch (element.Type)
@@ -105,6 +105,8 @@ void OpenGLVertexArray::AddVertexBuffer(const TERef<VertexBuffer> &vertexBuffer)
                                       element.Normalized ? GL_TRUE : GL_FALSE, layout.GetStride(),
                                       (const void *)(uintptr_t)element.Offset);
             }
+            if (glad_glVertexAttribDivisor)
+                glVertexAttribDivisor(index, element.InstanceDivisor);
             index++;
             break;
         }
@@ -121,6 +123,8 @@ void OpenGLVertexArray::AddVertexBuffer(const TERef<VertexBuffer> &vertexBuffer)
                 glVertexAttribIPointer(index, element.GetComponentCount(), ShaderDataTypeToOpenGLBaseType(element.Type),
                                        layout.GetStride(), (const void *)(uintptr_t)element.Offset);
             }
+            if (glad_glVertexAttribDivisor)
+                glVertexAttribDivisor(index, element.InstanceDivisor);
             index++;
             break;
         }
@@ -139,7 +143,7 @@ void OpenGLVertexArray::AddVertexBuffer(const TERef<VertexBuffer> &vertexBuffer)
                                           (const void *)(uintptr_t)(element.Offset + sizeof(float) * count * i));
                 }
                 if (glad_glVertexAttribDivisor)
-                    glVertexAttribDivisor(index, 1);
+                    glVertexAttribDivisor(index, element.InstanceDivisor);
                 index++;
             }
             break;
@@ -149,7 +153,8 @@ void OpenGLVertexArray::AddVertexBuffer(const TERef<VertexBuffer> &vertexBuffer)
         }
     }
 
-    m_VertexBuffer = vertexBuffer;
+    m_VertexBufferIndexOffset = index;
+    m_VertexBuffers.Add(vertexBuffer);
 }
 
 void OpenGLVertexArray::SetIndexBuffer(const TERef<IndexBuffer> &indexBuffer)

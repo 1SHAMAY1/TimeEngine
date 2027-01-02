@@ -40,7 +40,7 @@ struct TECurveKey
 // =========================================================================
 // Core Math Curves (Zero-Allocation O(log N) Evaluation)
 // =========================================================================
-struct TECurveFloat
+struct TE_API TECurveFloat
 {
     TEArray<TECurveKey> Keys;
     ECurveExtrapolation Extrapolation = ECurveExtrapolation::Clamp;
@@ -54,7 +54,7 @@ struct TECurveFloat
     bool IsEmpty() const { return Keys.IsEmpty(); }
 };
 
-struct TECurveVector
+struct TE_API TECurveVector
 {
     TECurveFloat X;
     TECurveFloat Y;
@@ -66,7 +66,7 @@ struct TECurveVector
     TEVector EvaluateNormalized(float32 alpha) const;
 };
 
-struct TECurveColor
+struct TE_API TECurveColor
 {
     TECurveFloat R;
     TECurveFloat G;
@@ -82,7 +82,7 @@ struct TECurveColor
 // =========================================================================
 // Layer 1: Standalone Curve Assets (UE5 UCurve* Equivalent — .teasset)
 // =========================================================================
-struct TECurveFloatAsset
+struct TE_API TECurveFloatAsset
 {
     TEString Name = "UntitledCurveFloat";
     TECurveFloat Curve;
@@ -91,7 +91,7 @@ struct TECurveFloatAsset
     bool LoadFromFile(const TEString &filePath);
 };
 
-struct TECurveVectorAsset
+struct TE_API TECurveVectorAsset
 {
     TEString Name = "UntitledCurveVector";
     TECurveVector Curve;
@@ -100,7 +100,7 @@ struct TECurveVectorAsset
     bool LoadFromFile(const TEString &filePath);
 };
 
-struct TECurveColorAsset
+struct TE_API TECurveColorAsset
 {
     TEString Name = "UntitledCurveColor";
     TECurveColor Curve;

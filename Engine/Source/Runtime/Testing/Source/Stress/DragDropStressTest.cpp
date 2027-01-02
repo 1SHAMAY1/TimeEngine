@@ -2,9 +2,7 @@
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
 #include "Editor/DragDrop/DragDropTypes.hpp"
-#include "Editor/DragDrop/IDragDropHandler.hpp"
-#include "Editor/DragDrop/DragDropRegistry.hpp"
-#include "Editor/DragDrop/DragDropManager.hpp"
+#include "Editor/ECS/EditorSystems.hpp"
 #include "Events/ApplicationEvent.h"
 #include "Events/Event.h"
 
@@ -17,7 +15,7 @@ TE_STRESS_TEST_CASE(DragDropStress, PayloadEncodingBenchmark)
     TEArray<TEString> samplePaths;
     for (int i = 0; i < 50; ++i)
     {
-        samplePaths.Add("Assets/Subfolder/Path_Number_" + TEString::FromInt(i) + "/AssetFile.tescene");
+        samplePaths.Add("Assets/Subfolder/Path_Number_" + TEString::FromInt(i) + "/AssetFile.teasset");
     }
 
     TE_BENCHMARK("Encode_Decode_50_Paths", 10000,
@@ -25,8 +23,8 @@ TE_STRESS_TEST_CASE(DragDropStress, PayloadEncodingBenchmark)
                  {
                      for (int i = 0; i < 10000; ++i)
                      {
-                         auto encoded = DragDropManager::EncodeStringArray(samplePaths);
-                         auto decoded = DragDropManager::DecodeStringArray(encoded.Data(), encoded.Num());
+                         auto encoded = EditorDragDropSystem::EncodeStringArray(samplePaths);
+                         auto decoded = EditorDragDropSystem::DecodeStringArray(encoded.Data(), encoded.Num());
                          TE_CHECK_EQ(decoded.Num(), 50);
                      }
                  });

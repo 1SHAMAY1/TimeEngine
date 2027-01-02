@@ -1,70 +1,52 @@
 #include "PreRequisites.h"
-#include "Settings/EditorViewportCameraSettings.hpp"
+#include "Editor/Settings/EditorViewportCameraSettings.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "Layers/EditorLayer.hpp"
+#include "PropertyDrawers.hpp"
 #include "TimeGUI.hpp"
+#include "TimeGUIToolkit.hpp"
 
-TE_REGISTER_EDITOR_SETTINGS(EditorViewportCameraSettings);
-
-namespace
+EditorViewportCameraConfig &EditorViewportCameraConfig::Get()
 {
-static float s_CameraMoveSpeed = 5.0f;
-static float s_CameraZoomSpeed = 0.25f;
-static float s_MouseSensitivity = 1.0f;
-static bool s_InvertZoomDirection = false;
-static bool s_SmoothPan = true;
-static float s_PanDamping = 0.85f;
-} // namespace
+    static EditorViewportCameraConfig s_Config;
+    return s_Config;
+}
 
-void EditorViewportCameraSettings::OnDrawSettingsUI(TERef<EditorLayer> editor)
+static void DrawEditorViewportCameraSettings()
 {
-    TimeGUI::TextColored(TEColor(0.2f, 0.7f, 1.0f, 1.0f), "Viewport Camera Controls");
-    TimeGUI::Separator();
+    TEPropertyDrawerRegistry::Get().DrawReflectedStruct("EditorViewportCameraConfig",
+                                                        &EditorViewportCameraConfig::Get());
 
-    TimeGUI::SliderFloat("Camera Pan Speed", &s_CameraMoveSpeed, 0.5f, 50.0f, "%.1f");
-    TimeGUI::SliderFloat("Camera Zoom Speed", &s_CameraZoomSpeed, 0.05f, 2.0f, "%.2f");
-    TimeGUI::SliderFloat("Mouse Sensitivity", &s_MouseSensitivity, 0.1f, 5.0f, "%.2f");
-
-    TimeGUI::Spacing();
-    TimeGUI::TextColored(TEColor(0.2f, 0.7f, 1.0f, 1.0f), "Navigation Dynamics");
-    TimeGUI::Separator();
-
-    TimeGUI::Checkbox("Invert Scroll Wheel Zoom", &s_InvertZoomDirection);
-    TimeGUI::Checkbox("Enable Smooth Camera Panning", &s_SmoothPan);
-    if (s_SmoothPan)
+    if (EditorLayer *editor = EditorLayer::GetActive())
     {
-        TimeGUI::SliderFloat("Pan Inertia / Damping", &s_PanDamping, 0.1f, 0.99f, "%.2f");
-    }
+        TimeGUI::Spacing(6.0f);
+        TimeGUIToolkit::SectionHeader("Active Camera State");
 
-    if (editor)
-    {
-        TimeGUI::Spacing();
-        TimeGUI::TextColored(TEColor(0.2f, 0.7f, 1.0f, 1.0f), "Active Camera State");
-        TimeGUI::Separator();
-
-        auto camPos = editor->GetCameraPosition();
+        TEVector camPos = editor->GetCameraPosition();
         float posArr[3] = {camPos.x, camPos.y, camPos.z};
         if (TimeGUI::DragFloat3("Position (X, Y, Z)", posArr, 0.1f))
-        {
             editor->SetCameraPosition(TEVector(posArr[0], posArr[1], posArr[2]));
-        }
 
         float zoom = editor->GetCameraZoom();
         if (TimeGUI::SliderFloat("Zoom Level", &zoom, 0.01f, 20.0f, "%.2fx"))
-        {
             editor->SetCameraZoom(zoom);
-        }
-    }
-
-    TimeGUI::Spacing();
-    TimeGUI::Separator();
-
-    if (TimeGUI::Button("Reset Camera Defaults", 200.0f, 26.0f))
-    {
-        s_CameraMoveSpeed = 5.0f;
-        s_CameraZoomSpeed = 0.25f;
-        s_MouseSensitivity = 1.0f;
-        s_InvertZoomDirection = false;
-        s_SmoothPan = true;
-        s_PanDamping = 0.85f;
     }
 }
+
+static SettingsPageComponent BuildEditorViewportCameraSettingsPage()
+{
+    SettingsPageComponent page;
+    page.Scope = ESettingsScope::Editor;
+    page.PageId = "Editor.Viewport.Camera";
+    page.Category = "Viewport";
+    page.DisplayName = "Camera Navigation";
+    page.Tooltip = "Viewport pan/zoom sensitivity, smooth damping, and live active camera transform";
+    page.Order = 30;
+    page.TargetStructTypeId = TEReflectionRegistry::Get().InternTypeId("EditorViewportCameraConfig");
+    page.TargetDataPtr = &EditorViewportCameraConfig::Get();
+    page.CustomDrawFn = DrawEditorViewportCameraSettings;
+    page.ResetToDefaultsFn = []() { EditorViewportCameraConfig::Get() = EditorViewportCameraConfig{}; };
+    return page;
+}
+
+TE_REGISTER_SETTINGS_PAGE(EditorViewportCameraSettings, BuildEditorViewportCameraSettingsPage);

@@ -1,0 +1,201 @@
+UIAsset: UI_Demo_ControlsBoard
+# TimeEngine Pure-ECS UI Layout Asset (.teasset)
+DesignResolution: 1920.0 1080.0
+DPIScaleRule: 0
+InputConfig: 0|0|0|0|0|0
+ECSNode: 1|0|DemoRoot|1
+ECSComp: 1|TagComponent
+ECSComp: 1|TransformComponent
+ECSComp: 1|HUDCanvasComponent
+ECSProp: ReferenceSize=1920.0 1080.0
+ECSProp: ScaleRule=0
+ECSProp: Visible=true
+ECSProp: Active=true
+ECSProp: IsModal=false
+ECSComp: 1|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=1.00 1.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=1920.0 1080.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=0
+ECSProp: Visible=true
+ECSNode: 2|1|Board|1
+ECSComp: 2|TagComponent
+ECSComp: 2|TransformComponent
+ECSComp: 2|HUDRectComponent
+ECSProp: AnchorMin=0.50 0.50
+ECSProp: AnchorMax=0.50 0.50
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=920.0 560.0
+ECSProp: Pivot=0.50 0.50
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 2|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=1.00 1.00 1.00 1.00
+ECSProp: BorderColor=0.00 0.00 0.00 0.00
+ECSProp: BorderWidth=0.0
+ECSProp: NineSliceBordersPx=18.0 18.0 18.0 18.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_DarkGlass.png
+ECSComp: 2|HUDLayoutGroupComponent
+ECSProp: Mode=2
+ECSProp: Spacing=18.0
+ECSProp: ContentPadding=32.0 28.0 32.0 28.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=0
+ECSProp: VAlign=0
+ECSNode: 3|2|Heading|1
+ECSComp: 3|TagComponent
+ECSComp: 3|TransformComponent
+ECSComp: 3|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=856.0 36.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 3|HUDTextComponent
+ECSProp: Text=UI CONTROLS GALLERY  //  PURE-ECS WIDGETS
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=22.0
+ECSProp: Color=0.42 0.84 1.00 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=0
+ECSProp: VAlign=1
+ECSNode: 4|2|Grid|1
+ECSComp: 4|TagComponent
+ECSComp: 4|TransformComponent
+ECSComp: 4|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=856.0 440.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 4|HUDLayoutGroupComponent
+ECSProp: Mode=3
+ECSProp: Spacing=18.0
+ECSProp: ContentPadding=4.0 4.0 4.0 4.0
+ECSProp: GridColumns=2
+ECSProp: HAlign=0
+ECSProp: VAlign=0
+ECSNode: 5|4|D_HP|1
+ECSComp: 5|TagComponent
+ECSComp: 5|TransformComponent
+ECSComp: 5|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=320.0 56.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 5|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Bars/W_HealthBar.teasset
+ECSNode: 6|4|D_MP|1
+ECSComp: 6|TagComponent
+ECSComp: 6|TransformComponent
+ECSComp: 6|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=320.0 56.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 6|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Bars/W_ManaBar.teasset
+ECSNode: 7|4|D_SL|1
+ECSComp: 7|TagComponent
+ECSComp: 7|TransformComponent
+ECSComp: 7|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=340.0 44.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=3
+ECSProp: Visible=true
+ECSComp: 7|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Controls/W_SliderRow.teasset
+ECSNode: 8|4|D_TG|1
+ECSComp: 8|TagComponent
+ECSComp: 8|TransformComponent
+ECSComp: 8|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=180.0 40.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=4
+ECSProp: Visible=true
+ECSComp: 8|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Buttons/W_ToggleSwitch.teasset
+ECSNode: 9|4|D_B1|1
+ECSComp: 9|TagComponent
+ECSComp: 9|TransformComponent
+ECSComp: 9|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=200.0 48.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=5
+ECSProp: Visible=true
+ECSComp: 9|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Buttons/W_PrimaryButton.teasset
+ECSNode: 10|4|D_B2|1
+ECSComp: 10|TagComponent
+ECSComp: 10|TransformComponent
+ECSComp: 10|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=200.0 48.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=6
+ECSProp: Visible=true
+ECSComp: 10|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Buttons/W_SecondaryButton.teasset
+ECSNode: 11|4|D_KP|1
+ECSComp: 11|TagComponent
+ECSComp: 11|TransformComponent
+ECSComp: 11|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=140.0 36.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=7
+ECSProp: Visible=true
+ECSComp: 11|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Controls/W_KeyPrompt.teasset
+ECSNode: 12|4|D_CD|1
+ECSComp: 12|TagComponent
+ECSComp: 12|TransformComponent
+ECSComp: 12|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=96.0 96.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=8
+ECSProp: Visible=true
+ECSComp: 12|HUDSubWidgetComponent
+ECSProp: SubWidgetAssetPath=UI/Widgets/Bars/W_RadialCooldown.teasset

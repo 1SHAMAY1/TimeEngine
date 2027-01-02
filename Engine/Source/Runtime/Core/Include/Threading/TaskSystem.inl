@@ -9,6 +9,7 @@ inline void TaskSystem::InitRenderThread(void *nativeWindow) {
     threadEnabled[TaskType::RENDER] = true;
     if (nativeWindow)
     {
+        RendererContext::SetNativeWindow(nativeWindow);
         s_RenderThread = CreateScope<RenderThread>(nativeWindow);
     }
 }
@@ -28,9 +29,23 @@ inline void TaskSystem::SubmitRenderFrame(const std::function<void()>& renderJob
         renderJob();
 }
 
+inline void TaskSystem::SignalRenderDrawDataConsumed() {
+    if (s_RenderThread)
+        s_RenderThread->SignalDrawDataConsumed();
+}
+
+inline void TaskSystem::WaitRenderDrawDataConsumed() {
+    if (s_RenderThread)
+        s_RenderThread->WaitDrawDataConsumed();
+}
+
 inline void TaskSystem::WaitRenderFrame() {
     if (s_RenderThread)
         s_RenderThread->WaitFrame();
+}
+
+inline bool TaskSystem::IsRenderThreadRunning() {
+    return s_RenderThread && s_RenderThread->IsRunning();
 }
 
 inline void TaskSystem::ExecuteOnRenderThreadBlocking(const std::function<void()> &task) {
@@ -108,6 +123,9 @@ inline void TaskSystem::RestartThread(TaskType type) {
         case TaskType::AUDIO:
             InitAudioThread();
             break;
+        case TaskType::PHYSICS:
+            InitPhysicsThread();
+            break;
         default:
             break;
     }
@@ -131,6 +149,11 @@ inline void TaskSystem::ShutdownAudioThread() {
     }
 }
 
+inline void TaskSystem::ShutdownAllPools() {
+    threadPools.Clear();
+    threadEnabled.Clear();
+}
+
 inline void TaskSystem::SubmitAudioTask(const TEAction &audioJob) {
     if (s_AudioThread)
     {
@@ -139,6 +162,55 @@ inline void TaskSystem::SubmitAudioTask(const TEAction &audioJob) {
     else if (audioJob)
     {
         audioJob();
+    }
+}
+
+inline void TaskSystem::InitPhysicsThread() {
+    threadEnabled[TaskType::PHYSICS] = true;
+    if (!s_PhysicsThread)
+    {
+        s_PhysicsThread = CreateScope<PhysicsThread>();
+    }
+}
+
+inline void TaskSystem::ShutdownPhysicsThread() {
+    if (s_PhysicsThread)
+    {
+        s_PhysicsThread->Shutdown();
+        s_PhysicsThread.reset();
+    }
+}
+
+inline bool TaskSystem::IsPhysicsThreadRunning() {
+    return s_PhysicsThread && s_PhysicsThread->IsRunning();
+}
+
+inline void TaskSystem::SubmitPhysicsTask(const TEAction &physicsJob) {
+    if (s_PhysicsThread)
+    {
+        s_PhysicsThread->SubmitTask(physicsJob);
+    }
+    else if (physicsJob)
+    {
+        physicsJob();
+    }
+}
+
+inline void TaskSystem::ExecuteOnPhysicsThreadBlocking(const TEAction &physicsJob) {
+    if (s_PhysicsThread)
+    {
+        s_PhysicsThread->ExecuteBlocking(physicsJob);
+    }
+    else if (physicsJob)
+    {
+        physicsJob();
+    }
+}
+
+inline void TaskSystem::WaitPhysicsIdle() {
+    if (s_PhysicsThread)
+    {
+        s_PhysicsThread->WaitIdle();
     }
 }
 
@@ -158,6 +230,11 @@ inline void TaskSystem::Submit(TaskType type, const std::function<void()>& job) 
 
     if (type == TaskType::AUDIO) {
         SubmitAudioTask(job);
+        return;
+    }
+
+    if (type == TaskType::PHYSICS) {
+        SubmitPhysicsTask(job);
         return;
     }
 

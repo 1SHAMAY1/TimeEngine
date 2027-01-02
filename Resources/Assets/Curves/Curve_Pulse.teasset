@@ -1,5 +1,0 @@
-CurveFloat: Curve_Pulse
-Key: 0.0 | 0.0 | 0.0 | 4.0 | CubicBezier
-Key: 0.20 | 1.0 | 0.0 | 0.0 | CubicBezier
-Key: 0.45 | 0.15 | 0.0 | 0.0 | CubicBezier
-Key: 1.0 | 0.0 | 0.0 | 0.0 | CubicBezier

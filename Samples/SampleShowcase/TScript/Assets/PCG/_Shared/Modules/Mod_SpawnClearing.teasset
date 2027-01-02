@@ -1,0 +1,8 @@
+PCGModule: Mod_SpawnClearing
+Category: Filter
+Description: Carves a safe circular clearing around the origin for player spawn or campfire POIs
+---TSCRIPT---
+on_apply() {
+    var r = GetParam("ClearingRadius", 56.0);
+    ExcludeCircle(0.0, 0.0, r);
+}

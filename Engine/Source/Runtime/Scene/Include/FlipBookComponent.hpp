@@ -1,24 +1,28 @@
 #pragma once
 #include "PreRequisites.h"
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 #include "FlipBookAnimation.hpp"
 #include "AnimationStateMachine2D.hpp"
 
-TE_CLASS(Component, DisplayName = "FlipBook Component")
-class TE_API FlipBookComponent : public TComponent
+TE_CLASS(Component, DisplayName = "FlipBook Component", Category = "2D Rendering", IconKey = "Assets/2D/FlipBookIcon")
+class TE_API FlipBookComponent
 {
 public:
     GENERATED_BODY(FlipBookComponent)
 
-    TE_PROPERTY(TEString, AnimationAssetPath, "Animation Asset", "")
-    TE_PROPERTY(float, PlaybackRate, "Playback Rate", 1.0f)
-    TE_PROPERTY(bool, AutoPlay, "Auto Play", true)
-    TE_PROPERTY(bool, FlipX, "Flip X", false)
-    TE_PROPERTY(bool, FlipY, "Flip Y", false)
+    TE_PROPERTY(DisplayName = "Animation Asset")
+    TEString AnimationAssetPath = "";
+    TE_PROPERTY(DisplayName = "Playback Rate")
+    float PlaybackRate = 1.0f;
+    TE_PROPERTY(DisplayName = "Auto Play")
+    bool AutoPlay = true;
+    TE_PROPERTY(DisplayName = "Flip X")
+    bool FlipX = false;
+    TE_PROPERTY(DisplayName = "Flip Y")
+    bool FlipY = false;
 
     FlipBookComponent() = default;
-    virtual ~FlipBookComponent() override = default;
+    ~FlipBookComponent() = default;
 
     void SetAnimation(const TERef<FlipBookAnimation> &anim) { m_Animation = anim; }
     TERef<FlipBookAnimation> GetAnimation() const { return m_Animation; }
@@ -43,8 +47,6 @@ public:
     const TEVector4 &GetCurrentUVRect() const { return m_CurrentUVRect; }
     void SetCurrentUVRect(const TEVector4 &uv) { m_CurrentUVRect = uv; }
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
-
 private:
     TERef<FlipBookAnimation> m_Animation;
     float m_CurrentTime = 0.0f;
@@ -52,8 +54,3 @@ private:
     TEVector4 m_CurrentUVRect = {0.0f, 0.0f, 1.0f, 1.0f};
     bool m_IsPlaying = true;
 };
-
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(FlipBookComponent, "FlipBook 2D", "2D Rendering",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<FlipBookComponent>(id); })
-#endif

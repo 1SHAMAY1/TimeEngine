@@ -64,5 +64,5 @@ Before committing any shader source:
 2. **MSVC Build Verification**:
    Build the debug configuration to test shader compilation integration:
    ```powershell
-   .\Scripts\Windows\MSVC\BuildDebug.bat
+   .\Scripts\Windows\MSVC\Build.bat Debug
    ```

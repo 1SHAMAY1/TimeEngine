@@ -1,9 +1,61 @@
 #include "SkeletalDataAsset.hpp"
-#include "AssetManager.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
 
-TE_REGISTER_ASSET(SkeletalDataAsset);
+static AssetTypeDescriptor MakeSkeletal2DDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "SkeletalData";
+    desc.OwnerModule = "Skeletal2DPlugin";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<SkeletalDataAsset>>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Plugins/Experimental/Skeletal2DPlugin/Resources/Icons/PluginIcon.png";
+    desc.DefaultHoverDescription = "TimeEngine Native 2D Skeletal Animation & Rig (.teasset)";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = CreateRef<SkeletalDataAsset>();
+        if (!asset->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<SkeletalDataAsset>(h, asset);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = w.GetPayloadRef<SkeletalDataAsset>(h);
+        return asset && asset->SaveToFile(path);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        auto srcAsset = w.GetPayloadRef<SkeletalDataAsset>(src);
+        if (!srcAsset)
+            return false;
+        w.SetPayloadRef<SkeletalDataAsset>(dst, srcAsset->Clone());
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<SkeletalDataAsset>();
+        asset->SetName(name.IsEmpty() ? "NewSkeleton" : name);
+        w.SetPayloadRef<SkeletalDataAsset>(h, asset);
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &w, AssetHandle h, const TEString &path)
+    {
+        auto asset = w.GetPayloadRef<SkeletalDataAsset>(h);
+        if (!asset)
+        {
+            asset = CreateRef<SkeletalDataAsset>();
+            w.SetPayloadRef<SkeletalDataAsset>(h, asset);
+        }
+        asset->OnContentBrowserCreate(path);
+    };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(SkeletalData, MakeSkeletal2DDescriptor())
 
 namespace
 {
@@ -381,7 +433,7 @@ static TEVector2 ReadVec2Json(const MiniJsonValue *v, const TEVector2 &def = TEV
 
 SkeletalDataAsset::SkeletalDataAsset() {}
 
-TERef<Asset> SkeletalDataAsset::Clone() const
+TERef<SkeletalDataAsset> SkeletalDataAsset::Clone() const
 {
     auto cloned = CreateRef<SkeletalDataAsset>();
     cloned->m_Name = m_Name;
@@ -465,6 +517,12 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
         return false;
     }
 
+    size_t jsonStart = content.Find("{");
+    if (jsonStart != TEString::npos && jsonStart > 0)
+    {
+        content = content.Substr(jsonStart);
+    }
+
     MiniJsonValue root;
     MiniJsonParser parser(content);
     if (!parser.Parse(root) || root.Type != MiniJsonType::Object)
@@ -485,7 +543,7 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
     else if (const auto *nameVLegacy = root.Get("Name"))
         m_Name = nameVLegacy->AsString("NewSkeleton");
 
-    // 1. Bones (supports v2.0, v1.0, and legacy capitalized keys)
+    // 1. Bones (supports v1.0 and legacy capitalized keys)
     const MiniJsonValue *bonesArr = root.Get("bones");
     if (!bonesArr)
         bonesArr = root.Get("Bones");
@@ -543,7 +601,7 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
         }
     }
 
-    // 2. Slots / Attachments (.tetexture references)
+    // 2. Slots / Attachments (Texture2D .teasset references)
     if (const auto *slotsArr = root.Get("slots"))
     {
         if (slotsArr->Type == MiniJsonType::Array)
@@ -801,7 +859,7 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
     }
 
     m_Hierarchy.CalculateBindPoseMatrices();
-    TE_CORE_INFO("[SkeletalDataAsset] Loaded v2.0 skeleton '{0}' ({1} bones, {2} IK, {3} sockets, {4} clips) from {5}",
+    TE_CORE_INFO("[SkeletalDataAsset] Loaded v1.0 skeleton '{0}' ({1} bones, {2} IK, {3} sockets, {4} clips) from {5}",
                  m_Name.c_str(), TECast<int>(m_Hierarchy.GetBoneCount()), TECast<int>(m_IKConstraints.Num()),
                  TECast<int>(m_Sockets.Num()), TECast<int>(m_Animations.size()), path.c_str());
     return true;
@@ -810,6 +868,7 @@ bool SkeletalDataAsset::LoadFromFile(const TEString &path)
 bool SkeletalDataAsset::SaveToFile(const TEString &path)
 {
     TEString json;
+    json += "// AssetType: Skeletal2D\n";
     json += "{\n";
     json += "  \"type\": \"TimeEngineSkeletalData\",\n";
     json += "  \"version\": \"2.0\",\n";
@@ -1031,7 +1090,7 @@ bool SkeletalDataAsset::SaveToFile(const TEString &path)
     }
 
     m_SourcePath = path;
-    TE_CORE_INFO("[SkeletalDataAsset] Saved v2.0 skeleton to {0}", path.c_str());
+    TE_CORE_INFO("[SkeletalDataAsset] Saved v1.0 skeleton to {0}", path.c_str());
     return true;
 }
 

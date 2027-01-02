@@ -9,7 +9,11 @@ struct ProjectConfig
     TEString AssetDirectory;
     TEString ScriptModulePath;
     TEString ThumbnailPath;
+    TEString IconPath;
+    TEString SplashImagePath;
+    TEString SplashVideoPath;
     TEArray<TEString> EnabledPlugins;
+    bool SourceModule = false;
 };
 
 class TE_API Project
@@ -21,6 +25,14 @@ public:
         if (!s_ActiveProject)
             return s_Empty;
         return s_ActiveProject->m_ProjectDirectory;
+    }
+
+    static const TEString &GetProjectFilePath()
+    {
+        static TEString s_Empty = "";
+        if (!s_ActiveProject)
+            return s_Empty;
+        return s_ActiveProject->m_ProjectFilePath;
     }
 
     static TEString GetAssetDirectory()
@@ -48,10 +60,12 @@ public:
 
     static bool LoadProjectSettings();
     static void SaveProjectSettings();
+    static void RegisterStartupAudioBuses();
 
 private:
     ProjectConfig m_Config;
     TEString m_ProjectDirectory;
+    TEString m_ProjectFilePath;
 
     inline static TERef<Project> s_ActiveProject;
 };

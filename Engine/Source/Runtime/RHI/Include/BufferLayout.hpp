@@ -59,11 +59,13 @@ struct BufferElement
     uint32_t Size = 0;
     size_t Offset = 0;
     bool Normalized = false;
+    uint32_t InstanceDivisor = 0; // 0 = per-vertex, 1 = per-instance, N = per N instances
 
     BufferElement() = default;
 
-    BufferElement(ShaderDataType type, const TEString &name, bool normalized = false)
-        : Name(name), Type(type), Size(ShaderDataTypeSize(type)), Offset(0), Normalized(normalized)
+    BufferElement(ShaderDataType type, const TEString &name, bool normalized = false, uint32_t instanceDivisor = 0)
+        : Name(name), Type(type), Size(ShaderDataTypeSize(type)), Offset(0), Normalized(normalized),
+          InstanceDivisor(instanceDivisor)
     {
     }
 

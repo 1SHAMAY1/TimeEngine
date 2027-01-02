@@ -1,24 +1,12 @@
 #include "PreRequisites.h"
 #include "MovementMode.hpp"
-#include "AssetManager.hpp"
-
-TEString MovementMode::GetDefaultIconPath() const
-{
-    return "Resources/Editor/Icons/Assets/Gameplay/MovementModeIcon.png";
-}
-
-TERef<Asset> MovementMode::Clone() const
-{
-    auto clone = CreateRef<MovementMode>(m_Name);
-    clone->m_Variables = m_Variables;
-    clone->m_SourceText = m_SourceText;
-    return clone;
-}
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 
 bool MovementMode::SaveToFile(const TEString &path)
 {
     TEString out;
-    out += "Name=" + m_Name + "\n";
+    out += "MovementMode: " + m_Name + "\n";
     for (const auto &kv : m_Variables)
     {
         const auto &v = kv.second;
@@ -64,7 +52,9 @@ bool MovementMode::LoadFromFile(const TEString &path)
     for (size_t i = 0; i < lines.Size(); ++i)
     {
         TEString line = lines[i].Trim();
-        if (line.StartsWith("Name="))
+        if (line.StartsWith("MovementMode:"))
+            m_Name = line.Mid(13).Trim();
+        else if (line.StartsWith("Name="))
             m_Name = line.Mid(5);
         else if (line.StartsWith("Var="))
         {
@@ -89,13 +79,58 @@ bool MovementMode::LoadFromFile(const TEString &path)
     return true;
 }
 
-void MovementMode::OnContentBrowserCreate(const TEString &path)
+void MovementMode::CreateDefaultOnDisk(const TEString &path)
 {
-    m_Name = path.GetStem();
-    SetFloat("MaxSpeed", 8.0f);
-    SetFloat("Acceleration", 30.0f);
-    SetFloat("Friction", 12.0f);
-    SaveToFile(path);
+    MovementMode mode(path.GetStem());
+    mode.SetFloat("MaxSpeed", 8.0f);
+    mode.SetFloat("Acceleration", 30.0f);
+    mode.SetFloat("Friction", 12.0f);
+    mode.SaveToFile(path);
 }
 
-TE_REGISTER_ASSET(MovementMode);
+static AssetTypeDescriptor MakeMovementModeAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "MovementMode";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<MovementMode>>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Gameplay/MovementModeIcon.png";
+    desc.DefaultHoverDescription = "Unified UE5 Mover-style Movement Mode asset (.teasset).";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto mode = CreateRef<MovementMode>();
+        if (!mode->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<MovementMode>(h, mode);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto mode = w.GetPayloadRef<MovementMode>(h);
+        return mode && mode->SaveToFile(path);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        auto srcMode = w.GetPayloadRef<MovementMode>(src);
+        if (!srcMode)
+            return false;
+        auto clone = CreateRef<MovementMode>(srcMode->GetName());
+        clone->GetVariablesMutable() = srcMode->GetVariables();
+        clone->SetSourceText(srcMode->GetSourceText());
+        w.SetPayloadRef<MovementMode>(dst, clone);
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto mode = CreateRef<MovementMode>(name.IsEmpty() ? "NewMovementMode" : name);
+        w.SetPayloadRef<MovementMode>(h, mode);
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
+    { MovementMode::CreateDefaultOnDisk(path); };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(MovementMode, MakeMovementModeAssetDescriptor())

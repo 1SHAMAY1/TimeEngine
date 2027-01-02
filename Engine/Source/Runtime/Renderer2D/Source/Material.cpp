@@ -1,12 +1,14 @@
 #include "PreRequisites.h"
 #include "Material.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Log.h"
 #include "MaterialLibrary.hpp"
 #include "MaterialSerializer.hpp"
 #include "ShaderLibrary.hpp"
+#include "TScriptAsset.hpp"
+#include "TScriptInstance.hpp"
 #include "Utils/TEFileSystem.hpp"
-
-TE_REGISTER_ASSET(Material)
 
 Material::Material() : m_Shader(nullptr), m_BaseColor(TEColor::White()) { RebuildSortKey(); }
 
@@ -14,9 +16,10 @@ Material::Material(const TERef<Shader> &shader) : m_Shader(shader), m_BaseColor(
 
 Material::~Material() {}
 
+static TERef<Material> s_DefaultMaterial = nullptr;
+
 TERef<Material> Material::GetDefault()
 {
-    static TERef<Material> s_DefaultMaterial = nullptr;
     if (!s_DefaultMaterial)
     {
         s_DefaultMaterial = CreateRef<Material>(ShaderLibrary::CreateColorShader());
@@ -24,6 +27,8 @@ TERef<Material> Material::GetDefault()
     }
     return s_DefaultMaterial;
 }
+
+void Material::ClearDefault() { s_DefaultMaterial.Reset(); }
 
 void Material::SetColor(const TEColor &color)
 {
@@ -162,6 +167,8 @@ void Material::SetTexture(const TEString &name, const TEString &texturePath, int
     auto &p = FindOrAddParam(name, EMaterialParamType::Texture, &idx);
     p.TexturePath = texturePath;
     p.TextureSlot = slot;
+    p.CachedTexture.Reset();
+    p.CachedTextureEpoch = 0;
     m_DirtyMask |= (idx < 64 ? (1ull << idx) : ~0ull);
 }
 
@@ -233,6 +240,21 @@ void Material::AddModule(const TEString &moduleNameOrPath)
     MarkAllDirty();
 }
 
+void Material::AddEmptyModuleSlot()
+{
+    m_ModulePaths.Add("");
+    MarkAllDirty();
+}
+
+void Material::SetModulePath(size_t index, const TEString &moduleNameOrPath)
+{
+    if (index < m_ModulePaths.Num())
+    {
+        m_ModulePaths[index] = moduleNameOrPath;
+        MarkAllDirty();
+    }
+}
+
 void Material::RemoveModule(size_t index)
 {
     if (index < m_ModulePaths.Num())
@@ -240,6 +262,102 @@ void Material::RemoveModule(size_t index)
         m_ModulePaths.RemoveAt(index);
         MarkAllDirty();
     }
+}
+
+void Material::RegisterModuleScript(const TEString &moduleName, const TERef<TScriptInstance> &script)
+{
+    if (!moduleName.IsEmpty() && script)
+        m_ModuleScriptMap[moduleName] = script;
+}
+
+void Material::ClearModuleScripts() { m_ModuleScriptMap.Clear(); }
+
+bool Material::ReadyModule(const TEString &moduleName)
+{
+    if (moduleName.IsEmpty())
+        return false;
+
+    auto *found = m_ModuleScriptMap.Find(moduleName);
+    if (!found || !(*found))
+    {
+        // Lazy-compile from attached m_ModulePaths by stem or full path match
+        for (size_t i = 0; i < m_ModulePaths.Num(); ++i)
+        {
+            const TEString &mp = m_ModulePaths[i];
+            if (mp.IsEmpty())
+                continue;
+            if (mp == moduleName || mp.GetStem() == moduleName)
+            {
+                if (TEFileSystem::Exists(mp))
+                {
+                    TEString text = TEFileSystem::ReadAllText(mp);
+                    int64 tsPos = text.Find("---TSCRIPT---");
+                    if (tsPos != -1)
+                    {
+                        TEString src = text.Substr(static_cast<size_t>(tsPos + 13));
+                        int64 varPos = src.Find("---VARIABLES---");
+                        if (varPos != -1)
+                            src = src.Left(static_cast<size_t>(varPos));
+                        src = src.Trim();
+                        TScriptAsset asset(src);
+                        if (asset.ASTValid)
+                        {
+                            auto inst = CreateRef<TScriptInstance>();
+                            inst->LoadFromAsset(asset);
+                            inst->BindObject(this, "Material");
+                            m_ModuleScriptMap[moduleName] = inst;
+                            found = m_ModuleScriptMap.Find(moduleName);
+                        }
+                    }
+                }
+                break;
+            }
+        }
+    }
+
+    if (!found || !(*found))
+        return false;
+
+    auto &inst = *found;
+    inst->SetPropertyValue("time", TScriptValue(static_cast<double>(m_LiveTime)));
+    for (size_t i = 0; i < m_Params.Num(); ++i)
+    {
+        if (m_Params[i].Type == EMaterialParamType::Float)
+            inst->SetPropertyValue(m_Params[i].Name, TScriptValue(static_cast<double>(m_Params[i].FloatVal)));
+    }
+    inst->DispatchReady();
+    return true;
+}
+
+bool Material::UpdateModule(const TEString &moduleName, float32 dt)
+{
+    if (moduleName.IsEmpty())
+        return false;
+
+    auto *found = m_ModuleScriptMap.Find(moduleName);
+    if (!found || !(*found))
+    {
+        if (!ReadyModule(moduleName))
+            return false;
+        found = m_ModuleScriptMap.Find(moduleName);
+        if (!found || !(*found))
+            return false;
+    }
+
+    auto &inst = *found;
+    inst->SetPropertyValue("time", TScriptValue(static_cast<double>(m_LiveTime)));
+    inst->DispatchUpdate(dt);
+
+    // Merge module output values back into Material's live parameters
+    static const char *s_SyncParams[] = {"live_intensity", "DissolveAmount", "EdgeWidth", "EmissiveStrength",
+                                         "WaveSpeed",      "RippleSpeed",    "WindSpeed"};
+    for (size_t i = 0; i < 7; ++i)
+    {
+        TScriptValue v = inst->GetPropertyValue(s_SyncParams[i]);
+        if (v.type == EScriptValueType::Number)
+            SetFloat(s_SyncParams[i], static_cast<float32>(v.numberVal));
+    }
+    return true;
 }
 
 void Material::BindCollection(const TEString &collectionPath)
@@ -253,6 +371,30 @@ void Material::BindCollection(const TEString &collectionPath)
     }
     m_CollectionPaths.Add(collectionPath);
     MarkAllDirty();
+}
+
+void Material::AddEmptyCollectionSlot()
+{
+    m_CollectionPaths.Add("");
+    MarkAllDirty();
+}
+
+void Material::SetCollectionPath(size_t index, const TEString &collectionPath)
+{
+    if (index < m_CollectionPaths.Num())
+    {
+        m_CollectionPaths[index] = collectionPath;
+        MarkAllDirty();
+    }
+}
+
+void Material::RemoveCollection(size_t index)
+{
+    if (index < m_CollectionPaths.Num())
+    {
+        m_CollectionPaths.RemoveAt(index);
+        MarkAllDirty();
+    }
 }
 
 void Material::ApplyUniforms(float32 timeSeconds)
@@ -303,6 +445,26 @@ void Material::ApplyUniforms(float32 timeSeconds)
         case EMaterialParamType::Mat4:
             m_Shader->SetUniformMat4(p.Name, p.Mat4Val);
             break;
+        case EMaterialParamType::Texture:
+        {
+            if (!p.TexturePath.IsEmpty())
+            {
+                const int32 slot = p.TextureSlot >= 0 ? p.TextureSlot : 0;
+                const uint64 curEpoch = AssetManager::GetCacheEpoch();
+                if (p.CachedTextureEpoch != curEpoch)
+                {
+                    AssetHandle h = AssetManager::LoadAsset(p.TexturePath);
+                    p.CachedTexture = (h != 0) ? AssetManager::GetAsset<Texture>(h) : nullptr;
+                    p.CachedTextureEpoch = curEpoch;
+                }
+                if (p.CachedTexture)
+                {
+                    p.CachedTexture->Bind(static_cast<uint32>(slot));
+                    m_Shader->SetUniform1i(p.Name, slot);
+                }
+            }
+            break;
+        }
         default:
             break;
         }
@@ -322,23 +484,6 @@ void Material::ApplyUniforms(float32 timeSeconds)
     m_DirtyMask = 0;
 }
 
-TERef<Asset> Material::Clone() const
-{
-    auto copy = CreateRef<Material>(m_Shader);
-    copy->m_Name = m_Name;
-    copy->m_ShaderPath = m_ShaderPath;
-    copy->m_Domain = m_Domain;
-    copy->m_EvalMode = m_EvalMode;
-    copy->m_RenderState = m_RenderState;
-    copy->m_BaseColor = m_BaseColor;
-    copy->m_Params = m_Params;
-    copy->m_ModulePaths = m_ModulePaths;
-    copy->m_CollectionPaths = m_CollectionPaths;
-    copy->m_TScriptSource = m_TScriptSource;
-    copy->MarkAllDirty();
-    return copy;
-}
-
 bool Material::LoadFromFile(const TEString &path)
 {
     auto self = TERef<Material>(this, [](Material *) {});
@@ -346,7 +491,7 @@ bool Material::LoadFromFile(const TEString &path)
     return serializer.Deserialize(path);
 }
 
-void Material::OnContentBrowserCreate(const TEString &path)
+void Material::CreateDefaultOnDisk(const TEString &path)
 {
     TEFileSystem::CreateDirectories(path);
     TEString baseName = "Mat_NewMaterial";
@@ -364,3 +509,57 @@ void Material::OnContentBrowserCreate(const TEString &path)
     MaterialSerializer serializer(newMaterial);
     serializer.Serialize(finalPath);
 }
+
+static AssetTypeDescriptor MakeMaterialAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "Material";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<Material>>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Core/MaterialIcon.png";
+    desc.DefaultHoverDescription = "Core Material Asset (.teasset)";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto mat = CreateRef<Material>();
+        if (!mat->LoadFromFile(path))
+            return false;
+        mat->SetHandle(h);
+        w.SetPayloadRef<Material>(h, mat);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto mat = w.GetPayloadRef<Material>(h);
+        if (!mat)
+            return false;
+        MaterialSerializer serializer(mat);
+        return serializer.Serialize(path);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        auto srcMat = w.GetPayloadRef<Material>(src);
+        if (!srcMat)
+            return false;
+        auto copy = CreateRef<Material>(srcMat->GetShader());
+        *copy = *srcMat;
+        copy->SetHandle(dst);
+        copy->MarkAllDirty();
+        w.SetPayloadRef<Material>(dst, copy);
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto mat = CreateRef<Material>(nullptr);
+        mat->SetName(name.IsEmpty() ? "Unnamed Material" : name);
+        mat->SetHandle(h);
+        w.SetPayloadRef<Material>(h, mat);
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
+    { Material::CreateDefaultOnDisk(path); };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(Material, MakeMaterialAssetDescriptor())

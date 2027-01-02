@@ -1,0 +1,6 @@
+FlipBookAnimation: SideScroller_Female_Dash_FlipBook
+LoopMode: 1
+FPS: 10.0000
+FrameCount: 2
+Frame: 0.000000 0.750000 0.166667 1.000000 0.100000 ../Mannequin2D_SideScroller_Female_Sheet.teasset
+Frame: 0.166667 0.750000 0.333333 1.000000 0.100000 ../Mannequin2D_SideScroller_Female_Sheet.teasset

@@ -1,13 +1,37 @@
-#include "Editor/RichTextAssetEditor.hpp"
+#include "PreRequisites.h"
 #include "AssetEditorRegistry.hpp"
+#include "AssetWorld.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "EditorUtils.hpp"
+#include "EngineTypes/TEMap.hpp"
 #include "MathUtils.hpp"
+#include "RichTextAnimator.hpp"
+#include "RichTextLayout.hpp"
+#include "RichTextParser.hpp"
+#include "RichTextRenderer.hpp"
+#include "RichTextTable.hpp"
 #include "TimeGUI.hpp"
 #include "Utils/TEFileSystem.hpp"
 
-namespace
+struct RichTextTabState
 {
+    TEString SelectedStyleName = "Default";
+    TEString NewStyleName = "CustomStyle";
+    TEString TestMarkup = "<Header>TimeEngine RichText</Header>\n"
+                          "<Default>Reusable style table for UI & Dialogue.</Default>\n"
+                          "<Damage>-250 CRITICAL!</Damage>  <Highlight>Quest Updated</Highlight>\n"
+                          "<Link>Open Docs</Link>";
+    float TotalTime = 0.0f;
+    bool EnableAnim = true;
+};
+
+static TEMap<TEString, RichTextTabState> &GetRichTextTabStates()
+{
+    static TEMap<TEString, RichTextTabState> s_States;
+    return s_States;
+}
+
 static void SeedDefaultRichTextStyles(RichTextTable &table)
 {
     RichTextStyle defStyle;
@@ -49,15 +73,6 @@ static void SeedDefaultRichTextStyles(RichTextTable &table)
     linkStyle.TextColor = TEColor(0.40f, 0.75f, 1.0f, 1.0f);
     linkStyle.LinkID = "doc_link";
     table.SetStyle("Link", linkStyle);
-}
-
-static unsigned int RichColorToU32(const TEColor &c)
-{
-    uint8_t r = static_cast<uint8_t>(Clamp(c.r, 0.0f, 1.0f) * 255.0f);
-    uint8_t g = static_cast<uint8_t>(Clamp(c.g, 0.0f, 1.0f) * 255.0f);
-    uint8_t b = static_cast<uint8_t>(Clamp(c.b, 0.0f, 1.0f) * 255.0f);
-    uint8_t a = static_cast<uint8_t>(Clamp(c.a, 0.0f, 1.0f) * 255.0f);
-    return TIMEGUI_COL32(r, g, b, a);
 }
 
 static TEColor RichHSVToRGB(float h, float s, float v)
@@ -159,19 +174,13 @@ static TEArray<ResolvedPreviewSpan> ParseWithStyleTable(const TEString &markup, 
     flushAccum();
     return out;
 }
-} // namespace
 
-RichTextAssetEditor::RichTextAssetEditor() = default;
-
-TEString RichTextAssetEditor::CreateDefaultTemplate(const TEString &name) const
+static void DrawRichTextEditor(AssetEditorTabComponent &tab)
 {
-    (void)name;
-    return "";
-}
-
-void RichTextAssetEditor::DrawEditor(EditorTab &tab)
-{
-    auto table = DynamicCastRef<RichTextTable>(tab.LoadedAsset);
+    RichTextTabState &st = GetRichTextTabStates()[tab.AssetPath];
+    AssetWorld &assetWorld = AssetWorld::Get();
+    auto table =
+        (tab.LoadedAssetHandle != 0) ? assetWorld.GetPayloadRef<RichTextTable>(tab.LoadedAssetHandle) : nullptr;
     if (!table)
     {
         table = CreateRef<RichTextTable>(tab.Title);
@@ -179,186 +188,149 @@ void RichTextAssetEditor::DrawEditor(EditorTab &tab)
             table->LoadFromFile(tab.AssetPath);
         if (table->GetRowCount() == 0)
             SeedDefaultRichTextStyles(*table);
-        tab.LoadedAsset = table;
+        if (tab.LoadedAssetHandle != 0)
+            assetWorld.SetPayloadRef<RichTextTable>(tab.LoadedAssetHandle, table);
 
         TEArray<TEString> rows = table->GetRowNames();
         if (!rows.IsEmpty())
-            m_SelectedStyleName = rows[0];
+            st.SelectedStyleName = rows[0];
     }
 
     if (!table)
         return;
 
-    float dt = TimeGUI::GetIO().DeltaTime;
-    if (m_EnableAnim)
-        m_TotalTime += dt;
+    float dt = TimeGUI::GetDeltaTime();
+    if (st.EnableAnim)
+        st.TotalTime += dt;
 
-    // Top Header Toolbar
-    TimeGUI::TextColored(TEColor(0.25f, 0.85f, 1.0f, 1.0f), "RichText Style DataTable: %s",
-                         tab.AssetPath.GetFilename().c_str());
-    TimeGUI::SameLine();
-    TimeGUI::TextDisabled("(%zu Styles)", table->GetRowCount());
-
-    TimeGUI::SameLine(TimeGUI::GetWindowWidth() - 135.0f);
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::TextColored(TEColor(0.25f, 0.85f, 1.0f, 1.0f), "RichText Style DataTable: " + tab.AssetPath.GetFilename());
+    TimeGUI::TextMuted(TEString::Format("(%zu Styles)", table->GetRowCount()));
+    TimeGUI::Spacer(12.0f);
     if (EditorUtils::SuccessButton("Save (Ctrl+S)", TEVector2(120.0f, 24.0f)))
     {
         if (table->SaveToFile(tab.AssetPath))
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
     }
+    TimeGUI::EndRow();
     TimeGUI::Separator();
 
-    TimeGUI::Columns(2, "RichTextTableCols", true);
-    static bool s_SetInitialColW = false;
-    if (!s_SetInitialColW)
-    {
-        TimeGUI::SetColumnWidth(0, 270.0f);
-        s_SetInitialColW = true;
-    }
+    TimeGUI::BeginRow(8.0f);
 
-    // ── Left Column: Style Rows Table ────────────────────────────────────────
-    EditorUtils::DrawSectionHeader("Style Rows");
+    TimeGUI::BeginPanel("##RichTextLeftCol", TEVector2(270.0f, 0.0f), false);
+    EditorUtils::SectionHeader("Style Rows", "Select, add, or remove named rich text style definitions.");
 
-    TimeGUI::SetNextItemWidth(Max(110.0f, TimeGUI::GetContentRegionAvail().x - 36.0f));
-    TimeGUI::InputTextWithHint("##NewRichStyleName", "New Style Key", m_NewStyleName);
-    TimeGUI::SameLine();
+    TimeGUI::BeginRow(4.0f);
+    TimeGUI::InputText("##NewRichStyleName", st.NewStyleName, "New Style Key");
     TimeGUI::PushID("AddRichStyleBtn");
     if (TimeGUI::InvisibleButton("##AddStyle", TEVector2(24.0f, 22.0f)))
     {
-        TEString cleanKey = m_NewStyleName.Trim();
+        TEString cleanKey = st.NewStyleName.Trim();
         if (!cleanKey.IsEmpty() && !table->HasStyle(cleanKey))
         {
             RichTextStyle newStyle;
             newStyle.StyleName = cleanKey;
             table->SetStyle(cleanKey, newStyle);
-            m_SelectedStyleName = cleanKey;
+            st.SelectedStyleName = cleanKey;
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
     }
     {
-        TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-        TEVector2 rMin = TimeGUI::GetItemRectMin();
-        TEVector2 rMax = TimeGUI::GetItemRectMax();
-        EditorUtils::DrawAddIcon(dl, (rMin + rMax) * 0.5f, 10.0f, TIMEGUI_COL32(70, 210, 110, 255));
+        TimeGUIDrawList dl = TimeGUI::GetDrawList();
+        TEVector4 r = TimeGUI::GetItemRect();
+        EditorUtils::DrawAddIcon(dl, TEVector2(r.x + r.z * 0.5f, r.y + r.w * 0.5f), 10.0f, 0xFF6ED246);
     }
     TimeGUI::PopID();
+    TimeGUI::EndRow();
 
-    TimeGUI::Spacing();
-    TimeGUI::BeginChild("StyleRowsList", TEVector2(0.0f, 0.0f), true);
+    TimeGUI::Spacer(6.0f);
+    TimeGUI::BeginPanel("StyleRowsList", TEVector2(0.0f, 0.0f), true);
     TEArray<TEString> rowNames = table->GetRowNames();
     TEString pendingDelete;
 
     for (const auto &rowName : rowNames)
     {
         RichTextStyle rowStyle = table->GetStyle(rowName);
-        bool isSelected = (m_SelectedStyleName == rowName);
+        bool isSelected = (st.SelectedStyleName == rowName);
 
-        TimeGUI::PushID(rowName.c_str());
-
-        // Color swatch dot
-        TEVector2 p = TimeGUI::GetCursorScreenPos();
-        TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-        dl.AddCircleFilled(TEVector2(p.x + 8.0f, p.y + 11.0f), 5.0f, RichColorToU32(rowStyle.TextColor));
-        TimeGUI::SetCursorPosX(TimeGUI::GetCursorPosX() + 20.0f);
-
-        float rowSelectableW = Max(80.0f, TimeGUI::GetContentRegionAvail().x - 28.0f);
-        if (TimeGUI::Selectable(rowName.c_str(), isSelected, 0, TEVector2(rowSelectableW, 22.0f)))
+        TimeGUI::PushID(rowName);
+        TimeGUI::BeginRow(4.0f);
+        TimeGUI::InvisibleButton("##Swatch", TEVector2(16.0f, 22.0f));
         {
-            m_SelectedStyleName = rowName;
+            TEVector4 sr = TimeGUI::GetItemRect();
+            TimeGUIDrawList dl = TimeGUI::GetDrawList();
+            dl.AddCircleFilled(TEVector2(sr.x + 8.0f, sr.y + 11.0f), 5.0f, rowStyle.TextColor);
         }
+
+        if (TimeGUI::Selectable(rowName, isSelected))
+            st.SelectedStyleName = rowName;
 
         if (rowNames.Size() > 1)
         {
-            TimeGUI::SameLine();
             if (TimeGUI::InvisibleButton("##DelStyle", TEVector2(20.0f, 20.0f)))
                 pendingDelete = rowName;
-            TEVector2 dMin = TimeGUI::GetItemRectMin();
-            TEVector2 dMax = TimeGUI::GetItemRectMax();
-            EditorUtils::DrawCrossIcon(dl, (dMin + dMax) * 0.5f, 8.0f, TIMEGUI_COL32(230, 85, 85, 255));
+            TEVector4 dr = TimeGUI::GetItemRect();
+            TimeGUIDrawList dl = TimeGUI::GetDrawList();
+            EditorUtils::DrawCrossIcon(dl, TEVector2(dr.x + dr.z * 0.5f, dr.y + dr.w * 0.5f), 8.0f, 0xFF5555E6);
         }
 
+        TimeGUI::EndRow();
         TimeGUI::PopID();
     }
 
     if (!pendingDelete.IsEmpty())
     {
         table->RemoveRow(pendingDelete);
-        if (m_SelectedStyleName == pendingDelete)
+        if (st.SelectedStyleName == pendingDelete)
         {
             TEArray<TEString> remaining = table->GetRowNames();
-            m_SelectedStyleName = remaining.IsEmpty() ? TEString("") : remaining[0];
+            st.SelectedStyleName = remaining.IsEmpty() ? TEString("") : remaining[0];
         }
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
-    TimeGUI::EndChild();
+    TimeGUI::EndPanel();
+    TimeGUI::EndPanel();
 
-    // ── Right Column: Style Inspector & Live Tag Preview ─────────────────────
-    TimeGUI::NextColumn();
+    TimeGUI::BeginPanel("##RichTextRightCol", TEVector2(0.0f, 0.0f), false);
 
-    if (m_SelectedStyleName.IsEmpty() || !table->HasStyle(m_SelectedStyleName))
+    if (st.SelectedStyleName.IsEmpty() || !table->HasStyle(st.SelectedStyleName))
     {
         TEArray<TEString> rows = table->GetRowNames();
         if (!rows.IsEmpty())
-            m_SelectedStyleName = rows[0];
+            st.SelectedStyleName = rows[0];
     }
 
-    if (!m_SelectedStyleName.IsEmpty() && table->HasStyle(m_SelectedStyleName))
+    if (!st.SelectedStyleName.IsEmpty() && table->HasStyle(st.SelectedStyleName))
     {
-        RichTextStyle style = table->GetStyle(m_SelectedStyleName);
+        RichTextStyle style = table->GetStyle(st.SelectedStyleName);
         bool styleChanged = false;
 
-        EditorUtils::DrawSectionHeader(("Style Properties: " + m_SelectedStyleName).c_str());
+        TEString styleHeader = "Style Properties: " + st.SelectedStyleName;
+        EditorUtils::SectionHeader(styleHeader.c_str(),
+                                   "Configure typography, color, formatting flags, and animation effects.");
 
-        const float labelW = 135.0f;
-        const float fieldX = TimeGUI::GetCursorPosX() + labelW;
-        const float fieldW = Max(140.0f, TimeGUI::GetContentRegionAvail().x - labelW - 12.0f);
-
-        TimeGUI::Text("Font Size");
-        TimeGUI::SameLine();
-        TimeGUI::SetCursorPosX(fieldX);
-        TimeGUI::SetNextItemWidth(fieldW);
-        if (TimeGUI::DragFloat("##FontSize", &style.FontSize, 0.5f, 8.0f, 72.0f, "%.0f px"))
+        if (TimeGUI::DragFloat("Font Size##FontSize", &style.FontSize, 0.5f, 8.0f, 72.0f))
+            styleChanged = true;
+        if (TimeGUI::DragFloat("Scale##Scale", &style.Scale, 0.05f, 0.25f, 4.0f))
+            styleChanged = true;
+        if (TimeGUI::ColorEdit4("Text Color##TextColor", style.TextColor))
             styleChanged = true;
 
-        TimeGUI::Text("Scale");
-        TimeGUI::SameLine();
-        TimeGUI::SetCursorPosX(fieldX);
-        TimeGUI::SetNextItemWidth(fieldW);
-        if (TimeGUI::DragFloat("##Scale", &style.Scale, 0.05f, 0.25f, 4.0f, "%.2fx"))
-            styleChanged = true;
-
-        TimeGUI::Text("Text Color");
-        TimeGUI::SameLine();
-        TimeGUI::SetCursorPosX(fieldX);
-        TimeGUI::SetNextItemWidth(fieldW);
-        TEVector4 tc(style.TextColor.r, style.TextColor.g, style.TextColor.b, style.TextColor.a);
-        if (TimeGUI::ColorEdit4("##TextColor", &tc.x))
-        {
-            style.TextColor = TEColor(tc.x, tc.y, tc.z, tc.w);
-            styleChanged = true;
-        }
-
+        TimeGUI::BeginRow(8.0f);
         TimeGUI::Text("Formatting");
-        TimeGUI::SameLine();
-        TimeGUI::SetCursorPosX(fieldX);
         if (TimeGUI::Checkbox("Bold", &style.Bold))
             styleChanged = true;
-        TimeGUI::SameLine();
         if (TimeGUI::Checkbox("Italic", &style.Italic))
             styleChanged = true;
-        TimeGUI::SameLine();
         if (TimeGUI::Checkbox("Underline", &style.Underline))
             styleChanged = true;
-        TimeGUI::SameLine();
         if (TimeGUI::Checkbox("Strike", &style.Strikethrough))
             styleChanged = true;
+        TimeGUI::EndRow();
 
-        TimeGUI::Text("Animation Effect");
-        TimeGUI::SameLine();
-        TimeGUI::SetCursorPosX(fieldX);
-        TimeGUI::SetNextItemWidth(fieldW);
-        const char *effectNames[] = {"None", "Wave", "Shake", "Rainbow", "Typewriter", "Fade"};
+        TEArray<TEString> effectNames = {"None", "Wave", "Shake", "Rainbow", "Typewriter", "Fade"};
         int effectIdx = TECast<int>(style.Effect);
-        if (TimeGUI::Combo("##Effect", &effectIdx, effectNames, 6))
+        if (TimeGUI::Combo("Animation Effect##Effect", &effectIdx, effectNames))
         {
             style.Effect = TECast<ERichTextEffect>(effectIdx);
             styleChanged = true;
@@ -366,56 +338,45 @@ void RichTextAssetEditor::DrawEditor(EditorTab &tab)
 
         if (style.Effect != ERichTextEffect::None)
         {
-            TimeGUI::Text("Effect Speed");
-            TimeGUI::SameLine();
-            TimeGUI::SetCursorPosX(fieldX);
-            TimeGUI::SetNextItemWidth(fieldW);
-            if (TimeGUI::SliderFloat("##EffSpeed", &style.EffectParams.x, 0.25f, 10.0f, "%.2f"))
+            if (TimeGUI::SliderFloat("Effect Speed##EffSpeed", &style.EffectParams.x, 0.25f, 10.0f))
                 styleChanged = true;
-
-            TimeGUI::Text("Amplitude / Int.");
-            TimeGUI::SameLine();
-            TimeGUI::SetCursorPosX(fieldX);
-            TimeGUI::SetNextItemWidth(fieldW);
-            if (TimeGUI::SliderFloat("##EffAmp", &style.EffectParams.y, 0.25f, 12.0f, "%.2f"))
+            if (TimeGUI::SliderFloat("Amplitude / Int.##EffAmp", &style.EffectParams.y, 0.25f, 12.0f))
                 styleChanged = true;
         }
 
-        TimeGUI::Text("Link Action ID");
-        TimeGUI::SameLine();
-        TimeGUI::SetCursorPosX(fieldX);
-        TimeGUI::SetNextItemWidth(fieldW);
-        if (TimeGUI::InputTextWithHint("##LinkID", "Optional click action id", style.LinkID))
+        if (TimeGUI::InputText("Link Action ID##LinkID", style.LinkID, "Optional click action id"))
             styleChanged = true;
 
         if (styleChanged)
         {
-            style.StyleName = m_SelectedStyleName;
-            table->SetStyle(m_SelectedStyleName, style);
+            style.StyleName = st.SelectedStyleName;
+            table->SetStyle(st.SelectedStyleName, style);
             AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
         }
     }
 
-    TimeGUI::Spacing();
-    EditorUtils::DrawSectionHeader("Live Style Table Preview");
+    TimeGUI::Spacer(6.0f);
+    EditorUtils::SectionHeader("Live Style Table Preview",
+                               "Type markup tags to preview styled and animated rich text output in real time.");
 
-    TimeGUI::Checkbox("Animate Effects", &m_EnableAnim);
-    TimeGUI::SetNextItemWidth(-1.0f);
-    TimeGUI::InputTextMultiline("##TestMarkup", m_TestMarkup, TEVector2(-1.0f, 70.0f));
+    TimeGUI::Checkbox("Animate Effects", &st.EnableAnim);
+    TimeGUI::InputTextMultiline("##TestMarkup", st.TestMarkup, TEVector2(-1.0f, 70.0f));
 
-    TEVector2 canvasP0 = TimeGUI::GetCursorScreenPos();
-    TEVector2 canvasSz(Max(180.0f, TimeGUI::GetContentRegionAvail().x - 4.0f),
-                       Max(140.0f, TimeGUI::GetContentRegionAvail().y - 6.0f));
-    TEVector2 canvasP1(canvasP0.x + canvasSz.x, canvasP0.y + canvasSz.y);
+    TEVector2 avail = TimeGUI::GetAvailableRegion();
+    TEVector2 canvasSz(Max(180.0f, avail.x - 4.0f), Max(140.0f, avail.y - 6.0f));
+    TimeGUI::InvisibleButton("##RichTextPreviewCanvas", canvasSz);
+    TEVector4 cr = TimeGUI::GetItemRect();
+    TEVector2 canvasP0(cr.x, cr.y);
+    TEVector2 canvasP1(cr.x + (cr.z > 1.0f ? cr.z : canvasSz.x), cr.y + (cr.w > 1.0f ? cr.w : canvasSz.y));
 
-    TimeGUIDrawList drawList = TimeGUI::GetWindowDrawList();
-    drawList.AddRectFilled(canvasP0, canvasP1, TIMEGUI_COL32(18, 22, 28, 255), 4.0f);
-    drawList.AddRect(canvasP0, canvasP1, TIMEGUI_COL32(50, 60, 75, 255), 4.0f);
-    drawList.PushClipRect(canvasP0, canvasP1, true);
+    TimeGUIDrawList drawList = TimeGUI::GetDrawList();
+    drawList.AddRectFilled(canvasP0, canvasP1, TEColor::FromRGBA8(18, 22, 28, 255), 4.0f);
+    drawList.AddRect(canvasP0, canvasP1, TEColor::FromRGBA8(50, 60, 75, 255), 4.0f);
+    drawList.PushClipRect(canvasP0, canvasP1);
 
-    TEArray<ResolvedPreviewSpan> spans = ParseWithStyleTable(m_TestMarkup, *table);
+    TEArray<ResolvedPreviewSpan> spans = ParseWithStyleTable(st.TestMarkup, *table);
     const float pad = 12.0f;
-    const float maxX = canvasP0.x + canvasSz.x - pad;
+    const float maxX = canvasP1.x - pad;
     float curX = canvasP0.x + pad;
     float curY = canvasP0.y + pad;
     const float lineStep = 22.0f;
@@ -437,7 +398,7 @@ void RichTextAssetEditor::DrawEditor(EditorTab &tab)
             }
 
             TEString glyphStr = sp.Text.Mid(cIdx, 1);
-            TEVector2 gSz = TimeGUI::CalcTextSize(glyphStr.c_str());
+            TEVector2 gSz = TimeGUI::CalcTextSize(glyphStr);
             if (curX + gSz.x > maxX && curX > canvasP0.x + pad)
             {
                 curX = canvasP0.x + pad;
@@ -448,44 +409,43 @@ void RichTextAssetEditor::DrawEditor(EditorTab &tab)
             float oy = 0.0f;
             TEColor col = sp.Style.TextColor;
 
-            if (m_EnableAnim)
+            if (st.EnableAnim)
             {
                 if (sp.Style.Effect == ERichTextEffect::Wave)
                 {
                     float speed = sp.Style.EffectParams.x > 0.0f ? sp.Style.EffectParams.x : 2.5f;
                     float amp = sp.Style.EffectParams.y > 0.0f ? sp.Style.EffectParams.y : 3.0f;
-                    oy = Sin(m_TotalTime * speed * 2.0f + TECast<float>(drawnChars) * 0.45f) * amp;
+                    oy = Sin(st.TotalTime * speed * 2.0f + TECast<float>(drawnChars) * 0.45f) * amp;
                 }
                 else if (sp.Style.Effect == ERichTextEffect::Shake)
                 {
                     float intensity = sp.Style.EffectParams.y > 0.0f ? sp.Style.EffectParams.y : 2.0f;
-                    ox = Sin(m_TotalTime * 47.0f + TECast<float>(drawnChars) * 3.1f) * intensity;
-                    oy = Cos(m_TotalTime * 53.0f + TECast<float>(drawnChars) * 2.7f) * intensity;
+                    ox = Sin(st.TotalTime * 47.0f + TECast<float>(drawnChars) * 3.1f) * intensity;
+                    oy = Cos(st.TotalTime * 53.0f + TECast<float>(drawnChars) * 2.7f) * intensity;
                 }
                 else if (sp.Style.Effect == ERichTextEffect::Rainbow)
                 {
                     float speed = sp.Style.EffectParams.x > 0.0f ? sp.Style.EffectParams.x : 2.0f;
-                    float rawHue = m_TotalTime * speed * 0.25f + TECast<float>(drawnChars) * 0.05f;
+                    float rawHue = st.TotalTime * speed * 0.25f + TECast<float>(drawnChars) * 0.05f;
                     float hue = rawHue - Floor(rawHue);
                     col = RichHSVToRGB(hue, 0.85f, 1.0f);
                 }
                 else if (sp.Style.Effect == ERichTextEffect::Fade)
                 {
                     float speed = sp.Style.EffectParams.x > 0.0f ? sp.Style.EffectParams.x : 2.0f;
-                    col.a *= 0.35f + 0.65f * (0.5f + 0.5f * Sin(m_TotalTime * speed * 2.0f));
+                    col.a *= 0.35f + 0.65f * (0.5f + 0.5f * Sin(st.TotalTime * speed * 2.0f));
                 }
             }
 
             TEVector2 drawPos(curX + ox, curY + oy);
-            unsigned int colU32 = RichColorToU32(col);
-            drawList.AddText(drawPos, colU32, glyphStr.c_str());
+            drawList.AddText(drawPos, glyphStr, col);
             if (sp.Style.Bold)
-                drawList.AddText(TEVector2(drawPos.x + 1.0f, drawPos.y), colU32, glyphStr.c_str());
+                drawList.AddText(TEVector2(drawPos.x + 1.0f, drawPos.y), glyphStr, col);
             if (sp.Style.Underline)
-                drawList.AddLine(TEVector2(curX, curY + gSz.y), TEVector2(curX + gSz.x, curY + gSz.y), colU32, 1.2f);
+                drawList.AddLine(TEVector2(curX, curY + gSz.y), TEVector2(curX + gSz.x, curY + gSz.y), col, 1.2f);
             if (sp.Style.Strikethrough)
                 drawList.AddLine(TEVector2(curX, curY + gSz.y * 0.5f), TEVector2(curX + gSz.x, curY + gSz.y * 0.5f),
-                                 colU32, 1.2f);
+                                 col, 1.2f);
 
             curX += gSz.x;
             drawnChars++;
@@ -493,14 +453,36 @@ void RichTextAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     drawList.PopClipRect();
-    TimeGUI::Dummy(canvasSz);
-    TimeGUI::Columns(1);
+    TimeGUI::EndPanel();
+    TimeGUI::EndRow();
 }
 
-void RichTextAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
+static AssetEditorDescriptorComponent BuildRichTextEditorDesc()
 {
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    UIIconAtlas::Get().DrawIcon(dl, "RichTextPlugin/PluginIcon", min, max);
+    AssetEditorDescriptorComponent desc;
+    desc.AssetType = "RichTextTable";
+    desc.Extension = ".teasset";
+    desc.Category = "UI";
+    desc.Description = "RichText Style DataTable Asset (.teasset)";
+    desc.CreateDefaultTemplateFn = [](const TEString &name) -> TEString
+    { return "RichTextTable: " + name + "\nRowDataType: RichTextDataAsset\nRowCount: 0\n"; };
+    desc.DrawEditorFn = &DrawRichTextEditor;
+    desc.SaveFn = [](AssetEditorTabComponent &tab)
+    {
+        if (tab.LoadedAssetHandle == NullAssetHandle || tab.AssetPath.IsEmpty())
+            return false;
+        auto table = AssetWorld::Get().GetPayloadRef<RichTextTable>(tab.LoadedAssetHandle);
+        if (table && table->SaveToFile(tab.AssetPath))
+        {
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
+            return true;
+        }
+        return false;
+    };
+    desc.OnCloseTabFn = [](const TEString &assetPath) { GetRichTextTabStates().Remove(assetPath); };
+    desc.DrawIconFn = [](UIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
+    { UIIconAtlas::Get().DrawIcon(dl, "RichTextPlugin/PluginIcon", min, max); };
+    return desc;
 }
 
-TE_REGISTER_ASSET_EDITOR(RichTextAssetEditor);
+TE_REGISTER_ASSET_EDITOR_EXT(RichTextTable, BuildRichTextEditorDesc)

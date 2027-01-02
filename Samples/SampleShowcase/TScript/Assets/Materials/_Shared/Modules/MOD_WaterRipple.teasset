@@ -1,0 +1,23 @@
+MaterialModule: MOD_WaterRipple
+Category: UV
+Param: RippleSpeed|float|0.35
+Param: RippleScale|float|2.5
+Param: CausticsIntensity|float|0.65
+Param: FlowOffset|TEVector2|0.0 0.0
+---TSCRIPT---
+// Dual-UV scrolling water ripple and caustics phase driver
+on_ready() {
+    flow_x = 0.0;
+    flow_y = 0.0;
+}
+
+on_update(dt) {
+    flow_x = flow_x + dt * ripple_speed;
+    flow_y = flow_y + dt * ripple_speed * 0.65;
+}
+---VARIABLES---
+Var: ripple_speed|float|0.35
+Var: ripple_scale|float|2.50
+Var: caustics_intensity|float|0.65
+Var: flow_x|float|0.00
+Var: flow_y|float|0.00

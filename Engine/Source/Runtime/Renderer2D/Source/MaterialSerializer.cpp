@@ -1,5 +1,7 @@
 #include "PreRequisites.h"
 #include "MaterialSerializer.hpp"
+#include "AssetRegistry.hpp"
+#include "DataAsset.hpp"
 #include "Log.h"
 #include "MaterialLibrary.hpp"
 #include "Utils/TEFileSystem.hpp"
@@ -130,6 +132,35 @@ TEColor StringToColor(const TEString &s)
     float32 a = parts.Num() > 3 ? parts[3].ToFloat() : 1.0f;
     return TEColor(r, g, b, a);
 }
+TEString Mat4ToString(const TEMatrix4 &mat)
+{
+    TEString out;
+    for (int col = 0; col < 4; ++col)
+    {
+        if (col > 0)
+            out += " ";
+        out += TEString::FromFloat(mat[col].x) + " " + TEString::FromFloat(mat[col].y) + " " +
+               TEString::FromFloat(mat[col].z) + " " + TEString::FromFloat(mat[col].w);
+    }
+    return out;
+}
+
+TEMatrix4 StringToMat4(const TEString &s)
+{
+    TEMatrix4 mat(1.0f);
+    TEArray<TEString> parts = s.Split(' ');
+    if (parts.Num() < 16)
+        return mat;
+    for (int col = 0; col < 4; ++col)
+    {
+        const size_t base = static_cast<size_t>(col) * 4u;
+        mat[col].x = parts[base + 0].ToFloat();
+        mat[col].y = parts[base + 1].ToFloat();
+        mat[col].z = parts[base + 2].ToFloat();
+        mat[col].w = parts[base + 3].ToFloat();
+    }
+    return mat;
+}
 } // namespace
 
 MaterialSerializer::MaterialSerializer(const TERef<Material> &material) : m_Material(material) {}
@@ -161,6 +192,9 @@ TEString MaterialSerializer::FormatParamLine(const MaterialParamEntry &p)
         break;
     case EMaterialParamType::Color:
         line += ColorToString(p.ColorVal);
+        break;
+    case EMaterialParamType::Mat4:
+        line += Mat4ToString(p.Mat4Val);
         break;
     case EMaterialParamType::Texture:
         line += p.TexturePath + "|" + TEString::FromInt(p.TextureSlot);
@@ -221,6 +255,9 @@ bool MaterialSerializer::ParseParamLine(const TEString &line, MaterialParamEntry
     }
     case EMaterialParamType::Color:
         outParam.ColorVal = StringToColor(val);
+        break;
+    case EMaterialParamType::Mat4:
+        outParam.Mat4Val = StringToMat4(val);
         break;
     case EMaterialParamType::Texture:
         outParam.TexturePath = val;
@@ -381,35 +418,117 @@ bool MaterialSerializer::DeserializeInstance(const TEString &filepath, MaterialI
 
 bool MaterialSerializer::SerializeCollection(const TEString &filepath, const MaterialParamCollection &collection)
 {
-    TEString content;
-    content += "MaterialParamCollection: " + collection.GetName() + "\n";
+    DataAsset dataAsset(collection.GetName(), "MaterialParamCollection");
     for (const auto &p : collection.GetParams())
-        content += FormatParamLine(p) + "\n";
-    return TEFileSystem::WriteAllText(filepath, content);
+    {
+        switch (p.Type)
+        {
+        case EMaterialParamType::Float:
+            dataAsset.SetFloat(p.Name, p.FloatVal);
+            break;
+        case EMaterialParamType::Int:
+            dataAsset.SetInt(p.Name, p.IntVal);
+            break;
+        case EMaterialParamType::Bool:
+            dataAsset.SetBool(p.Name, p.BoolVal);
+            break;
+        case EMaterialParamType::Vec2:
+            dataAsset.SetVector2(p.Name, p.Vec2Val);
+            break;
+        case EMaterialParamType::Vec3:
+        {
+            DataPropertyValue v;
+            v.Type = EDataPropertyType::Vector3;
+            v.Vec3Val = p.Vec3Val;
+            dataAsset.SetProperty(p.Name, v);
+            break;
+        }
+        case EMaterialParamType::Vec4:
+            dataAsset.SetVector4(p.Name, p.Vec4Val);
+            break;
+        case EMaterialParamType::Color:
+            dataAsset.SetColor(p.Name, p.ColorVal);
+            break;
+        case EMaterialParamType::Mat4:
+        {
+            DataPropertyValue v;
+            v.Type = EDataPropertyType::String;
+            v.SetTypeName("TEMatrix4");
+            v.SetStringVal(Mat4ToString(p.Mat4Val));
+            dataAsset.SetProperty(p.Name, v);
+            break;
+        }
+        case EMaterialParamType::Texture:
+        {
+            DataPropertyValue v;
+            v.Type = EDataPropertyType::AssetHandle;
+            v.SetTypeName("Texture2D");
+            v.HandleVal = p.TexturePath.IsEmpty() ? 0 : AssetRegistry::RegisterPath(p.TexturePath);
+            dataAsset.SetProperty(p.Name, v);
+            break;
+        }
+        }
+    }
+    return dataAsset.SaveToFile(filepath);
 }
 
 bool MaterialSerializer::DeserializeCollection(const TEString &filepath, MaterialParamCollection &outCollection)
 {
-    if (!TEFileSystem::Exists(filepath))
+    DataAsset dataAsset;
+    if (!dataAsset.LoadFromFile(filepath))
         return false;
 
     outCollection.ClearParams();
-    TEFileSystem::ForEachLine(filepath,
-                              [&](const TEString &rawLine) -> bool
-                              {
-                                  TEString line = rawLine.Trim();
-                                  if (line.IsEmpty())
-                                      return true;
-                                  if (line.StartsWith("MaterialParamCollection: "))
-                                      outCollection.SetName(line.Substr(25).Trim());
-                                  else if (line.StartsWith("Param: "))
-                                  {
-                                      MaterialParamEntry p;
-                                      if (ParseParamLine(line, p))
-                                          outCollection.GetParams().Add(p);
-                                  }
-                                  return true;
-                              });
+    outCollection.SetName(dataAsset.GetName());
+
+    for (const auto &[key, val] : dataAsset.GetAllProperties())
+    {
+        const TEString typeName = val.GetTypeName();
+        if (typeName.Equals("TEMatrix4", ESearchCase::IgnoreCase))
+        {
+            outCollection.SetMat4(key, StringToMat4(val.GetStringVal()));
+            continue;
+        }
+
+        switch (val.Type)
+        {
+        case EDataPropertyType::Float:
+            outCollection.SetFloat(key, val.FloatVal);
+            break;
+        case EDataPropertyType::Double:
+            outCollection.SetFloat(key, static_cast<float32>(val.DoubleVal));
+            break;
+        case EDataPropertyType::Int:
+            outCollection.SetInt(key, val.IntVal);
+            break;
+        case EDataPropertyType::Int64:
+            outCollection.SetInt(key, static_cast<int32>(val.Int64Val));
+            break;
+        case EDataPropertyType::Bool:
+            outCollection.SetBool(key, val.BoolVal);
+            break;
+        case EDataPropertyType::Vector2:
+            outCollection.SetVec2(key, val.Vec2Val);
+            break;
+        case EDataPropertyType::Vector3:
+            outCollection.SetVec3(key, val.Vec3Val);
+            break;
+        case EDataPropertyType::Vector4:
+            outCollection.SetVec4(key, val.Vec4Val);
+            break;
+        case EDataPropertyType::Color:
+            outCollection.SetColor(key, val.ColorVal);
+            break;
+        case EDataPropertyType::AssetHandle:
+        {
+            const TEString texPath = (val.HandleVal != 0) ? AssetRegistry::GetPath(val.HandleVal) : TEString("");
+            outCollection.SetTexture(key, texPath);
+            break;
+        }
+        default:
+            break;
+        }
+    }
     return true;
 }
 

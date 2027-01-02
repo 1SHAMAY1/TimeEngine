@@ -1,0 +1,9 @@
+Texture2D: TEX_Cobblestone_Normal
+ImagePath: TEX_Cobblestone_Normal.png
+Width: 0
+Height: 0
+Channels: 0
+FilterMode: Linear
+WrapMode: Repeat
+GenerateMipmaps: false
+PremultipliedAlpha: false

@@ -28,19 +28,6 @@ newoption {
     default = "all"
 }
 
--- Target specific UI backend option (all, imgui, forgeui)
-newoption {
-    trigger = "ui-backend",
-    value = "UI",
-    description = "Target specific UI backend (all, imgui, forgeui)",
-    allowed = {
-        { "all", "Include both ImGui and ForgeUI backends (default)" },
-        { "imgui", "ImGui backend only (excludes ForgeUI)" },
-        { "forgeui", "ForgeUI backend only (excludes ImGui)" }
-    },
-    default = "all"
-}
-
 -- Load Common Setup (Toolsets, Flags, Output paths, Include Directories)
 dofile "Scripts/Premake/Common.lua"
 
@@ -53,6 +40,8 @@ include "Tools/TEHT/Premake5.lua"
 include "Engine"
 include "Plugins"
 include "TimeEditor"
+include "Tools/TimeEngineCLI/Premake5.lua"
+include "Tools/AssetEditorHost/Premake5.lua"
 
 -- ========== Root Workspace Projects (In-IDE Browsing) ==========
 group "Workspace"

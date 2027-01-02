@@ -1,5 +1,7 @@
 #include "PreRequisites.h"
 #include "Renderer/Vulkan/VulkanContext.hpp"
+#include "RHIDeferredDestroyQueue.hpp"
+#include "Settings/GeneralEngineSettings.hpp"
 #include "Log.h"
 #include "MathUtils.hpp"
 #include <GLFW/glfw3.h>
@@ -94,6 +96,8 @@ void VulkanContext::Shutdown()
     {
         vkDeviceWaitIdle(s_Device);
     }
+
+    RHIDeferredDestroyQueue::FlushAll();
 
     for (uint32_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i)
     {
@@ -389,14 +393,23 @@ bool VulkanContext::CreateSwapChain(uint32_t width, uint32_t height)
     }
 
     VkPresentModeKHR presentMode = VK_PRESENT_MODE_FIFO_KHR;
-    for (const auto &availablePresentMode : swapChainSupport.PresentModes)
+    const EVSyncMode vsyncMode = GeneralEngineSettings::Get().GetVSyncMode();
+    if (vsyncMode == EVSyncMode::Off)
     {
-        if (availablePresentMode == VK_PRESENT_MODE_MAILBOX_KHR)
+        for (const auto &availablePresentMode : swapChainSupport.PresentModes)
         {
-            presentMode = availablePresentMode;
-            break;
+            if (availablePresentMode == VK_PRESENT_MODE_IMMEDIATE_KHR)
+            {
+                presentMode = availablePresentMode;
+                break;
+            }
+            if (availablePresentMode == VK_PRESENT_MODE_MAILBOX_KHR)
+            {
+                presentMode = availablePresentMode;
+            }
         }
     }
+    s_ActiveSwapChainVSyncMode = vsyncMode;
 
     VkExtent2D extent = {width, height};
     if (swapChainSupport.Capabilities.currentExtent.width != 0xFFFFFFFF)
@@ -426,6 +439,8 @@ bool VulkanContext::CreateSwapChain(uint32_t width, uint32_t height)
     createInfo.imageExtent = extent;
     createInfo.imageArrayLayers = 1;
     createInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    if (swapChainSupport.Capabilities.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT)
+        createInfo.imageUsage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 
     VulkanQueueFamilyIndices indices = FindQueueFamilies(s_PhysicalDevice);
     uint32_t queueFamilyIndices[] = {static_cast<uint32_t>(indices.GraphicsFamily),
@@ -687,6 +702,17 @@ bool VulkanContext::BeginFrame()
     if (s_Device == VK_NULL_HANDLE || s_SwapChain == VK_NULL_HANDLE)
         return false;
 
+    const EVSyncMode desiredVSync = GeneralEngineSettings::Get().GetVSyncMode();
+    if (desiredVSync != s_ActiveSwapChainVSyncMode)
+    {
+        const bool presentModeChanged =
+            (desiredVSync == EVSyncMode::Off) != (s_ActiveSwapChainVSyncMode == EVSyncMode::Off);
+        if (presentModeChanged && s_SwapChainExtent.width > 0u && s_SwapChainExtent.height > 0u)
+            RecreateSwapChain(s_SwapChainExtent.width, s_SwapChainExtent.height);
+        else
+            s_ActiveSwapChainVSyncMode = desiredVSync;
+    }
+
     if (!AcquireNextImage(&s_CurrentImageIndex))
         return false;
 
@@ -765,6 +791,8 @@ VkFramebuffer VulkanContext::GetSwapChainFramebuffer(uint32_t index)
         return s_SwapChainFramebuffers[index];
     return VK_NULL_HANDLE;
 }
+
+float VulkanContext::GetRefreshIntervalMs() { return IWindow::GetMonitorRefreshIntervalMs(s_WindowHandle); }
 
 uint32_t VulkanContext::FindMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties)
 {

@@ -45,7 +45,7 @@ struct SimulatedNetworkConditions
 struct MultiplayerPIESettings
 {
     EPlayExecutionMode ExecutionMode = EPlayExecutionMode::PlayInViewport;
-    EPIENetMode NetMode = EPIENetMode::PlayAsListenServer;
+    EPIENetMode NetMode = EPIENetMode::Standalone;
     EPIEInstanceType InstanceType = EPIEInstanceType::StandaloneWindows;
     uint32_t PlayerCount = 2;
     uint16_t ServerPort = 7777;
@@ -67,13 +67,11 @@ struct PIEProcessInstance
 class TE_API MultiplayerPIELauncher
 {
 public:
-    static MultiplayerPIELauncher &Get()
-    {
-        static MultiplayerPIELauncher s_Instance;
-        return s_Instance;
-    }
+    static MultiplayerPIELauncher &Get();
+    static void SetActiveInstance(MultiplayerPIELauncher *instance);
 
     MultiplayerPIELauncher() { LoadSettings(); }
+    ~MultiplayerPIELauncher() = default;
 
     const MultiplayerPIESettings &GetSettings() const { return m_Settings; }
     MultiplayerPIESettings &GetSettings() { return m_Settings; }
@@ -81,6 +79,17 @@ public:
     {
         m_Settings = settings;
         SaveSettings();
+    }
+
+    void ApplyProjectDefaults(bool isMultiplayer, bool isDedicatedServer, uint16_t serverPort, uint32_t maxPlayers)
+    {
+        const MultiplayerPIESettings defaults;
+        m_Settings.ExecutionMode = defaults.ExecutionMode;
+        m_Settings.ServerPort = (serverPort > 0) ? serverPort : defaults.ServerPort;
+        m_Settings.PlayerCount = (maxPlayers > 0) ? maxPlayers : defaults.PlayerCount;
+        m_Settings.NetMode = !isMultiplayer
+                                 ? EPIENetMode::Standalone
+                                 : (isDedicatedServer ? EPIENetMode::PlayAsClient : EPIENetMode::PlayAsListenServer);
     }
 
     void SaveSettings()

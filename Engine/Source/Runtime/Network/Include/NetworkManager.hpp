@@ -20,6 +20,8 @@ enum class ENetPacketKind : uint8_t
     RPC = 4
 };
 
+class EntityManager;
+
 class TE_API NetworkManager
 {
 public:
@@ -44,12 +46,16 @@ public:
 
     void OnFixedTick(float deltaFixedTime);
 
-    NetId RegisterNetworkObject(NetworkObjectComponent *netObj, ClientId owner = 0);
+    void SetEntityManager(EntityManager *entityManager) { m_EntityManager = entityManager; }
+    EntityManager *GetEntityManager() const { return m_EntityManager; }
+
+    NetId RegisterNetworkEntity(EntityID entityId, ClientId owner = 0);
     void UnregisterNetworkObject(NetId netId);
-    bool HasNetworkEntity(NetId netId) const { return m_NetworkObjects.Contains(netId); }
+    bool HasNetworkEntity(NetId netId) const { return m_NetworkEntities.Contains(netId); }
+    EntityID GetNetworkEntity(NetId netId) const;
     NetworkObjectComponent *GetNetworkObject(NetId netId);
 
-    void MarkObjectDirty(NetworkObjectComponent *netObj);
+    void MarkObjectDirty(NetId netId);
     void UpdateObjectPosition(NetId netId, const TEVector2 &worldPos);
     void UpdateClientPosition(ClientId clientId, const TEVector2 &worldPos);
     void SetClientBandwidthBudget(ClientId clientId, size_t bytesPerTick);
@@ -84,17 +90,19 @@ private:
     void HandleInboundPacket(const NetEvent &evt);
     void SyncClientRelevancyAndBaselines(NetClientState &client);
     void FlushDirtyBatches();
-    void SendSpawnBaseline(ClientId clientId, NetworkObjectComponent *obj);
+    void SendSpawnBaseline(ClientId clientId, NetId netId, EntityID entityId, NetworkObjectComponent *obj);
     void SendDespawn(ClientId clientId, NetId netId);
+    void *ResolveTargetInstance(EntityID entityId, const NetworkObjectComponent *obj) const;
     static void WriteScriptArg(BitStreamWriter &writer, const TScriptValue &val);
     static TScriptValue ReadScriptArg(BitStreamReader &reader);
 
     TERef<ITransport> m_Transport;
+    EntityManager *m_EntityManager = nullptr;
     PredictionSubsystem m_Prediction;
     SpatialHashGrid m_SpatialGrid;
 
-    TEMap<NetId, NetworkObjectComponent *> m_NetworkObjects;
-    TEArray<NetworkObjectComponent *> m_DirtyObjects;
+    TEMap<NetId, EntityID> m_NetworkEntities;
+    TEArray<NetId> m_DirtyObjects;
     TEMap<ClientId, NetClientState> m_Clients;
 
     NetId m_NextNetId = 1;

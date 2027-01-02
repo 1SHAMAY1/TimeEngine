@@ -3,36 +3,31 @@
 #include "ComponentRegistry.hpp"
 #include "GameplayUtils.hpp"
 #include "MathUtils.hpp"
-#include "TComponent.hpp"
 
-TE_CLASS(Component, DisplayName = "Sweep Line 2D Component")
-class TE_API SweepLine2DComponent : public TComponent
+TE_CLASS(Component, DisplayName = "Sweep Line 2D Component", Category = "Physics")
+class TE_API SweepLine2DComponent
 {
 public:
     GENERATED_BODY(SweepLine2DComponent)
 
-    TE_PROPERTY(TEVector2, Direction, "Direction", TEVector2(0.0f, 1.0f))
-    TE_PROPERTY(float, Length, "Length", 100.0f)
-    TE_PROPERTY(bool, Enabled, "Enabled", true)
-    TE_PROPERTY(bool, DrawDebug, "Draw Debug", true)
+    TE_PROPERTY(DisplayName = "Direction")
+    TEVector2 Direction = TEVector2(0.0f, 1.0f);
+    TE_PROPERTY(DisplayName = "Length")
+    float Length = 100.0f;
+    TE_PROPERTY(DisplayName = "Enabled")
+    bool Enabled = true;
+    TE_PROPERTY(DisplayName = "Draw Debug")
+    bool DrawDebug = true;
 
     // Standard engine spatial query hit result
     TESpatialHitResult HitResult;
 
     SweepLine2DComponent() = default;
-    virtual ~SweepLine2DComponent() override = default;
+    ~SweepLine2DComponent() = default;
 
-    virtual void Tick(float deltaTime) override;
+    void Tick(float deltaTime);
 
-    bool PerformSweep(Scene *scene);
+    bool PerformSweep(Scene *scene, EntityID ownerID = NullEntity);
 
-    virtual void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
-                          const TERef<class Material> &material) const override;
-
-    virtual TEString GetClassName() const override { return StaticClassName; }
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel, const TERef<class Material> &material) const;
 };
-
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(SweepLine2DComponent, "Sweep Line 2D", "Physics & Spatial Query",
-                   [](EntityID id, EntityManager *em) { em->AddComponent<SweepLine2DComponent>(id); })
-#endif

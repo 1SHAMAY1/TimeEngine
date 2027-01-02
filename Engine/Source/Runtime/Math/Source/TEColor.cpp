@@ -134,3 +134,9 @@ TEColor TEColor::FromHex(const TEString &hex)
 
     return TEColor(r / 255.0f, g / 255.0f, b / 255.0f, a / 255.0f);
 }
+
+TEColor TEColor::FromRGBA8(uint8_t r8, uint8_t g8, uint8_t b8, uint8_t a8)
+{
+    return TEColor(TECast<float>(r8) / 255.0f, TECast<float>(g8) / 255.0f, TECast<float>(b8) / 255.0f,
+                   TECast<float>(a8) / 255.0f);
+}

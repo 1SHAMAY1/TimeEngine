@@ -1,10 +1,11 @@
 #pragma once
+
 #include "PreRequisites.h"
 #include "MathUtils.hpp"
 #include "TScriptInstance.hpp"
-#include "TComponent.hpp"
 #include "ECS/ComponentTypeID.hpp"
 #include "ECS/ComponentMask.hpp"
+#include "ECS/EntityHandle.hpp"
 #include "ECS/Archetype.hpp"
 #include "ECS/Query.hpp"
 #include "ECS/ScriptComponent.hpp"
@@ -43,12 +44,6 @@ private:
     EntityManager *m_Manager;
 };
 
-struct EntityLocation
-{
-    size_t ArchetypeIndex = static_cast<size_t>(-1);
-    size_t Row = static_cast<size_t>(-1);
-};
-
 class TE_API EntityManager
 {
 public:
@@ -57,67 +52,59 @@ public:
     EntityManager(const EntityManager &) = delete;
     EntityManager &operator=(const EntityManager &) = delete;
 
-    // Entity management
+    // Entity lifecycle
     Entity CreateEntity();
     Entity CreateEntityWithID(EntityID id);
     void DestroyEntity(Entity entity);
-    bool IsValid(EntityID id) const { return m_AliveEntities.Contains(id); }
-    const TESet<EntityID> &GetAliveEntities() const { return m_AliveEntities; }
+    [[nodiscard]] bool IsValid(EntityID id) const { return m_SlotTable.IsValid(id); }
+    [[nodiscard]] size_t GetAliveCount() const { return m_SlotTable.GetAliveCount(); }
+
+    template <typename Func> void ForEachAliveEntity(Func &&func) const
+    {
+        m_SlotTable.ForEachAlive(TEForward<Func>(func));
+    }
 
     // Direct Archetype Instantiation (Fast-Path for Multi-Component Spawning)
     template <typename... Components> Entity CreateEntityWith();
 
     // Pure ECS Component Management
     template <typename Component, typename... Args> Component *AddComponent(EntityID entityID, Args &&...args);
-
     template <typename Component> Component *GetComponent(EntityID entityID) const;
-
     template <typename Component> bool HasComponent(EntityID entityID) const;
-
     template <typename Component> TEArray<Component *> GetComponents(EntityID entityID) const;
-
     template <typename Component> void RemoveComponent(EntityID entityID);
 
-    void RemoveComponentInstance(EntityID entityID, TComponent *component);
+    // Non-allocating type-erased component access (used by Editor, Serializer, DynamicSchema, C-ABI plugins)
+    void GetAllComponentIDs(EntityID entityID, TEArray<ComponentID> &outIDs) const;
+    [[nodiscard]] void *GetComponentRaw(EntityID entityID, ComponentID compID);
+    [[nodiscard]] const void *GetComponentRaw(EntityID entityID, ComponentID compID) const;
+    void *AddComponentByID(EntityID entityID, ComponentID compID);
+    void RemoveComponentByID(EntityID entityID, ComponentID compID);
+
+    void RegisterComponentTypeInfo(const ComponentTypeInfo &info);
+    [[nodiscard]] const ComponentTypeInfo *FindComponentTypeInfo(ComponentID compID) const;
+
     void RemoveAllComponents(EntityID entityID);
-    TEArray<TComponent *> GetAllComponents(EntityID entityID) const;
     template <typename Component> TEArray<Component *> GetAllComponents() const;
-
-    // Global component registration for presets & factories
-    template <typename T> void RegisterComponent(const TEString &name)
-    {
-        m_ComponentFactories[name] = [this](EntityID id) -> TComponent * { return this->AddComponent<T>(id); };
-    }
-
-    const TEMap<TEString, TEFunction<TComponent *(EntityID)>> &GetRegisteredComponents() const
-    {
-        return m_ComponentFactories;
-    }
-
-    void RegisterComponentFactory(const TEString &name, TEFunction<TComponent *(EntityID)> factory)
-    {
-        m_ComponentFactories[name] = factory;
-    }
 
     // ECS Archetype Internals
     TEArray<Archetype> &GetArchetypes() { return m_Archetypes; }
     const TEArray<Archetype> &GetArchetypes() const { return m_Archetypes; }
+    [[nodiscard]] uint64 GetArchetypeVersion() const { return m_ArchetypeVersion; }
 
-    TEArray<Archetype *> GetArchetypesMatching(const TEBitSet<MaxComponentTypes> &mask);
+    TEArray<Archetype *> GetArchetypesMatching(const ComponentMask &mask);
 
 private:
-    size_t GetOrCreateArchetype(const TEBitSet<MaxComponentTypes> &mask, const TEArray<ComponentTypeInfo> &typeInfos);
-    void MoveEntity(EntityID entityID, size_t targetArchetypeIndex);
+    size_t GetOrCreateArchetype(const ComponentMask &mask, const TEArray<ComponentTypeInfo> &typeInfos);
+    size_t ResolveAddArchetype(size_t srcArchIdx, ComponentID compID, const ComponentTypeInfo &info);
+    size_t ResolveRemoveArchetype(size_t srcArchIdx, ComponentID compID);
+    void MoveEntity(EntityID entityID, size_t targetArchetypeIndex, ComponentID skipConstructID = NullComponentID);
 
-    EntityID m_NextEntityID = 1;
-    TESet<EntityID> m_AliveEntities;
-
+    EntitySlotTable m_SlotTable;
     TEArray<Archetype> m_Archetypes;
-    TEMap<EntityID, EntityLocation> m_EntityLocations;
-    TEMap<TEBitSet<MaxComponentTypes>, size_t> m_MaskToArchetype;
-
-    TEMap<TEString, TEFunction<TComponent *(EntityID)>> m_ComponentFactories;
+    TEMap<ComponentMask, size_t> m_MaskToArchetype;
     TEMap<ComponentID, ComponentTypeInfo> m_RegisteredTypeInfos;
+    uint64 m_ArchetypeVersion = 1;
 };
 
 // --- Template Implementations ---
@@ -126,10 +113,7 @@ inline bool Entity::IsValid() const { return m_Manager && m_Manager->IsValid(m_I
 
 template <typename... Components> Entity EntityManager::CreateEntityWith()
 {
-    EntityID id = m_NextEntityID++;
-    m_AliveEntities.Add(id);
-
-    TEBitSet<MaxComponentTypes> mask = MakeComponentBitSet<Components...>();
+    ComponentMask mask = MakeComponentMask<Components...>();
     TEArray<ComponentTypeInfo> typeInfos;
     if constexpr (sizeof...(Components) > 0)
     {
@@ -139,26 +123,9 @@ template <typename... Components> Entity EntityManager::CreateEntityWith()
     }
 
     size_t archIdx = GetOrCreateArchetype(mask, typeInfos);
-    size_t row = m_Archetypes[archIdx].AddEntity(id);
-    m_EntityLocations[id] = {archIdx, row};
-
-    if constexpr (sizeof...(Components) > 0)
-    {
-        (
-            [&]()
-            {
-                if constexpr (TEIsBaseOf_v<TComponent, Components>)
-                {
-                    Components *c = m_Archetypes[archIdx].template GetComponent<Components>(row);
-                    if (c)
-                    {
-                        c->SetOwner(id);
-                        c->SetEntityManager(this);
-                    }
-                }
-            }(),
-            ...);
-    }
+    EntityID id = m_SlotTable.Allocate(static_cast<uint32>(archIdx), 0, 0);
+    ChunkLocation loc = m_Archetypes[archIdx].AddEntity(id);
+    m_SlotTable.UpdateLocation(id, static_cast<uint32>(archIdx), loc.ChunkIndex, loc.Row);
 
     return Entity(id, this);
 }
@@ -179,78 +146,56 @@ template <typename T> void Entity::RemoveComponent() { m_Manager->RemoveComponen
 template <typename Component, typename... Args>
 Component *EntityManager::AddComponent(EntityID entityID, Args &&...args)
 {
-    if (!IsValid(entityID))
+    const EntitySlot *slotPtr = m_SlotTable.GetSlot(entityID);
+    if (!slotPtr)
         return nullptr;
 
-    const EntityLocation *locPtr = m_EntityLocations.Find(entityID);
-    if (!locPtr)
-        return nullptr;
+    const uint32 srcArchIdx = slotPtr->ArchetypeIndex;
+    const uint32 srcChunkIdx = slotPtr->ChunkIndex;
+    const uint32 srcRow = slotPtr->Row;
+    const ComponentID compID = ComponentTypeID::Get<Component>();
 
-    EntityLocation loc = *locPtr;
-    Archetype &currentArch = m_Archetypes[loc.ArchetypeIndex];
-    ComponentID compID = ComponentTypeID::Get<Component>();
-
-    if (currentArch.HasComponent(compID))
+    if (m_Archetypes[srcArchIdx].HasComponent(compID))
     {
-        return currentArch.GetComponent<Component>(loc.Row);
+        return m_Archetypes[srcArchIdx].GetComponent<Component>(srcChunkIdx, srcRow);
     }
 
-    // Register type info
-    m_RegisteredTypeInfos[compID] = ComponentTypeInfo::Create<Component>();
+    ComponentTypeInfo info = ComponentTypeInfo::Create<Component>();
+    m_RegisteredTypeInfos[compID] = info;
 
-    TEBitSet<MaxComponentTypes> newMask = currentArch.GetMask();
-    newMask.Set(compID);
+    size_t targetArchIdx = ResolveAddArchetype(srcArchIdx, compID, info);
+    // Skip default construction for compID so we perform a single placement-new below (no double-construction)
+    MoveEntity(entityID, targetArchIdx, compID);
 
-    TEArray<ComponentTypeInfo> newTypeInfos = currentArch.GetTypeInfos();
-    newTypeInfos.Add(m_RegisteredTypeInfos[compID]);
-
-    size_t targetArchIdx = GetOrCreateArchetype(newMask, newTypeInfos);
-    MoveEntity(entityID, targetArchIdx);
-
-    const EntityLocation *newLocPtr = m_EntityLocations.Find(entityID);
-    if (!newLocPtr)
+    const EntitySlot *newSlot = m_SlotTable.GetSlot(entityID);
+    if (!newSlot)
         return nullptr;
-    EntityLocation newLoc = *newLocPtr;
-    Component *comp = m_Archetypes[newLoc.ArchetypeIndex].GetComponent<Component>(newLoc.Row);
+
+    Component *comp = m_Archetypes[newSlot->ArchetypeIndex].GetComponent<Component>(newSlot->ChunkIndex, newSlot->Row);
     if (comp)
     {
-        if constexpr (requires { new (comp) Component(TEForward<Args>(args)...); })
-        {
-            new (comp) Component(TEForward<Args>(args)...);
-        }
-        if constexpr (TEIsBaseOf_v<TComponent, Component>)
-        {
-            comp->SetOwner(entityID);
-            comp->SetEntityManager(this);
-        }
+        new (comp) Component(TEForward<Args>(args)...);
     }
     return comp;
 }
 
 template <typename Component> Component *EntityManager::GetComponent(EntityID entityID) const
 {
-    const EntityLocation *locPtr = m_EntityLocations.Find(entityID);
-    if (!locPtr)
+    const EntitySlot *slot = m_SlotTable.GetSlot(entityID);
+    if (!slot || slot->ArchetypeIndex >= m_Archetypes.Num())
         return nullptr;
 
-    const EntityLocation &loc = *locPtr;
-    if (loc.ArchetypeIndex >= m_Archetypes.Num())
-        return nullptr;
-
-    return const_cast<Archetype &>(m_Archetypes[loc.ArchetypeIndex]).GetComponent<Component>(loc.Row);
+    return const_cast<Archetype &>(m_Archetypes[slot->ArchetypeIndex])
+        .GetComponent<Component>(slot->ChunkIndex, slot->Row);
 }
 
 template <typename Component> bool EntityManager::HasComponent(EntityID entityID) const
 {
-    const EntityLocation *locPtr = m_EntityLocations.Find(entityID);
-    if (!locPtr)
+    const EntitySlot *slot = m_SlotTable.GetSlot(entityID);
+    if (!slot || slot->ArchetypeIndex >= m_Archetypes.Num())
         return false;
 
-    const EntityLocation &loc = *locPtr;
-    if (loc.ArchetypeIndex >= m_Archetypes.Num())
-        return false;
-
-    return m_Archetypes[loc.ArchetypeIndex].HasComponent(ComponentTypeID::Get<Component>());
+    return m_Archetypes[slot->ArchetypeIndex].HasComponent(ComponentTypeID::Get<Component>());
 }
 
 template <typename Component> TEArray<Component *> EntityManager::GetComponents(EntityID entityID) const
@@ -264,48 +209,28 @@ template <typename Component> TEArray<Component *> EntityManager::GetComponents(
 
 template <typename Component> void EntityManager::RemoveComponent(EntityID entityID)
 {
-    if (!IsValid(entityID))
-        return;
-
-    const EntityLocation *locPtr = m_EntityLocations.Find(entityID);
-    if (!locPtr)
-        return;
-
-    EntityLocation loc = *locPtr;
-    Archetype &currentArch = m_Archetypes[loc.ArchetypeIndex];
-    ComponentID compID = ComponentTypeID::Get<Component>();
-
-    if (!currentArch.HasComponent(compID))
-        return;
-
-    TEBitSet<MaxComponentTypes> newMask = currentArch.GetMask();
-    newMask.Reset(compID);
-
-    TEArray<ComponentTypeInfo> newTypeInfos;
-    for (const auto &info : currentArch.GetTypeInfos())
-    {
-        if (info.ID != compID)
-            newTypeInfos.Add(info);
-    }
-
-    size_t targetArchIdx = GetOrCreateArchetype(newMask, newTypeInfos);
-    MoveEntity(entityID, targetArchIdx);
+    RemoveComponentByID(entityID, ComponentTypeID::Get<Component>());
 }
 
 template <typename Component> inline TEArray<Component *> EntityManager::GetAllComponents() const
 {
     TEArray<Component *> results;
     ComponentID id = ComponentTypeID::Get<Component>();
-    for (auto &arch : m_Archetypes)
+    for (size_t a = 0; a < m_Archetypes.Num(); ++a)
     {
-        if (arch.HasComponent(id))
+        const Archetype &arch = m_Archetypes[a];
+        if (!arch.HasComponent(id))
+            continue;
+        const size_t chunkCount = arch.GetChunkCount();
+        for (size_t c = 0; c < chunkCount; ++c)
         {
-            size_t count = arch.EntityCount();
-            for (size_t row = 0; row < count; ++row)
+            const ArchetypeChunk &chunk = arch.GetChunk(c);
+            Component *col = const_cast<Archetype &>(arch).GetChunkColumnData<Component>(c);
+            if (!col)
+                continue;
+            for (uint32 r = 0; r < chunk.Count; ++r)
             {
-                Component *c = const_cast<Archetype &>(arch).GetComponent<Component>(row);
-                if (c)
-                    results.Add(c);
+                results.Add(&col[r]);
             }
         }
     }
@@ -315,42 +240,35 @@ template <typename Component> inline TEArray<Component *> EntityManager::GetAllC
 // ComponentQuery implementation
 template <typename... Components>
 ComponentQuery<Components...>::ComponentQuery(EntityManager &manager)
-    : m_Manager(manager), m_RequiredMask(MakeComponentBitSet<Components...>())
+    : m_Manager(manager), m_RequiredMask(MakeComponentMask<TERemoveConst_t<Components>...>())
 {
 }
 
-template <typename... Components> TEArray<Archetype *> &ComponentQuery<Components...>::GetMatchingArchetypes()
+template <typename... Components> void ComponentQuery<Components...>::RefreshCache()
 {
-    static thread_local TEArray<Archetype *> s_Matches;
-    s_Matches.Clear();
+    const uint64 currentVersion = m_Manager.GetArchetypeVersion();
+    if (m_CachedVersion == currentVersion)
+        return;
 
-    auto &allArchs = m_Manager.GetArchetypes();
-    for (auto &arch : allArchs)
+    const TEArray<Archetype> &allArchs = m_Manager.GetArchetypes();
+    for (size_t i = m_LastScannedCount; i < allArchs.Num(); ++i)
     {
-        if ((arch.GetMask() & m_RequiredMask) == m_RequiredMask)
+        const ComponentMask &archMask = allArchs[i].GetMask();
+        if (archMask.ContainsAll(m_RequiredMask) && !archMask.Intersects(m_ExcludedMask))
         {
-            s_Matches.Add(&arch);
+            m_CachedArchetypes.Add(i);
         }
     }
-    return s_Matches;
+    m_LastScannedCount = allArchs.Num();
+    m_CachedVersion = currentVersion;
+}
+
+template <typename... Components> TEArray<Archetype> &ComponentQuery<Components...>::GetAllArchetypes()
+{
+    return m_Manager.GetArchetypes();
 }
 
 template <> struct TEHash<Entity>
 {
     size_t operator()(const Entity &entity) const noexcept { return TECast<size_t>(entity.GetID()); }
 };
-
-template <typename T>
-inline bool ComponentRegistry::RegisterComponent(const TEString &className, const TEString &displayName)
-{
-    auto &meta = m_Components[className];
-    meta.ClassName = className;
-    meta.DisplayName = displayName;
-    meta.TypeHashCode = typeid(T).hash_code();
-    meta.Factory = [](EntityManager *em, EntityID id) { return TECast<TComponent *>(em->AddComponent<T>(id)); };
-    meta.OwnerPlugin = m_CurrentOwnerPlugin;
-    m_TypeToName[meta.TypeHashCode] = className;
-
-    TEBridgeRegisterComponent(className, sizeof(T), !m_CurrentOwnerPlugin.IsEmpty());
-    return true;
-}

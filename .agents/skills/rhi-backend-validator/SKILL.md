@@ -75,5 +75,5 @@ OpenGL 4.5    Vulkan 1.3    DirectX 11       Metal       OpenGL ES 3.0
 3. **Build Verification**:
    Compile the engine with the target graphics API to verify symbol linking:
    ```powershell
-   .\Scripts\Windows\MSVC\BuildDebug.bat
+   .\Scripts\Windows\MSVC\Build.bat Debug
    ```

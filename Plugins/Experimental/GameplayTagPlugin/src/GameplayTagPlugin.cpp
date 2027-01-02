@@ -1,61 +1,118 @@
 #include "GameplayTagPlugin.hpp"
 #include "Log.h"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "GameplayTagManager.hpp"
 #include "GameplayTagManagerLayer.hpp"
 #include "GameplayTag.hpp"
 #include "GameplayTagContainer.hpp"
+#include "GameplayTagUtils.hpp"
+#include "GameplayTagWidgets.hpp"
 #include "Reflection/TEReflection.hpp"
 #include "TScriptValue.hpp"
 #include "TestHarness.hpp"
 #include "TestRegistry.hpp"
 
-// ── Helper static functions for zero-overhead TE_FUNCTION reflection ───────
-namespace
+struct DefaultGameplayTags
 {
-static bool TagMatchesTag(const TEString &tag1, const TEString &tag2)
-{
-    return GameplayTag(tag1).MatchesTag(GameplayTag(tag2));
-}
+    // Actor / Identity
+    static const GameplayTag Actor_Player;
+    static const GameplayTag Actor_NPC;
+    static const GameplayTag Actor_Enemy;
+    static const GameplayTag Actor_Enemy_Boss;
 
-static bool TagIsValid(const TEString &tag) { return GameplayTag(tag).IsValid(); }
+    // Team
+    static const GameplayTag Team_Player;
+    static const GameplayTag Team_Enemy;
+    static const GameplayTag Team_Neutral;
 
-static bool TagRegister(const TEString &tag, const TEString &desc)
-{
-    return GameplayTagManager::Get().RegisterTag(tag, desc).IsValid();
-}
+    // State
+    static const GameplayTag State_Idle;
+    static const GameplayTag State_Moving;
+    static const GameplayTag State_Alive;
+    static const GameplayTag State_Dead;
+    static const GameplayTag State_Stunned;
+    static const GameplayTag State_Invulnerable;
 
-static bool TagRemove(const TEString &tag) { return GameplayTagManager::Get().RemoveTag(tag); }
+    // Damage
+    static const GameplayTag Damage_Physical;
+    static const GameplayTag Damage_Magical;
+    static const GameplayTag Damage_Fire;
+    static const GameplayTag Damage_Poison;
+    static const GameplayTag Damage_True;
 
-static bool TagIsRegistered(const TEString &tag) { return GameplayTagManager::Get().IsTagRegistered(tag); }
+    // Input & UI
+    static const GameplayTag Input_Blocked;
+    static const GameplayTag UI_Paused;
+    static const GameplayTag UI_ModalOpen;
 
-static TEString TagGetParent(const TEString &tag) { return GameplayTag(tag).GetParentTag().ToString(); }
+    // Time Manipulation
+    static const GameplayTag Time_Rewinding;
+    static const GameplayTag Time_SlowMotion;
+    static const GameplayTag Time_Frozen;
+    static const GameplayTag Time_Immune;
+};
 
-static TEString TagGetLeafName(const TEString &tag) { return GameplayTag(tag).GetLeafName(); }
+// Actor / Identity
+const GameplayTag DefaultGameplayTags::Actor_Player =
+    GameplayTagManager::Get().RegisterNativeTag("Actor.Player", "Identifies a player-controlled actor");
+const GameplayTag DefaultGameplayTags::Actor_NPC =
+    GameplayTagManager::Get().RegisterNativeTag("Actor.NPC", "Identifies a non-player character");
+const GameplayTag DefaultGameplayTags::Actor_Enemy =
+    GameplayTagManager::Get().RegisterNativeTag("Actor.Enemy", "Identifies an enemy actor");
+const GameplayTag DefaultGameplayTags::Actor_Enemy_Boss =
+    GameplayTagManager::Get().RegisterNativeTag("Actor.Enemy.Boss", "Identifies a boss enemy actor");
 
-static TEString TagGetRootName(const TEString &tag) { return GameplayTag(tag).GetRootName(); }
+// Team
+const GameplayTag DefaultGameplayTags::Team_Player =
+    GameplayTagManager::Get().RegisterNativeTag("Team.Player", "Belongs to the player team");
+const GameplayTag DefaultGameplayTags::Team_Enemy =
+    GameplayTagManager::Get().RegisterNativeTag("Team.Enemy", "Belongs to the enemy team");
+const GameplayTag DefaultGameplayTags::Team_Neutral =
+    GameplayTagManager::Get().RegisterNativeTag("Team.Neutral", "Belongs to a neutral faction");
 
-static TEString TagGetDescription(const TEString &tag)
-{
-    return GameplayTagManager::Get().GetTagDescription(GameplayTag(tag));
-}
+// State
+const GameplayTag DefaultGameplayTags::State_Idle =
+    GameplayTagManager::Get().RegisterNativeTag("State.Idle", "Entity is idle");
+const GameplayTag DefaultGameplayTags::State_Moving =
+    GameplayTagManager::Get().RegisterNativeTag("State.Moving", "Entity is currently moving");
+const GameplayTag DefaultGameplayTags::State_Alive =
+    GameplayTagManager::Get().RegisterNativeTag("State.Alive", "Entity is alive");
+const GameplayTag DefaultGameplayTags::State_Dead =
+    GameplayTagManager::Get().RegisterNativeTag("State.Dead", "Entity is dead");
+const GameplayTag DefaultGameplayTags::State_Stunned =
+    GameplayTagManager::Get().RegisterNativeTag("State.Stunned", "Entity is stunned and cannot act");
+const GameplayTag DefaultGameplayTags::State_Invulnerable =
+    GameplayTagManager::Get().RegisterNativeTag("State.Invulnerable", "Entity is immune to damage");
 
-static size_t TagGetCount() { return GameplayTagManager::Get().GetTagCount(); }
+// Damage
+const GameplayTag DefaultGameplayTags::Damage_Physical =
+    GameplayTagManager::Get().RegisterNativeTag("Damage.Physical", "Physical damage type");
+const GameplayTag DefaultGameplayTags::Damage_Magical =
+    GameplayTagManager::Get().RegisterNativeTag("Damage.Magical", "Magical damage type");
+const GameplayTag DefaultGameplayTags::Damage_Fire =
+    GameplayTagManager::Get().RegisterNativeTag("Damage.Fire", "Fire elemental damage");
+const GameplayTag DefaultGameplayTags::Damage_Poison =
+    GameplayTagManager::Get().RegisterNativeTag("Damage.Poison", "Poison damage over time");
+const GameplayTag DefaultGameplayTags::Damage_True =
+    GameplayTagManager::Get().RegisterNativeTag("Damage.True", "Unmitigated true damage");
 
-static void TagClearAll() { GameplayTagManager::Get().Clear(); }
-} // namespace
+// Input & UI
+const GameplayTag DefaultGameplayTags::Input_Blocked =
+    GameplayTagManager::Get().RegisterNativeTag("Input.Blocked", "Player input is currently blocked");
+const GameplayTag DefaultGameplayTags::UI_Paused =
+    GameplayTagManager::Get().RegisterNativeTag("UI.Paused", "Game is paused via UI");
+const GameplayTag DefaultGameplayTags::UI_ModalOpen =
+    GameplayTagManager::Get().RegisterNativeTag("UI.ModalOpen", "A modal UI dialog is open");
 
-// ── Declarative Function Auto-Registrations via TE_FUNCTION ──────────────────
-TE_FUNCTION("GameplayTag.MatchesTag", &TagMatchesTag)
-TE_FUNCTION("GameplayTag.IsValid", &TagIsValid)
-TE_FUNCTION("GameplayTag.RegisterTag", &TagRegister)
-TE_FUNCTION("GameplayTag.RemoveTag", &TagRemove)
-TE_FUNCTION("GameplayTag.IsTagRegistered", &TagIsRegistered)
-TE_FUNCTION("GameplayTag.GetParentTag", &TagGetParent)
-TE_FUNCTION("GameplayTag.GetLeafName", &TagGetLeafName)
-TE_FUNCTION("GameplayTag.GetRootName", &TagGetRootName)
-TE_FUNCTION("GameplayTag.GetTagDescription", &TagGetDescription)
-TE_FUNCTION("GameplayTag.GetRegisteredTagsCount", &TagGetCount)
-TE_FUNCTION("GameplayTag.ClearAllTags", &TagClearAll)
+// Time Manipulation
+const GameplayTag DefaultGameplayTags::Time_Rewinding =
+    GameplayTagManager::Get().RegisterNativeTag("Time.Rewinding", "Simulation or entity is rewinding time");
+const GameplayTag DefaultGameplayTags::Time_SlowMotion =
+    GameplayTagManager::Get().RegisterNativeTag("Time.SlowMotion", "Slow-motion time scale is active");
+const GameplayTag DefaultGameplayTags::Time_Frozen =
+    GameplayTagManager::Get().RegisterNativeTag("Time.Frozen", "Time is frozen for this entity or world");
+const GameplayTag DefaultGameplayTags::Time_Immune =
+    GameplayTagManager::Get().RegisterNativeTag("Time.Immune", "Entity is immune to time manipulation effects");
 
 void GameplayTagPlugin::OnLoad()
 {
@@ -67,6 +124,9 @@ void GameplayTagPlugin::OnLoad()
 void GameplayTagPlugin::OnUnload()
 {
     TE_CORE_INFO("[GameplayTagPlugin] Unloading GameplayTagPlugin...");
+    EditorWorld::UnregisterSettingsPage("Project.GameplayTags");
+    TEPropertyDrawerRegistry::Get().UnregisterTypeDrawerByName("GameplayTag");
+    TEPropertyDrawerRegistry::Get().UnregisterTypeDrawerByName("GameplayTagContainer");
     if (m_ManagerLayer)
     {
         m_ManagerLayer.reset();
@@ -96,30 +156,42 @@ void GameplayTagPlugin::RegisterTests()
                                    TE_CHECK(container.HasTag(tagEnemy));
                                    TE_CHECK(container.HasTag(tagParent));
                                    TE_CHECK(!container.HasTag(tagUnrelated));
+
+                                   TE_CHECK(TENativeTypeRegistry::Get().IsRegistered("GameplayTag"));
+                                   TE_CHECK(TENativeTypeRegistry::Get().IsRegistered("GameplayTagContainer"));
+                                   auto &refl = TEReflectionRegistry::Get();
+                                   const TETypeId tagTypeId = refl.FindTypeId("GameplayTag");
+                                   const TETypeId containerTypeId = refl.FindTypeId("GameplayTagContainer");
+                                   TE_CHECK(tagTypeId != TE_INVALID_TYPE_ID);
+                                   TE_CHECK(containerTypeId != TE_INVALID_TYPE_ID);
+                                   TE_CHECK(TEPropertyDrawerRegistry::Get().HasTypeDrawer(tagTypeId));
+                                   TE_CHECK(TEPropertyDrawerRegistry::Get().HasTypeDrawer(containerTypeId));
                                });
 }
 
 void GameplayTagPlugin::DrawThumbnail(TimeGUIDrawList &dl, const TEVector2 &min, const TEVector2 &max) const
 {
-    unsigned int bgCol = 0xFF2A200B;
-    unsigned int borderCol = 0xFFFFA502;
+    TEColor bgCol = TEColor::FromRGBA8(11, 32, 42, 255);
+    TEColor borderCol = TEColor::FromRGBA8(2, 165, 255, 255);
     dl.AddRectFilled(min, max, bgCol, 6.0f);
-    dl.AddRect(min, max, borderCol, 6.0f, 0, 1.0f);
+    dl.AddRect(min, max, borderCol, 6.0f, 1.0f);
 
     // Angled tag polygon
     TEVector2 tagPts[5] = {TEVector2(min.x + 10.0f, min.y + 18.0f), TEVector2(min.x + 20.0f, min.y + 8.0f),
                            TEVector2(min.x + 38.0f, min.y + 8.0f), TEVector2(min.x + 38.0f, min.y + 38.0f),
                            TEVector2(min.x + 10.0f, min.y + 38.0f)};
-    dl.AddConvexPolyFilled(tagPts, 5, 0xFF4A3812);
-    dl.AddPolyline(tagPts, 5, 0xFFFFBE76, 1, 1.5f);
+    dl.AddConvexPolyFilled(tagPts, 5, TEColor::FromRGBA8(18, 56, 74, 255));
+    dl.AddPolyline(tagPts, 5, TEColor::FromRGBA8(118, 190, 255, 255), 1.5f, true);
 
     // Tag hole eyelet
-    dl.AddCircleFilled(TEVector2(min.x + 18.0f, min.y + 15.0f), 2.5f, 0xFF1E1608);
-    dl.AddCircle(TEVector2(min.x + 18.0f, min.y + 15.0f), 2.5f, 0xFFF6E58D, 10, 1.2f);
+    dl.AddCircleFilled(TEVector2(min.x + 18.0f, min.y + 15.0f), 2.5f, TEColor::FromRGBA8(8, 22, 30, 255));
+    dl.AddCircle(TEVector2(min.x + 18.0f, min.y + 15.0f), 2.5f, TEColor::FromRGBA8(141, 229, 246, 255), 10, 1.2f);
 
     // Subtag hierarchy notch lines
-    dl.AddLine(TEVector2(min.x + 20.0f, min.y + 24.0f), TEVector2(min.x + 33.0f, min.y + 24.0f), 0xFF2ECC71, 2.0f);
-    dl.AddLine(TEVector2(min.x + 24.0f, min.y + 30.0f), TEVector2(min.x + 33.0f, min.y + 30.0f), 0xFF00CEC9, 2.0f);
+    dl.AddLine(TEVector2(min.x + 20.0f, min.y + 24.0f), TEVector2(min.x + 33.0f, min.y + 24.0f),
+               TEColor::FromRGBA8(113, 204, 46, 255), 2.0f);
+    dl.AddLine(TEVector2(min.x + 24.0f, min.y + 30.0f), TEVector2(min.x + 33.0f, min.y + 30.0f),
+               TEColor::FromRGBA8(201, 206, 0, 255), 2.0f);
 }
 
-TE_REGISTER_PLUGIN(GameplayTagPlugin)
+TE_DEFINE_PLUGIN(GameplayTagPlugin)

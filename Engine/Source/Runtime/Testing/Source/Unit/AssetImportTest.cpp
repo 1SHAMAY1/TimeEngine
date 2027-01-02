@@ -10,36 +10,39 @@
 
 TE_TEST_CASE(AssetImport, ExtensionValidation)
 {
-    // Check supported image extensions
-    auto pngEditor = AssetEditorRegistry::GetEditorForImportExtension(".png");
-    TE_CHECK(pngEditor != nullptr);
-    if (pngEditor)
+    // Check supported image extensions via pure-ECS AssetEditorDescriptorComponent catalog
+    AssetEditorDescriptorComponent *pngDesc = AssetEditorRegistry::FindDescriptorForImportExtension(".png");
+    TE_CHECK(pngDesc != nullptr);
+    if (pngDesc)
     {
-        TE_CHECK_EQ(pngEditor->GetAssetType(), "Texture");
-        TE_CHECK_EQ(pngEditor->GetImportTargetExtension(".png"), ".tetexture");
+        TE_CHECK_EQ(pngDesc->AssetType, "Texture2D");
+        TE_CHECK_EQ(pngDesc->ImportTargetExtensionFn ? pngDesc->ImportTargetExtensionFn(".png") : pngDesc->Extension,
+                    ".teasset");
     }
 
-    auto jpgEditor = AssetEditorRegistry::GetEditorForImportExtension(".jpg");
-    TE_CHECK(jpgEditor != nullptr);
+    AssetEditorDescriptorComponent *jpgDesc = AssetEditorRegistry::FindDescriptorForImportExtension(".jpg");
+    TE_CHECK(jpgDesc != nullptr);
 
-    auto ttfEditor = AssetEditorRegistry::GetEditorForImportExtension(".ttf");
-    TE_CHECK(ttfEditor != nullptr);
-    if (ttfEditor)
+    AssetEditorDescriptorComponent *ttfDesc = AssetEditorRegistry::FindDescriptorForImportExtension(".ttf");
+    TE_CHECK(ttfDesc != nullptr);
+    if (ttfDesc)
     {
-        TE_CHECK_EQ(ttfEditor->GetAssetType(), "Font");
-        TE_CHECK_EQ(ttfEditor->GetImportTargetExtension(".ttf"), ".tefont");
+        TE_CHECK_EQ(ttfDesc->AssetType, "Font");
+        TE_CHECK_EQ(ttfDesc->ImportTargetExtensionFn ? ttfDesc->ImportTargetExtensionFn(".ttf") : ttfDesc->Extension,
+                    ".teasset");
     }
 
-    auto csvEditor = AssetEditorRegistry::GetEditorForImportExtension(".csv");
-    TE_CHECK(csvEditor != nullptr);
-    if (csvEditor)
+    AssetEditorDescriptorComponent *csvDesc = AssetEditorRegistry::FindDescriptorForImportExtension(".csv");
+    TE_CHECK(csvDesc != nullptr);
+    if (csvDesc)
     {
-        TE_CHECK_EQ(csvEditor->GetAssetType(), "DataTable");
-        TE_CHECK_EQ(csvEditor->GetImportTargetExtension(".csv"), ".tedatatable");
+        TE_CHECK_EQ(csvDesc->AssetType, "DataTable");
+        TE_CHECK_EQ(csvDesc->ImportTargetExtensionFn ? csvDesc->ImportTargetExtensionFn(".csv") : csvDesc->Extension,
+                    ".teasset");
     }
 
-    auto invalidEditor = AssetEditorRegistry::GetEditorForImportExtension(".unknownext");
-    TE_CHECK(invalidEditor == nullptr);
+    AssetEditorDescriptorComponent *invalidDesc = AssetEditorRegistry::FindDescriptorForImportExtension(".unknownext");
+    TE_CHECK(invalidDesc == nullptr);
 }
 
 TE_TEST_CASE(AssetImport, SourceCopyAndRename)
@@ -83,7 +86,7 @@ TE_TEST_CASE(AssetImport, SourceCopyAndRename)
     TE_CHECK(TEFileSystem::Exists(expectedCopiedSource));
     TE_CHECK_EQ(TEFileSystem::ReadAllText(expectedCopiedSource), dummyBytes);
 
-    // Verify .tetexture content
+    // Verify Texture2D .teasset content
     TEString textContent = TEFileSystem::ReadAllText(outCreatedPath);
     TE_CHECK(textContent.Contains("Texture2D: player"));
     TE_CHECK(textContent.Contains("ImagePath: player.png"));
@@ -105,8 +108,20 @@ TE_TEST_CASE(AssetImport, ReimportWorkflow)
     TEString targetDir = tempDir / "Assets";
     TEFileSystem::CreateDirectories(targetDir);
 
+    // Minimal valid 1x1 RGBA PNGs (red and blue) so image import succeeds cleanly without unknown image type errors.
+    static const uint8_t kRedPng1x1[] = {
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00,
+        0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+        0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8, 0xCF, 0xC0, 0xF0, 0x1F, 0x00, 0x05, 0x00, 0x01, 0xFF,
+        0x89, 0x99, 0x3D, 0x1D, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82};
+    static const uint8_t kBluePng1x1[] = {
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00,
+        0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
+        0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x60, 0x60, 0xF8, 0xFF, 0x1F, 0x00, 0x03, 0x01, 0x01, 0x00,
+        0x9D, 0x2F, 0x89, 0x6C, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82};
+
     TEString initialSource = tempDir / "initial.png";
-    TEFileSystem::WriteAllText(initialSource, "INITIAL_IMAGE_DATA");
+    TE_CHECK(TEFileSystem::WriteAllBytes(initialSource, kRedPng1x1, sizeof(kRedPng1x1)));
 
     AssetImportConfig config;
     config.SourceFilePath = initialSource;
@@ -120,20 +135,26 @@ TE_TEST_CASE(AssetImport, ReimportWorkflow)
 
     TEString localCopiedSource = targetDir / "test_tex.png";
     TE_CHECK(TEFileSystem::Exists(localCopiedSource));
-    TE_CHECK_EQ(TEFileSystem::ReadAllText(localCopiedSource), "INITIAL_IMAGE_DATA");
+    TEArray<uint8_t> initialCopied = TEFileSystem::ReadAllBytes(localCopiedSource);
+    TE_CHECK_EQ(initialCopied.Num(), sizeof(kRedPng1x1));
+    TE_CHECK(initialCopied.Num() == sizeof(kRedPng1x1) &&
+             memcmp(initialCopied.Data(), kRedPng1x1, sizeof(kRedPng1x1)) == 0);
 
     // 1-Click Reimport test
     TE_CHECK(AssetManager::ReimportAsset(createdPath));
 
     // Reimport with New Source test
     TEString newSource = tempDir / "updated_source.png";
-    TEFileSystem::WriteAllText(newSource, "UPDATED_NEW_IMAGE_DATA");
+    TE_CHECK(TEFileSystem::WriteAllBytes(newSource, kBluePng1x1, sizeof(kBluePng1x1)));
 
     bool reimportWithNew = AssetManager::ReimportAssetWithNewSource(createdPath, newSource);
     TE_CHECK(reimportWithNew);
 
     // Verify local file was overwritten with new source data while preserving name test_tex.png
-    TE_CHECK_EQ(TEFileSystem::ReadAllText(localCopiedSource), "UPDATED_NEW_IMAGE_DATA");
+    TEArray<uint8_t> updatedCopied = TEFileSystem::ReadAllBytes(localCopiedSource);
+    TE_CHECK_EQ(updatedCopied.Num(), sizeof(kBluePng1x1));
+    TE_CHECK(updatedCopied.Num() == sizeof(kBluePng1x1) &&
+             memcmp(updatedCopied.Data(), kBluePng1x1, sizeof(kBluePng1x1)) == 0);
 
     // Cleanup
     TEFileSystem::RemoveAll(tempDir);
@@ -184,7 +205,7 @@ TE_TEST_CASE(AssetImport, BatchImportAndAssetExtensions)
     AssetHandle h3 = AssetRegistry::RegisterPath("Assets/Textures/background.jpg");
     AssetHandle h4 = AssetRegistry::RegisterPath("Assets/Fonts/arial.ttf");
 
-    auto textures = AssetRegistry::GetAssetsByExtensions({".png", ".jpg", ".jpeg", ".bmp", ".tetexture"});
+    auto textures = AssetRegistry::GetAssetsByExtensions({".png", ".jpg", ".jpeg", ".bmp", ".teasset"});
     TE_CHECK_EQ(textures.Num(), 2u);
 
     bool foundPlayer = false;

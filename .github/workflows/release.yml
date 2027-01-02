@@ -36,6 +36,42 @@ jobs:
           cmake ../glfw -G "Visual Studio 17 2022" -A x64 -DGLFW_BUILD_DOCS=OFF -DGLFW_BUILD_TESTS=OFF -DGLFW_BUILD_EXAMPLES=OFF -DCMAKE_C_FLAGS="/Z7 /FS" -DCMAKE_CXX_FLAGS="/Z7 /FS"
           cmake --build . --config Release -- /m:1
 
+      - name: Cache Premake5 (Windows)
+        uses: actions/cache@v4
+        with:
+          path: ThirdParty/Premake/Windows
+          key: premake5-windows-v5.0.0-beta4
+
+      - name: Install Premake5 (Windows)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "ThirdParty\Premake\Windows\premake5.exe")) {
+            New-Item -ItemType Directory -Force -Path "ThirdParty\Premake\Windows" | Out-Null
+            Invoke-WebRequest -Uri "https://github.com/premake/premake-core/releases/download/v5.0.0-beta4/premake-5.0.0-beta4-windows.zip" -OutFile "premake5.zip"
+            Expand-Archive -Path "premake5.zip" -DestinationPath "ThirdParty\Premake\Windows" -Force
+            Remove-Item "premake5.zip" -Force
+          }
+
+      - name: Cache ANGLE (Windows)
+        uses: actions/cache@v4
+        with:
+          path: ThirdParty/ANGLE
+          key: ${{ runner.os }}-angle-2026-12-20
+
+      - name: Install ANGLE (Windows)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "ThirdParty\ANGLE\angle-x64\lib\libGLESv2.dll.lib")) {
+            New-Item -ItemType Directory -Force -Path "ThirdParty\ANGLE" | Out-Null
+            Invoke-WebRequest -Uri "https://github.com/mmozeiko/build-angle/releases/download/2026-12-20/angle-x64-2026-12-20.zip" -OutFile "ThirdParty\ANGLE\angle.zip" -UseBasicParsing
+            Expand-Archive -Path "ThirdParty\ANGLE\angle.zip" -DestinationPath "ThirdParty\ANGLE" -Force
+            Remove-Item "ThirdParty\ANGLE\angle.zip" -Force
+          }
+
+      - name: Run Architecture Rules Check
+        shell: cmd
+        run: ThirdParty\Premake\Windows\premake5.exe --file=Premake5.lua check-rules
+
       - name: Generate Solution with Premake
         shell: cmd
         run: ThirdParty\Premake\Windows\premake5.exe vs2022
@@ -44,26 +80,49 @@ jobs:
         uses: microsoft/setup-msbuild@v2
 
       - name: Build Solution
+        env:
+          TE_RULES_CHECKED: "1"
         shell: cmd
-        run: msbuild TimeEngine.sln /p:Configuration=Release /p:Platform=x64 /m
+        run: msbuild Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln /p:Configuration=Release /p:Platform=x64 /m
 
-      - name: Package Binaries
+      - name: Package Binaries & Checksum
         shell: pwsh
         run: |
-             New-Item -ItemType Directory -Force -Path "TimeEngine-Release"
-             Copy-Item -Path "Artifacts/Bin/Release-windows-x86_64/TimeEditor/TimeEditor.exe" -Destination "TimeEngine-Release/"
-             Copy-Item -Path "Artifacts/Bin/Release-windows-x86_64/Engine/Engine.dll" -Destination "TimeEngine-Release/"
-             Copy-Item -Path "Artifacts/Bin/Release-windows-x86_64/Velox/Velox.dll" -Destination "TimeEngine-Release/"
-             Copy-Item -Path "Artifacts/Bin/Release-windows-x86_64/TimeEditor/Plugins" -Destination "TimeEngine-Release/Plugins" -Recurse -ErrorAction SilentlyContinue
-             Copy-Item -Path "Resources" -Destination "TimeEngine-Release/Resources" -Recurse
-             Compress-Archive -Path "TimeEngine-Release/*" -DestinationPath "TimeEngine-Windows-x64.zip"
+          $binRoot = "Artifacts/Bin/Release-windows-x86_64-vs2022"
+          $outDir = "TimeEngine-Release"
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
+          foreach ($item in @(
+            "$binRoot/TimeEditor/TimeEditor.exe",
+            "$binRoot/Engine/Engine.dll",
+            "$binRoot/Velox/Velox.dll",
+            "$binRoot/TimeEditor/libEGL.dll",
+            "$binRoot/TimeEditor/libGLESv2.dll",
+            "$binRoot/TimeEditor/d3dcompiler_47.dll",
+            "$binRoot/TimeEngineCLI/TimeEngineCLI.exe",
+            "$binRoot/AssetEditorHost/AssetEditorHost.exe"
+          )) {
+            if (Test-Path $item) {
+              Copy-Item -Path $item -Destination $outDir -Force
+            }
+          }
+
+          if (Test-Path "$binRoot/TimeEditor/Plugins") {
+            Copy-Item -Path "$binRoot/TimeEditor/Plugins" -Destination "$outDir/Plugins" -Recurse -Force
+          }
+          Copy-Item -Path "Resources" -Destination "$outDir/Resources" -Recurse -Force
+
+          Compress-Archive -Path "$outDir/*" -DestinationPath "TimeEngine-Windows-x64.zip" -Force
+          $hash = (Get-FileHash -Algorithm SHA256 "TimeEngine-Windows-x64.zip").Hash.ToLower()
+          "$hash  TimeEngine-Windows-x64.zip" | Out-File -FilePath "TimeEngine-Windows-x64.zip.sha256" -Encoding ascii
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
-          files: TimeEngine-Windows-x64.zip
+          files: |
+            TimeEngine-Windows-x64.zip
+            TimeEngine-Windows-x64.zip.sha256
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

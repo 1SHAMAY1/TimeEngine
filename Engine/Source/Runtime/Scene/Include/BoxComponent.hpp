@@ -1,41 +1,47 @@
 #pragma once
 #include "BoxColliderComponent.hpp"
 #include "ComponentRegistry.hpp"
-#include "ProceduralSpriteComponent.hpp"
+#include "TEColor.hpp"
 #include "Material.hpp"
 #include "Renderer2D.hpp"
 #include "MathUtils.hpp"
 
-TE_CLASS(Component, DisplayName = "Box Component")
-class BoxComponent : public ProceduralSpriteComponent
+TE_CLASS(Component, DisplayName = "Box Component", Category = "Shapes", IconKey = "SpriteTools/RectIcon")
+class BoxComponent
 {
 public:
     GENERATED_BODY(BoxComponent)
 
-    TE_PROPERTY(TEVector2, Size, "Size", TEVector2(1.0f, 1.0f))
-    TE_PROPERTY(TEColor, BaseColor, "Base Color", TEColor::White())
-    TE_PROPERTY(bool, bIsVisible, "Visible", true)
+    TE_PROPERTY(DisplayName = "Size")
+    TEVector2 Size = TEVector2(1.0f, 1.0f);
+    TE_PROPERTY(DisplayName = "Base Color")
+    TEColor BaseColor = TEColor::White();
+    TE_PROPERTY(DisplayName = "Visible")
+    bool bIsVisible = true;
+    TE_PROPERTY(DisplayName = "Outline Only")
+    bool bOutlineOnly = false;
+    TE_PROPERTY(DisplayName = "Outline Thickness")
+    float OutlineThickness = 0.04f;
 
-    virtual void OnInitialize() override
+    void OnInitialize(EntityManager *em, EntityID ownerID)
     {
-        ProceduralSpriteComponent::OnInitialize();
-
-        auto *collider = GetOwnerEntity().AddComponent<BoxColliderComponent>();
-        collider->Size = Size;
+        if (!em)
+            return;
+        auto *collider = em->AddComponent<BoxColliderComponent>(ownerID);
+        if (collider)
+            collider->Size = Size;
     }
 
-    virtual void OnPropertyChanged(const TEString &propertyName) override
+    void OnPropertyChanged(EntityManager *em, EntityID ownerID, const TEString &propertyName)
     {
-        if (propertyName == "Size")
+        if (em && propertyName == "Size")
         {
-            if (auto *collider = GetOwnerEntity().GetComponent<BoxColliderComponent>())
+            if (auto *collider = em->GetComponent<BoxColliderComponent>(ownerID))
                 collider->Size = Size;
         }
     }
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
-
-    TEArray<TEVector2> GetWorldVertices(const TEMatrix4 &worldModel) const override
+    TEArray<TEVector2> GetWorldVertices(const TEMatrix4 &worldModel) const
     {
         float hx = Size.x * 0.5f, hy = Size.y * 0.5f;
         TEVector4 local[4] = {{-hx, -hy, 0, 1}, {hx, -hy, 0, 1}, {hx, hy, 0, 1}, {-hx, hy, 0, 1}};
@@ -48,16 +54,12 @@ public:
         return v;
     }
 
-    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
-                  const TERef<class Material> &material) const override
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel, const TERef<class Material> &material) const
     {
+        (void)material;
         if (!bIsVisible || !renderer)
             return;
 
         renderer->DrawQuad(TEMatrix4::Scale(worldModel, TEVector(Size.x, Size.y, 1.0f)), BaseColor);
     }
 };
-
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(Box, "Box", "Shapes", ([](EntityID id, EntityManager *em) { em->AddComponent<BoxComponent>(id); }))
-#endif

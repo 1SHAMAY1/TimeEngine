@@ -4,6 +4,7 @@
 #ifdef TE_SUPPORT_OPENGL
 
 #include "Log.h"
+#include "RHIDeferredDestroyQueue.hpp"
 #include "Threading/TaskSystem.hpp"
 #include <glad/glad.h>
 
@@ -14,14 +15,20 @@ uint32_t OpenGLCreateTexture2D(uint32_t width, uint32_t height, uint32_t channel
     TaskSystem::ExecuteOnRenderThreadBlocking(
         [&, width, height, channels, data, generateMipmaps, filterMode, wrapMode, debugPath]()
         {
+            if (!glad_glGenTextures || !glad_glBindTexture || !glad_glTexImage2D)
+                return;
+
             GLenum internalFormat = (channels == 4)   ? GL_RGBA8
                                     : (channels == 3) ? GL_RGB8
                                     : (channels == 2) ? GL_RG8
                                                       : GL_R8;
             GLenum dataFormat = (channels == 4) ? GL_RGBA : (channels == 3) ? GL_RGB : (channels == 2) ? GL_RG : GL_RED;
 
-            for (int i = 0; i < 16 && glGetError() != GL_NO_ERROR; ++i)
-                ;
+            if (glad_glGetError)
+            {
+                for (int i = 0; i < 16 && glGetError() != GL_NO_ERROR; ++i)
+                    ;
+            }
 
             glGenTextures(1, &rendererID);
             glBindTexture(GL_TEXTURE_2D, rendererID);
@@ -74,17 +81,17 @@ uint32_t OpenGLCreateTexture2D(uint32_t width, uint32_t height, uint32_t channel
     return rendererID;
 }
 
+static void DeleteGLTexDeferred(uint64_t handle, uint64_t /*aux*/)
+{
+    const uint32_t id = static_cast<uint32_t>(handle);
+    if (id != 0u && glad_glDeleteTextures)
+        glDeleteTextures(1, &id);
+}
+
 void OpenGLDestroyTexture(uint32_t rendererID)
 {
     if (rendererID != 0)
-    {
-        TaskSystem::ExecuteOnRenderThreadBlocking(
-            [rendererID]()
-            {
-                uint32_t id = rendererID;
-                glDeleteTextures(1, &id);
-            });
-    }
+        RHIDeferredDestroyQueue::Enqueue(DeleteGLTexDeferred, static_cast<uint64_t>(rendererID));
 }
 
 void OpenGLBindTexture(uint32_t rendererID, uint32_t slot)

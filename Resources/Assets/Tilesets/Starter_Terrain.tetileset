@@ -1,7 +1,0 @@
-# TimeEngine TileSet Asset
-Texture: Resources/Assets/Tilesets/Starter_Terrain_Tiles.png
-Atlas: 0
-Tile: 0 0.00 0.00 0.25 1.00 1 Grass_Top
-Tile: 1 0.25 0.00 0.50 1.00 1 Dirt_Fill
-Tile: 2 0.50 0.00 0.75 1.00 1 Stone_Brick
-Tile: 3 0.75 0.00 1.00 1.00 1 Wood_Platform

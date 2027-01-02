@@ -1,6 +1,5 @@
 #include "PreRequisites.h"
 #include "Renderer2D.hpp"
-#include "LightComponent.hpp"
 #include "IndexBuffer.hpp"
 #include "Material.hpp"
 #include "ShaderLibrary.hpp"
@@ -34,8 +33,69 @@ Renderer2D::~Renderer2D() {}
 
 void Renderer2D::BeginFrame(const TEMatrix4 &viewProjection)
 {
+    m_ViewProjection = viewProjection;
+    m_HasViewProjection = true;
+    m_LightMaterialCursor = 0;
     m_Batcher.SetViewProjection(viewProjection);
     m_Batcher.Begin();
+}
+
+bool Renderer2D::GetVisibleWorldBounds(TEVector2 &outMin, TEVector2 &outMax) const
+{
+    if (!m_HasViewProjection)
+        return false;
+
+    const float w0 = m_ViewProjection[0].w;
+    const float w1 = m_ViewProjection[1].w;
+    const float w3 = m_ViewProjection[3].w;
+    if (Abs(w0) > 1e-5f || Abs(w1) > 1e-5f || Abs(w3 - 1.0f) > 1e-3f)
+        return false;
+
+    const float a = m_ViewProjection[0].x;
+    const float b = m_ViewProjection[1].x;
+    const float c = m_ViewProjection[0].y;
+    const float d = m_ViewProjection[1].y;
+    const float tx = m_ViewProjection[3].x;
+    const float ty = m_ViewProjection[3].y;
+
+    const float det = a * d - b * c;
+    if (Abs(det) < 1e-8f)
+        return false;
+
+    const float invDet = 1.0f / det;
+    const TEVector2 ndcCorners[4] = {
+        TEVector2(-1.0f, -1.0f),
+        TEVector2(1.0f, -1.0f),
+        TEVector2(1.0f, 1.0f),
+        TEVector2(-1.0f, 1.0f),
+    };
+
+    bool initialized = false;
+    for (int i = 0; i < 4; ++i)
+    {
+        const float rx = ndcCorners[i].x - tx;
+        const float ry = ndcCorners[i].y - ty;
+        const float wx = (rx * d - b * ry) * invDet;
+        const float wy = (a * ry - rx * c) * invDet;
+        if (!initialized)
+        {
+            outMin = TEVector2(wx, wy);
+            outMax = TEVector2(wx, wy);
+            initialized = true;
+        }
+        else
+        {
+            if (wx < outMin.x)
+                outMin.x = wx;
+            if (wy < outMin.y)
+                outMin.y = wy;
+            if (wx > outMax.x)
+                outMax.x = wx;
+            if (wy > outMax.y)
+                outMax.y = wy;
+        }
+    }
+    return initialized;
 }
 
 void Renderer2D::Submit(const TERef<VertexArray> &vao, const TERef<Material> &material, const TEMatrix4 &transform,
@@ -49,28 +109,30 @@ void Renderer2D::EndFrame()
     // Draw Ambient Light (Fullscreen additive quad)
     if (m_AmbientIntensity > 0.0f)
     {
-        static TERef<Material> ambientMaterial = nullptr;
-        if (!ambientMaterial)
+        if (!m_AmbientMaterial)
         {
             auto shader = ShaderLibrary::CreateAmbientGradientShader();
             if (shader)
-                ambientMaterial = CreateRef<Material>(shader);
+                m_AmbientMaterial = CreateRef<Material>(shader);
         }
 
-        if (ambientMaterial && ambientMaterial->GetShader())
+        if (m_AmbientMaterial && m_AmbientMaterial->GetShader())
         {
-            ambientMaterial->SetUniform("u_SkyColor", TEVector4(m_AmbientSky.GetR(), m_AmbientSky.GetG(),
-                                                                m_AmbientSky.GetB(), m_AmbientSky.GetA()));
-            ambientMaterial->SetUniform("u_HorizonColor", TEVector4(m_AmbientHorizon.GetR(), m_AmbientHorizon.GetG(),
-                                                                    m_AmbientHorizon.GetB(), m_AmbientHorizon.GetA()));
-            ambientMaterial->SetUniform("u_GroundColor", TEVector4(m_AmbientGround.GetR(), m_AmbientGround.GetG(),
-                                                                   m_AmbientGround.GetB(), m_AmbientGround.GetA()));
-            ambientMaterial->SetUniform("u_Intensity", m_AmbientIntensity);
-            ambientMaterial->SetUniform("u_HorizonHeight", m_AmbientHorizonHeight);
-            ambientMaterial->SetUniform("u_HorizonSpread", m_AmbientHorizonSpread);
+            m_AmbientMaterial->SetUniform("u_SkyColor", TEVector4(m_AmbientSky.GetR(), m_AmbientSky.GetG(),
+                                                                  m_AmbientSky.GetB(), m_AmbientSky.GetA()));
+            m_AmbientMaterial->SetUniform("u_HorizonColor",
+                                          TEVector4(m_AmbientHorizon.GetR(), m_AmbientHorizon.GetG(),
+                                                    m_AmbientHorizon.GetB(), m_AmbientHorizon.GetA()));
+            m_AmbientMaterial->SetUniform("u_GroundColor", TEVector4(m_AmbientGround.GetR(), m_AmbientGround.GetG(),
+                                                                     m_AmbientGround.GetB(), m_AmbientGround.GetA()));
+            m_AmbientMaterial->SetUniform("u_Intensity", m_AmbientIntensity);
+            m_AmbientMaterial->SetUniform("u_HorizonHeight", m_AmbientHorizonHeight);
+            m_AmbientMaterial->SetUniform("u_HorizonSpread", m_AmbientHorizonSpread);
 
-            // Draw very large quad to cover entire view (Ambient Light)
-            DrawQuad(TEMatrix4::Scale(TEMatrix4(1.0f), TEVector(1000000.0f, 1000000.0f, 1.0f)), m_AmbientSky);
+            // Draw very large quad to cover entire view (Additive Ambient Light so it never occludes sprites)
+            m_Batcher.Submit(m_UnitQuadVAO, m_AmbientMaterial,
+                             TEMatrix4::Scale(TEMatrix4(1.0f), TEVector(1000000.0f, 1000000.0f, 1.0f)), 6,
+                             1 /* Additive */, m_AmbientSky);
         }
     }
 
@@ -82,60 +144,29 @@ void Renderer2D::Flush() { m_Batcher.Flush(); }
 
 void Renderer2D::DrawTriangle(const TEVector2 &p1, const TEVector2 &p2, const TEVector2 &p3, const TEColor &color)
 {
-    float vertices[] = {p1.x, p1.y, 0.0f, p2.x, p2.y, 0.0f, p3.x, p3.y, 0.0f};
-    uint32_t indices[] = {0, 1, 2};
+    m_Batcher.DrawTriangle(p1, p2, p3, color.ToVector4());
+}
 
-    auto vao = VertexArray::Create();
-    auto vbo = VertexBuffer::Create(vertices, sizeof(vertices));
-    vbo->SetLayout({{ShaderDataType::Float3, "a_Position"}});
-    auto ibo = IndexBuffer::Create(indices, 3);
-    vao->Bind();
-    vbo->Bind();
-    vao->AddVertexBuffer(vbo);
-    vao->SetIndexBuffer(ibo);
-
-    m_Batcher.Submit(vao, nullptr, TEMatrix4(1.0f), 3, 0, color);
+void Renderer2D::DrawTexturedQuadCorners(const TEVector2 &p0, const TEVector2 &p1, const TEVector2 &p2,
+                                         const TEVector2 &p3, const TEVector4 &c0, const TEVector4 &c1,
+                                         const TEVector4 &c2, const TEVector4 &c3, const TEVector2 &uv0,
+                                         const TEVector2 &uv1, const TEVector2 &uv2, const TEVector2 &uv3,
+                                         const TERef<Texture> &texture, int entityID)
+{
+    m_Batcher.DrawTexturedQuadCorners(p0, p1, p2, p3, c0, c1, c2, c3, uv0, uv1, uv2, uv3, texture, entityID);
 }
 
 void Renderer2D::DrawCircle(const TEVector2 &center, float radius, const TEColor &color)
 {
-    const int segments = 32;
-    TEArray<float> vertices;
-    TEArray<uint32_t> indices;
-
-    // Center vertex
-    vertices.Add(center.x);
-    vertices.Add(center.y);
-    vertices.Add(0.0f);
-
-    for (int i = 0; i <= segments; ++i)
-    {
-        float angle = 2.0f * 3.14159265359f * (float)i / (float)segments;
-        vertices.Add(center.x + radius * cos(angle));
-        vertices.Add(center.y + radius * sin(angle));
-        vertices.Add(0.0f);
-
-        if (i < segments)
-        {
-            indices.Add(0);
-            indices.Add((uint32_t)(i + 1));
-            indices.Add((uint32_t)(i + 2));
-        }
-    }
-
-    auto vao = VertexArray::Create();
-    auto vbo = VertexBuffer::Create(vertices.Data(), (uint32_t)(vertices.Num() * sizeof(float)));
-    vbo->SetLayout({{ShaderDataType::Float3, "a_Position"}});
-    auto ibo = IndexBuffer::Create(indices.Data(), (uint32_t)indices.Num());
-    vao->Bind();
-    vbo->Bind();
-    vao->AddVertexBuffer(vbo);
-    vao->SetIndexBuffer(ibo);
-
-    m_Batcher.Submit(vao, nullptr, TEMatrix4(1.0f), (uint32_t)indices.Num(), 0, color);
+    CircleInstanceData2D inst;
+    inst.Position = TEVector(center.x, center.y, 0.0f);
+    inst.Radius = radius;
+    inst.Color = color.ToVector4();
+    inst.EntityID = -1;
+    m_Batcher.DrawCircleInstanced(inst);
 }
 
-void Renderer2D::DrawLight(const LightComponent &light, const TEVector2 &position, float rotationRadians)
+void Renderer2D::DrawLight(const RenderLightData &light)
 {
     if (light.Radius <= 0.001f || light.Intensity <= 0.0f)
         return;
@@ -150,7 +181,17 @@ void Renderer2D::DrawLight(const LightComponent &light, const TEVector2 &positio
     if (!m_Light2DMaterial || !m_UnitQuadVAO)
         return;
 
-    auto lightMat = CreateRef<Material>(m_Light2DMaterial->GetShader());
+    TERef<Material> lightMat;
+    if (m_LightMaterialCursor < m_LightMaterialPool.Num())
+    {
+        lightMat = m_LightMaterialPool[m_LightMaterialCursor++];
+    }
+    else
+    {
+        lightMat = CreateRef<Material>(m_Light2DMaterial->GetShader());
+        m_LightMaterialPool.Add(lightMat);
+        ++m_LightMaterialCursor;
+    }
 
     TEVector4 colVec(light.Color.r, light.Color.g, light.Color.b, light.Color.a);
     lightMat->SetUniform("u_Color", colVec);
@@ -160,12 +201,15 @@ void Renderer2D::DrawLight(const LightComponent &light, const TEVector2 &positio
     lightMat->SetUniform("u_FalloffExponent", light.FalloffExponent > 0.0f ? light.FalloffExponent : 2.0f);
     lightMat->SetUniform("u_InnerAngle", light.InnerAngle);
     lightMat->SetUniform("u_OuterAngle", light.OuterAngle);
-    lightMat->SetUniform("u_Direction", light.Direction);
+    lightMat->SetUniform("u_Direction", TEVector2(light.Direction.x, light.Direction.y));
+
+    const TEVector2 position(light.Position.x, light.Position.y);
+    const float rotationRadians = light.RotationRadians;
 
     float lineLength = 0.0f;
     TEMatrix4 transform(1.0f);
 
-    if (light.Type == TELightType::Point)
+    if (light.Type == ERenderLightType::Point)
     {
         float diameter = light.Radius * 2.0f;
         TEMatrix4 translation =
@@ -173,7 +217,7 @@ void Renderer2D::DrawLight(const LightComponent &light, const TEVector2 &positio
         TEMatrix4 scale = MathEngine::Get().GetActiveAPI()->Scale(TEMatrix4(1.0f), TEVector(diameter, diameter, 1.0f));
         transform = translation * scale;
     }
-    else if (light.Type == TELightType::Spot)
+    else if (light.Type == ERenderLightType::Spot)
     {
         float diameter = light.Radius * 2.0f;
         TEMatrix4 translation =
@@ -183,7 +227,7 @@ void Renderer2D::DrawLight(const LightComponent &light, const TEVector2 &positio
         TEMatrix4 scale = MathEngine::Get().GetActiveAPI()->Scale(TEMatrix4(1.0f), TEVector(diameter, diameter, 1.0f));
         transform = translation * rotation * scale;
     }
-    else if (light.Type == TELightType::Line)
+    else if (light.Type == ERenderLightType::Line)
     {
         lineLength = Sqrt(light.LineOffset.x * light.LineOffset.x + light.LineOffset.y * light.LineOffset.y);
         lightMat->SetUniform("u_LineLength", lineLength);
@@ -207,6 +251,96 @@ void Renderer2D::DrawLight(const LightComponent &light, const TEVector2 &positio
     }
 
     m_Batcher.Submit(m_UnitQuadVAO, lightMat, transform, 6, 1 /* Additive */, light.Color);
+}
+
+void Renderer2D::SubmitRenderWorld(const RenderFrameData &frame)
+{
+    const bool applyLighting = (frame.ShadingMode == EShadingMode::Lit);
+    if (applyLighting && frame.HasAmbient)
+    {
+        SetAmbientGradient(frame.Ambient.SkyColor, frame.Ambient.HorizonColor, frame.Ambient.GroundColor,
+                           frame.Ambient.Intensity, frame.Ambient.HorizonHeight, frame.Ambient.HorizonSpread);
+    }
+    else
+    {
+        m_AmbientIntensity = 0.0f;
+    }
+
+    for (size_t i = 0; i < frame.Packets.Num(); ++i)
+    {
+        const RenderPacket &pkt = frame.Packets[i];
+        // RenderWorld sorts 2D packets back-to-front by world Z; flatten Z to 0 before submitting
+        // so foreground 2D layers (z > 0) are never clipped against the DX11 [0, 1] NDC near plane.
+        TEMatrix4 drawTransform = pkt.WorldTransform;
+        drawTransform.m[3][2] = 0.0f;
+        switch (pkt.Kind)
+        {
+        case ERenderPacketKind::SpriteQuad:
+            if (pkt.MaterialRef && pkt.MaterialRef->GetShader() && m_UnitQuadVAO)
+            {
+                int32 blend = pkt.MaterialRef->GetRenderState().BlendMode == EMaterialBlendMode::Additive ? 1 : 0;
+                m_Batcher.Submit(m_UnitQuadVAO, pkt.MaterialRef, drawTransform, 6, blend, pkt.Color);
+            }
+            else
+            {
+                TEColor finalColor = pkt.Color;
+                if (pkt.MaterialRef)
+                {
+                    auto mc = pkt.MaterialRef->GetColor().GetValue();
+                    auto pc = pkt.Color.GetValue();
+                    finalColor = TEColor(pc.r * mc.r, pc.g * mc.g, pc.b * mc.b, pc.a * mc.a);
+                }
+                if (pkt.TextureRef)
+                    DrawQuad(drawTransform, pkt.TextureRef, 1.0f, finalColor, static_cast<int>(pkt.SourceEntity));
+                else
+                    DrawQuad(drawTransform, finalColor, static_cast<int>(pkt.SourceEntity));
+            }
+            break;
+        case ERenderPacketKind::SubRectQuad:
+            if (pkt.TextureRef)
+                m_Batcher.DrawQuadSubRect(drawTransform, pkt.TextureRef, pkt.Params0, pkt.Color.ToVector4(),
+                                          static_cast<int>(pkt.SourceEntity));
+            else
+                DrawQuad(drawTransform, pkt.Color, static_cast<int>(pkt.SourceEntity));
+            break;
+        case ERenderPacketKind::BoxShape:
+            DrawQuad(drawTransform, pkt.Color, static_cast<int>(pkt.SourceEntity));
+            break;
+        case ERenderPacketKind::CircleShape:
+        {
+            const TEVector2 pos(pkt.WorldTransform.m[3][0], pkt.WorldTransform.m[3][1]);
+            if (pkt.Params1.z > 0.5f)
+                DrawCircleOutline(pos, pkt.Params1.x, pkt.Params1.y, pkt.Color);
+            else
+                DrawCircle(pos, pkt.Params1.x, pkt.Color);
+            break;
+        }
+        case ERenderPacketKind::TriangleShape:
+            DrawTriangle(TEVector2(pkt.Params0.x, pkt.Params0.y), TEVector2(pkt.Params0.z, pkt.Params0.w),
+                         TEVector2(pkt.Params1.x, pkt.Params1.y), pkt.Color);
+            break;
+        case ERenderPacketKind::LineSegment:
+            DrawLine(TEVector2(pkt.Params0.x, pkt.Params0.y), TEVector2(pkt.Params0.z, pkt.Params0.w), pkt.Params1.x,
+                     pkt.Color);
+            break;
+        default:
+            break;
+        }
+    }
+
+    if (applyLighting)
+    {
+        for (size_t i = 0; i < frame.Lights.Num(); ++i)
+        {
+            DrawLight(frame.Lights[i]);
+        }
+    }
+
+    for (size_t i = 0; i < frame.CustomCallbacks.Num(); ++i)
+    {
+        if (frame.CustomCallbacks[i])
+            frame.CustomCallbacks[i](this);
+    }
 }
 
 void Renderer2D::DrawShadow(const TEVector2 &lightPos, float lightRadius, const TEArray<TEVector2> &vertices)
@@ -426,6 +560,39 @@ void Renderer2D::DrawRotatedQuadSubRect(const TEVector2 &position, const TEVecto
     m_Batcher.DrawQuadSubRect(transform, texture, uvRect, tintColor.ToVector4(), entityID);
 }
 
+void Renderer2D::SetInstanceMode(InstanceMode mode) { m_Batcher.SetInstanceMode(mode); }
+InstanceMode Renderer2D::GetInstanceMode() const { return m_Batcher.GetInstanceMode(); }
+void Renderer2D::SetGPUInstanceThreshold(uint32_t threshold) { m_Batcher.SetGPUInstanceThreshold(threshold); }
+uint32_t Renderer2D::GetGPUInstanceThreshold() const { return m_Batcher.GetGPUInstanceThreshold(); }
+
+void Renderer2D::DrawQuadInstanced(const TEMatrix4 &transform, const TERef<Texture> &texture, const TEVector4 &uvRect,
+                                   const TEColor &tintColor, float tilingFactor, int entityID)
+{
+    QuadInstanceData2D inst;
+    inst.SetTransform(InstanceTransform2D::FromMatrix(transform));
+    inst.Color = tintColor.ToVector4();
+    inst.UVRect = uvRect;
+    inst.TilingFactor = tilingFactor;
+    inst.EntityID = entityID;
+    m_Batcher.DrawQuadInstanced(inst, texture);
+}
+
+void Renderer2D::DrawInstancedQuads(const TEArray<QuadInstanceData2D> &instances, const TERef<Texture> &texture)
+{
+    m_Batcher.DrawInstancedQuads(instances.GetData(), TECast<uint32_t>(instances.Num()), texture);
+}
+
+void Renderer2D::DrawInstancedCircles(const TEArray<CircleInstanceData2D> &instances)
+{
+    m_Batcher.DrawInstancedCircles(instances.GetData(), TECast<uint32_t>(instances.Num()));
+}
+
+void Renderer2D::DrawInstancedMesh(const TERef<VertexArray> &vao, uint32_t indexCount, const TERef<Material> &material,
+                                   uint32_t instanceCount, int blendMode, const TEColor &color)
+{
+    m_Batcher.SubmitInstanced(vao, indexCount, material, instanceCount, blendMode, color);
+}
+
 void Renderer2D::ResetStats() { m_Batcher.ResetStats(); }
 
 Renderer2D::Statistics Renderer2D::GetStats() const
@@ -434,6 +601,11 @@ Renderer2D::Statistics Renderer2D::GetStats() const
     Statistics stats;
     stats.DrawCalls = bStats.DrawCalls;
     stats.QuadCount = bStats.QuadCount;
+    stats.CPUQuadCount = bStats.CPUQuadCount;
+    stats.GPUInstanceCount = bStats.GPUInstanceCount;
+    stats.InstancedDrawCalls = bStats.InstancedDrawCalls;
+    stats.CircleCount = bStats.CircleCount;
+    stats.TriangleCount = bStats.TriangleCount;
     return stats;
 }
 

@@ -1,0 +1,9 @@
+Texture2D: TEX_StoneBrick_Normal
+ImagePath: TEX_StoneBrick_Normal.png
+Width: 0
+Height: 0
+Channels: 0
+FilterMode: Linear
+WrapMode: Repeat
+GenerateMipmaps: false
+PremultipliedAlpha: false

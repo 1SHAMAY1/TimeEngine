@@ -101,7 +101,7 @@ bool GamePackager::GenerateConfigIniFiles(const TEString &targetConfigDir, const
         TEFileSystem::CreateDirectories(targetConfigDir);
     }
 
-    TEString startScene = "Assets/Scenes/MainScene.tescene";
+    TEString startScene = "Assets/Scenes/MainScene.teasset";
     TEString projName = options.OutputExecutableName;
 
     if (Project::GetActive())

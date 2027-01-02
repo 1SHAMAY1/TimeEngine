@@ -3,7 +3,6 @@
 #include "TestRegistry.hpp"
 #include "ImageDiff.hpp"
 #include "UIAnchor.hpp"
-#include "UIWidget.hpp"
 
 TE_TEST_CASE(GUILayoutSuite, ImageDiff_IdenticalAndDifferingBuffers)
 {

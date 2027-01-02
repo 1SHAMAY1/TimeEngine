@@ -2,8 +2,10 @@
 #include "Log.h"
 #include "GameplayTagWidgets.hpp"
 
-GameplayTagManagerLayer::GameplayTagManagerLayer(const TEString &name) : Layer(name)
+GameplayTagManagerLayer::GameplayTagManagerLayer(const TEString &name)
 {
+    if (!name.IsEmpty())
+        m_WindowTitle = name;
     m_SearchBar = CreateRef<UISearchBar>("Search gameplay tags...", "##GameplayTagManagerSearch");
 }
 
@@ -41,28 +43,42 @@ void GameplayTagManagerLayer::OnEvent(Event &event) {}
 
 void GameplayTagManagerLayer::RefreshDiagnostics() { m_CachedIssues = GameplayTagManager::Get().ValidateTags(); }
 
+static ButtonConfig MakePluginSemanticButton(const TEColor &tint, const TEVector2 &size = {0.0f, 0.0f})
+{
+    const UITheme theme = TimeGUI::GetTheme();
+    ButtonConfig cfg;
+    if (size.x > 0.0f)
+        cfg.Width = UIDimension::Px(size.x);
+    if (size.y > 0.0f)
+        cfg.Height = UIDimension::Px(size.y);
+    cfg.NormalBg = TEColor(tint.r * 0.24f + theme.WidgetBase.r * 0.76f, tint.g * 0.24f + theme.WidgetBase.g * 0.76f,
+                           tint.b * 0.24f + theme.WidgetBase.b * 0.76f, 0.96f);
+    cfg.HoveredBg = TEColor(tint.r * 0.40f + theme.WidgetHover.r * 0.60f, tint.g * 0.40f + theme.WidgetHover.g * 0.60f,
+                            tint.b * 0.40f + theme.WidgetHover.b * 0.60f, 1.0f);
+    cfg.ActiveBg = TEColor(tint.r * 0.56f + theme.WidgetActive.r * 0.44f, tint.g * 0.56f + theme.WidgetActive.g * 0.44f,
+                           tint.b * 0.56f + theme.WidgetActive.b * 0.44f, 1.0f);
+    cfg.TextColor = TEColor::White();
+    return cfg;
+}
+
 void GameplayTagManagerLayer::RenderMainWindow()
 {
-    TimeGUI::SetNextWindowPos(m_WindowPos, TimeGUICond_FirstUseEver);
-    TimeGUI::SetNextWindowSize(m_WindowSize, TimeGUICond_FirstUseEver);
-
-    if (!TimeGUI::Begin(m_WindowTitle.c_str(), &m_IsVisible))
+    if (!TimeGUI::BeginWindow(m_WindowTitle, &m_IsVisible, false, m_WindowPos, m_WindowSize))
     {
-        TimeGUI::End();
         return;
     }
 
     // Top Header & Stats Bar
     size_t totalTags = GameplayTagManager::Get().GetTagCount();
-    TimeGUI::Text("Registered Tags: %zu", totalTags);
-    TimeGUI::SameLine();
-    TimeGUI::Text(" | Issues: %zu", m_CachedIssues.size());
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::Text(TEString::Format("Registered Tags: %zu", totalTags));
+    TimeGUI::Text(TEString::Format(" | Issues: %zu", m_CachedIssues.size()));
 
     if (!m_StatusMessage.empty())
     {
-        TimeGUI::SameLine();
-        TimeGUI::TextColored(TEVector4(0.2f, 0.9f, 0.4f, 1.0f), " | %s", m_StatusMessage.c_str());
+        TimeGUI::TextColored(TimeGUI::GetTheme().Success, " | " + m_StatusMessage);
     }
+    TimeGUI::EndRow();
 
     TimeGUI::Separator();
 
@@ -70,42 +86,42 @@ void GameplayTagManagerLayer::RenderMainWindow()
     if (m_SearchBar)
     {
         m_SearchBar->Draw();
-        TimeGUI::Spacing();
+        TimeGUI::Spacer(6.0f);
     }
 
     // 2. Main Content Split: Left (Tag Tree & Flat List), Right (Details / Editor)
     float windowWidth = m_WindowSize.x > 0.0f ? m_WindowSize.x : 700.0f;
     float leftColWidth = windowWidth * 0.50f;
 
-    TimeGUI::BeginChild("TagHierarchyPanel", TEVector2(leftColWidth, 260), true);
+    TimeGUI::BeginRow(8.0f);
+    TimeGUI::BeginPanel("TagHierarchyPanel", TEVector2(leftColWidth, 260.0f), true);
     RenderTagHierarchyTree();
-    TimeGUI::EndChild();
+    TimeGUI::EndPanel();
 
-    TimeGUI::SameLine();
-
-    TimeGUI::BeginChild("TagDetailsPanel", TEVector2(0, 260), true);
+    TimeGUI::BeginPanel("TagDetailsPanel", TEVector2(0.0f, 260.0f), true);
     RenderSelectedTagDetails();
-    TimeGUI::EndChild();
+    TimeGUI::EndPanel();
+    TimeGUI::EndRow();
 
     TimeGUI::Separator();
 
     // 3. Tab bar or sections: Add New Tag | INI File Management | Diagnostics & Auto-Fix
-    if (TimeGUI::CollapsingHeader("➕ Add New Gameplay Tag", TimeGUITreeNodeFlags_DefaultOpen))
+    if (TimeGUI::CollapsingHeader("+ Add New Gameplay Tag", true))
     {
         RenderAddNewTagSection();
     }
 
-    if (TimeGUI::CollapsingHeader("📁 INI Configuration File (Load / Save)"))
+    if (TimeGUI::CollapsingHeader("INI Configuration File (Load / Save)"))
     {
         RenderINISection();
     }
 
-    if (TimeGUI::CollapsingHeader("🛠️ Tag Diagnostics & Auto-Fix"))
+    if (TimeGUI::CollapsingHeader("Tag Diagnostics & Auto-Fix"))
     {
         RenderDiagnosticsSection();
     }
 
-    TimeGUI::End();
+    TimeGUI::EndWindow();
 }
 
 static void RenderTagTreeNodeInManager(const GameplayTagTreeNode &node, GameplayTag &selectedTag,
@@ -131,16 +147,17 @@ static void RenderTagTreeNodeInManager(const GameplayTagTreeNode &node, Gameplay
         bool hasSubChildren = !child.Children.empty();
         bool isSelected = (selectedTag == tag);
 
-        TimeGUI::PushID(child.FullTagPath.c_str());
+        TimeGUI::PushID(child.FullTagPath);
 
         if (hasSubChildren)
         {
-            bool isOpen = TimeGUI::TreeNodeEx(child.SegmentName, TimeGUITreeNodeFlags_DefaultOpen);
-            TimeGUI::SameLine();
-            if (TimeGUI::SmallButton("Select"))
+            TimeGUI::BeginRow(4.0f);
+            bool isOpen = TimeGUI::TreeNode(child.SegmentName, true, isSelected, false);
+            if (TimeGUI::Button("Select"))
             {
                 selectedTag = tag;
             }
+            TimeGUI::EndRow();
 
             if (isOpen)
             {
@@ -150,7 +167,7 @@ static void RenderTagTreeNodeInManager(const GameplayTagTreeNode &node, Gameplay
         }
         else
         {
-            if (TimeGUI::Selectable(child.SegmentName.c_str(), isSelected))
+            if (TimeGUI::Selectable(child.SegmentName, isSelected))
             {
                 selectedTag = tag;
             }
@@ -168,7 +185,7 @@ void GameplayTagManagerLayer::RenderTagHierarchyTree()
     auto tags = GameplayTagManager::Get().GetRegisteredTags();
     if (tags.empty())
     {
-        TimeGUI::TextDisabled("No gameplay tags registered.");
+        TimeGUI::TextMuted("No gameplay tags registered.");
         return;
     }
 
@@ -183,26 +200,26 @@ void GameplayTagManagerLayer::RenderSelectedTagDetails()
 
     if (!m_SelectedTag.IsValid())
     {
-        TimeGUI::TextDisabled("Select a tag from the hierarchy tree to inspect and edit.");
+        TimeGUI::TextMuted("Select a tag from the hierarchy tree to inspect and edit.");
         return;
     }
 
-    TimeGUI::Text("Tag Name: %s", m_SelectedTag.ToString().c_str());
-    TimeGUI::Text("Root Tag: %s", m_SelectedTag.GetRootName().c_str());
-    TimeGUI::Text("Leaf Name: %s", m_SelectedTag.GetLeafName().c_str());
-    TimeGUI::Text("Depth: %zu", m_SelectedTag.GetDepth());
+    TimeGUI::Text("Tag Name: " + m_SelectedTag.ToString());
+    TimeGUI::Text("Root Tag: " + m_SelectedTag.GetRootName());
+    TimeGUI::Text("Leaf Name: " + m_SelectedTag.GetLeafName());
+    TimeGUI::Text(TEString::Format("Depth: %zu", m_SelectedTag.GetDepth()));
 
     bool isNative = GameplayTagManager::Get().IsNativeTag(m_SelectedTag);
     if (isNative)
     {
-        TimeGUI::TextColored(TEVector4(0.3f, 0.7f, 1.0f, 1.0f), "Source: Native (C++ Code)");
+        TimeGUI::TextColored(TimeGUI::GetTheme().Accent, "Source: Native (C++ Code)");
     }
     else
     {
-        TimeGUI::TextColored(TEVector4(0.8f, 0.8f, 0.8f, 1.0f), "Source: Dynamic / INI");
+        TimeGUI::TextMuted("Source: Dynamic / INI");
     }
 
-    TimeGUI::Spacing();
+    TimeGUI::Spacer(6.0f);
     TimeGUI::Separator();
     TimeGUI::Text("Description:");
 
@@ -213,20 +230,21 @@ void GameplayTagManagerLayer::RenderSelectedTagDetails()
     }
 
     TimeGUI::InputText("##DescEdit", m_DescEditBuffer);
-    if (TimeGUI::Button("Update Description"))
+    const UITheme theme = TimeGUI::GetTheme();
+    if (TimeGUI::Button("Update Description", MakePluginSemanticButton(theme.Accent)))
     {
         GameplayTagManager::Get().SetTagDescription(m_SelectedTag, m_DescEditBuffer);
         m_StatusMessage = "Updated description for " + m_SelectedTag.ToString();
         m_StatusTimer = 3.0f;
     }
 
-    TimeGUI::Spacing();
+    TimeGUI::Spacer(6.0f);
     TimeGUI::Separator();
     TimeGUI::Text("Rename Tag:");
 
+    TimeGUI::BeginRow(6.0f);
     TimeGUI::InputText("New Name##RenameInput", m_RenameBuffer);
-    TimeGUI::SameLine();
-    if (TimeGUI::Button("Rename"))
+    if (TimeGUI::Button("Rename", MakePluginSemanticButton(theme.Accent)))
     {
         TEString newName = m_RenameBuffer;
         if (!newName.empty())
@@ -242,11 +260,12 @@ void GameplayTagManagerLayer::RenderSelectedTagDetails()
             }
         }
     }
+    TimeGUI::EndRow();
 
-    TimeGUI::Spacing();
+    TimeGUI::Spacer(6.0f);
     TimeGUI::Separator();
 
-    if (TimeGUI::Button("🗑️ Delete Tag", TEVector2(120, 0)))
+    if (TimeGUI::Button("Delete Tag", MakePluginSemanticButton(theme.Error, TEVector2(120.0f, 0.0f))))
     {
         TEString deletedName = m_SelectedTag.ToString();
         GameplayTagManager::Get().RemoveTag(m_SelectedTag);
@@ -264,7 +283,8 @@ void GameplayTagManagerLayer::RenderAddNewTagSection()
     TimeGUI::InputText("Tag Name (e.g. Character.Enemy.Boss)##NewTagInput", m_NewTagNameBuffer);
     TimeGUI::InputText("Description (Optional)##NewTagDescInput", m_NewTagDescBuffer);
 
-    if (TimeGUI::Button("Add Tag to Registry", TEVector2(160, 0)))
+    if (TimeGUI::Button("Add Tag to Registry",
+                        MakePluginSemanticButton(TimeGUI::GetTheme().Success, TEVector2(160.0f, 0.0f))))
     {
         TEString newTagStr = m_NewTagNameBuffer;
         if (!newTagStr.empty())
@@ -284,7 +304,9 @@ void GameplayTagManagerLayer::RenderINISection()
 {
     TimeGUI::InputText("INI File Path##INIPathInput", m_INIFilePathBuffer);
 
-    if (TimeGUI::Button("📥 Load / Import from INI", TEVector2(200, 0)))
+    const UITheme theme = TimeGUI::GetTheme();
+    TimeGUI::BeginRow(6.0f);
+    if (TimeGUI::Button("Load / Import from INI", MakePluginSemanticButton(theme.Accent, TEVector2(200.0f, 0.0f))))
     {
         if (GameplayTagManager::Get().LoadTagsFromINI(m_INIFilePathBuffer))
         {
@@ -298,9 +320,7 @@ void GameplayTagManagerLayer::RenderINISection()
         m_StatusTimer = 4.0f;
     }
 
-    TimeGUI::SameLine();
-
-    if (TimeGUI::Button("💾 Save / Export to INI", TEVector2(200, 0)))
+    if (TimeGUI::Button("Save / Export to INI", MakePluginSemanticButton(theme.Success, TEVector2(200.0f, 0.0f))))
     {
         if (GameplayTagManager::Get().SaveTagsToINI(m_INIFilePathBuffer))
         {
@@ -312,46 +332,47 @@ void GameplayTagManagerLayer::RenderINISection()
         }
         m_StatusTimer = 4.0f;
     }
+    TimeGUI::EndRow();
 }
 
 void GameplayTagManagerLayer::RenderDiagnosticsSection()
 {
-    if (TimeGUI::Button("🔄 Refresh Diagnostics"))
+    const UITheme theme = TimeGUI::GetTheme();
+    TimeGUI::BeginRow(6.0f);
+    if (TimeGUI::Button("Refresh Diagnostics"))
     {
         RefreshDiagnostics();
     }
 
-    TimeGUI::SameLine();
-
-    if (TimeGUI::Button("🔧 Auto-Fix All Tags", TEVector2(160, 0)))
+    if (TimeGUI::Button("Auto-Fix All Tags", MakePluginSemanticButton(theme.Accent, TEVector2(160.0f, 0.0f))))
     {
         size_t fixed = GameplayTagManager::Get().FixTags();
         m_StatusMessage = "Fixed " + TEString::FromInt64(static_cast<int64_t>(fixed)) + " tag issue(s).";
         m_StatusTimer = 4.0f;
         RefreshDiagnostics();
     }
+    TimeGUI::EndRow();
 
-    TimeGUI::Spacing();
+    TimeGUI::Spacer(6.0f);
 
     if (m_CachedIssues.IsEmpty())
     {
-        TimeGUI::TextColored(TEVector4(0.2f, 0.9f, 0.4f, 1.0f),
-                             "✅ All registered gameplay tags are valid! No issues found.");
+        TimeGUI::TextColored(theme.Success, "All registered gameplay tags are valid! No issues found.");
     }
     else
     {
-        TimeGUI::TextColored(TEVector4(1.0f, 0.6f, 0.2f, 1.0f),
-                             "Found %zu issue(s):", static_cast<size_t>(m_CachedIssues.Num()));
+        TimeGUI::TextColored(theme.Warning,
+                             TEString::Format("Found %zu issue(s):", static_cast<size_t>(m_CachedIssues.Num())));
         for (int32_t i = 0; i < m_CachedIssues.Num(); ++i)
         {
             const auto &issue = m_CachedIssues[i];
             if (issue.IssueSeverity == TagValidationIssue::Severity::Error)
             {
-                TimeGUI::TextColored(TEVector4(1.0f, 0.3f, 0.3f, 1.0f), "  [ERROR] %s", issue.Message.c_str());
+                TimeGUI::TextColored(theme.Error, "  [ERROR] " + issue.Message);
             }
             else
             {
-                TimeGUI::TextColored(TEVector4(1.0f, 0.8f, 0.2f, 1.0f), "  [WARN]  %s", issue.Message.c_str());
+                TimeGUI::TextColored(theme.Warning, "  [WARN]  " + issue.Message);
             }
         }
     }

@@ -1,0 +1,93 @@
+UIAsset: UI_Overlay_LoadingScreen
+# TimeEngine Pure-ECS UI Layout Asset (.teasset)
+DesignResolution: 1920.0 1080.0
+DPIScaleRule: 0
+InputConfig: 0|0|0|0|0|0
+ECSNode: 1|0|LoadRoot|1
+ECSComp: 1|TagComponent
+ECSComp: 1|TransformComponent
+ECSComp: 1|HUDCanvasComponent
+ECSProp: ReferenceSize=1920.0 1080.0
+ECSProp: ScaleRule=0
+ECSProp: Visible=true
+ECSProp: Active=true
+ECSProp: IsModal=true
+ECSComp: 1|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=1.00 1.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=1920.0 1080.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=0
+ECSProp: Visible=true
+ECSComp: 1|HUDImageComponent
+ECSProp: DrawAs=0
+ECSProp: Tint=0.04 0.06 0.10 1.00
+ECSProp: BorderColor=0.00 0.00 0.00 0.00
+ECSProp: BorderWidth=0.0
+ECSProp: NineSliceBordersPx=0.0 0.0 0.0 0.0
+ECSProp: Rounding=0.0
+ECSNode: 2|1|Title|1
+ECSComp: 2|TagComponent
+ECSComp: 2|TransformComponent
+ECSComp: 2|HUDRectComponent
+ECSProp: AnchorMin=0.50 0.45
+ECSProp: AnchorMax=0.50 0.45
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=600.0 56.0
+ECSProp: Pivot=0.50 0.50
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 2|HUDTextComponent
+ECSProp: Text=LOADING CHRONOS...
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_Audiowide.teasset
+ECSProp: FontSize=32.0
+ECSProp: Color=0.34 0.88 1.00 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=1
+ECSProp: VAlign=1
+ECSNode: 3|1|Bar|1
+ECSComp: 3|TagComponent
+ECSComp: 3|TransformComponent
+ECSComp: 3|HUDRectComponent
+ECSProp: AnchorMin=0.50 0.56
+ECSProp: AnchorMax=0.50 0.56
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=640.0 22.0
+ECSProp: Pivot=0.50 0.50
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 3|HUDGaugeComponent
+ECSProp: Value=0.68
+ECSProp: Min=0.00
+ECSProp: Max=1.00
+ECSProp: Kind=0
+ECSProp: InnerRadiusFrac=0.72
+ECSProp: FillColor=0.24 0.78 1.00 1.00
+ECSProp: TrackColor=0.10 0.14 0.22 0.85
+ECSProp: CornerRadius=6.0
+ECSProp: TrackTexturePath=Textures/UI/Gauges/TEX_Gauge_LinearTrack.png
+ECSProp: FillTexturePath=Textures/UI/Gauges/TEX_Gauge_LinearFill.png
+ECSNode: 4|1|Tip|1
+ECSComp: 4|TagComponent
+ECSComp: 4|TransformComponent
+ECSComp: 4|HUDRectComponent
+ECSProp: AnchorMin=0.50 0.88
+ECSProp: AnchorMax=0.50 0.88
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=720.0 26.0
+ECSProp: Pivot=0.50 0.50
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 4|HUDTextComponent
+ECSProp: Text=TIP: Rewind time right before impact to trigger a temporal parry.
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsRegular.teasset
+ECSProp: FontSize=14.0
+ECSProp: Color=0.72 0.80 0.92 0.90
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=1
+ECSProp: VAlign=1

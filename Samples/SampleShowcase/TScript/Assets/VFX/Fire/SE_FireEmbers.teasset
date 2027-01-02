@@ -1,0 +1,66 @@
+ParticleFX: SE_FireEmbers
+Space: 0
+BlendMode: 1
+RenderMode: 3
+Shape: 4
+ShapeRadius: 0.0
+ShapeInnerRadius: 0.0
+ShapeBoxExtents: 14.0 6.0
+ShapeLineLength: 28.0
+ConeAngleDeg: 28.0
+Duration: 0.0
+Looping: 1
+StartDelay: 0.0
+VortexStrength: 2.2
+VortexRadialPull: 1.5
+FunnelSlope: 0.15
+FunnelBaseRadius: 12.0
+FunnelExponent: 1.0
+CoherentHelix: 0
+ConeTaper: 0.0
+HorizontalDrag: 0.4
+InwardPull: 0.0
+TurbulenceStrength: 68.0
+TurbulenceFreq: 4.5
+StreakLength: 0.06
+AlignToVelocity: 1
+StretchBySpeed: 1.35
+WarmupTime: 0.0
+TrailLength: 0
+TrailRecordInterval: 0.025
+TexturePath: Textures/Particles/Core/SparkStreak.teasset
+UVPanSpeed: 0.0 0.0
+FlipBookGrid: 1 1
+FlipBookMode: 0
+FlipBookFPS: 12.0
+MaxParticles: 256
+SpawnRate: 0.0
+LifetimeMin: 0.65
+LifetimeMax: 1.35
+SizeStart: 8.0
+SizeEnd: 2.2
+SizeRandom: 0.65 1.45
+SpeedScale: 0.75 1.35
+RotationStartDeg: 0.0 0.0
+AngularVelocityDeg: 0.0 0.0
+ColorVariation: 0.12
+Gravity: 12.0 34.0
+InitialVelocity: 0.0 95.0
+VelocitySpread: 38.0
+Drag: 0.45
+ColorStart: 1.0 0.90 0.45 1.0
+ColorEnd: 1.0 0.28 0.04 0.0
+AlphaCurvePath: ../_Shared/Curves/CRV_FastFade.teasset
+ParamCollection: ../_Shared/ParamCollections/PC_GlobalWind.teasset
+PhysicsMode: 0
+EnableCollision: 0
+CollisionFloorY: -100.0
+Restitution: 0.5
+ParticleCollisionRadius: 2.0
+ParticleMass: 0.2
+ParticleFriction: 0.2
+EmitCollisionEvents: 0
+---TSCRIPT---
+// Sharp velocity-aligned rising fire embers
+on_ready() {
+}

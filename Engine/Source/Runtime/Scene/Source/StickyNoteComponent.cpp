@@ -15,30 +15,34 @@ void StickyNoteComponent::OnDrawInspector()
     TimeGUI::Separator();
     TimeGUI::Text("Appearance");
 
-    int currentTheme = static_cast<int>(ColorTheme);
-    const char *themes[] = {"Yellow", "Blue", "Green", "Pink", "Dark", "Custom"};
-    if (TimeGUI::Combo("Color Theme", &currentTheme, themes, 6))
+    int32_t currentTheme = static_cast<int32_t>(ColorTheme);
+    TEArray<TEString> themes;
+    themes.Add("Yellow");
+    themes.Add("Blue");
+    themes.Add("Green");
+    themes.Add("Pink");
+    themes.Add("Dark");
+    themes.Add("Custom");
+    if (TimeGUI::Combo("Color Theme", &currentTheme, themes))
     {
         ColorTheme = static_cast<EStickyNoteColor>(currentTheme);
     }
 
     if (ColorTheme == EStickyNoteColor::Custom)
     {
-        float col[4] = {CustomColor.r, CustomColor.g, CustomColor.b, CustomColor.a};
-        if (TimeGUI::ColorEdit4("Custom Tint", col))
-        {
-            CustomColor = TEColor(col[0], col[1], col[2], col[3]);
-        }
+        TimeGUI::ColorPicker("Custom Tint", CustomColor);
     }
 
-    float sizeVals[2] = {Size.x, Size.y};
-    if (TimeGUI::DragFloat2("Size (W, H)", sizeVals, 1.0f, 60.0f, 1000.0f, "%.0f"))
+    if (TimeGUI::DragFloat2("Size (W, H)", Size, 1.0f, 60.0f, 1000.0f))
     {
-        Size.x = (sizeVals[0] >= 60.0f) ? sizeVals[0] : 60.0f;
-        Size.y = (sizeVals[1] >= 40.0f) ? sizeVals[1] : 40.0f;
+        if (Size.x < 60.0f)
+            Size.x = 60.0f;
+        if (Size.y < 40.0f)
+            Size.y = 40.0f;
     }
 
+    TimeGUI::BeginRow(10.0f);
     TimeGUI::Checkbox("Pinned", &IsPinned);
-    TimeGUI::SameLine();
     TimeGUI::Checkbox("Collapsed", &IsCollapsed);
+    TimeGUI::EndRow();
 }

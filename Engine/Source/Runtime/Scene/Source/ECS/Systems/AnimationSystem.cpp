@@ -7,14 +7,57 @@
 
 void UpdateAnimationSystem(EntityManager &manager, float dt)
 {
+    struct AnimChunkSlice
+    {
+        size_t Count = 0;
+        AnimatedSpriteComponent *Data = nullptr;
+    };
+
+    TEArray<AnimChunkSlice> slices;
     ComponentQuery<AnimatedSpriteComponent> animQuery(manager);
-    animQuery.ForEach([dt](EntityID, AnimatedSpriteComponent &anim) { anim.Tick(dt); });
+    animQuery.ForEachChunk(
+        [&slices](size_t count, const EntityID *, AnimatedSpriteComponent *anims)
+        {
+            if (count > 0 && anims)
+                slices.Add({count, anims});
+        });
 
-    ComponentQuery<FlipBookComponent> flipQuery(manager);
-    flipQuery.ForEach([dt](EntityID, FlipBookComponent &fb) { fb.Tick(dt); });
+    if (slices.IsEmpty())
+        return;
 
-    ComponentQuery<AnimationStateMachine2DComponent> asmQuery(manager);
-    asmQuery.ForEach([dt](EntityID, AnimationStateMachine2DComponent &asmComp) { asmComp.Tick(dt); });
+    if (slices.Num() == 1)
+    {
+        AnimChunkSlice &s = slices[0];
+        for (size_t i = 0; i < s.Count; ++i)
+            s.Data[i].Tick(dt);
+        return;
+    }
+
+    SystemScheduler::ParallelForChunks(slices.Num(),
+                                       [&slices, dt](size_t chunkIdx)
+                                       {
+                                           AnimChunkSlice &s = slices[chunkIdx];
+                                           for (size_t i = 0; i < s.Count; ++i)
+                                               s.Data[i].Tick(dt);
+                                       });
 }
 
-TE_REGISTER_SYSTEM("AnimationSystem", ESystemPhase::Logic, ETickMode::PerFrame, 0.0f, UpdateAnimationSystem)
+namespace
+{
+struct AnimationSystemAutoReg
+{
+    AnimationSystemAutoReg()
+    {
+        SystemDescriptor desc;
+        desc.Name = "AnimationSystem";
+        desc.Phase = ESystemPhase::Logic;
+        desc.Func = UpdateAnimationSystem;
+        desc.Mode = ETickMode::PerFrame;
+        desc.Rate = 0.0f;
+        desc.bRunOnMainThread = false;
+        desc.WriteMask.Set(ComponentTypeID::Get<AnimatedSpriteComponent>());
+        SystemScheduler::RegisterDescriptor(desc);
+    }
+};
+static AnimationSystemAutoReg s_AnimationSystemAutoReg;
+} // namespace

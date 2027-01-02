@@ -3,6 +3,7 @@
 #ifndef TE_API
 #include "PreRequisites.h"
 #endif
+#include "EngineTypes/SmartPointers.hpp"
 #include <algorithm>
 #include <cstdarg>
 #include <cstdint>
@@ -275,10 +276,22 @@ public:
     static TEString AsCultureInvariant(const std::string &str);
     static TEString FormatText(const TEString &pattern, const std::unordered_map<std::string, TEString> &args);
 
-    bool IsLocalized() const { return !m_Namespace.empty() && !m_Key.empty(); }
-    const std::string &GetNamespace() const { return m_Namespace; }
-    const std::string &GetKey() const { return m_Key; }
-    const std::string &GetSourceText() const { return m_SourceText; }
+    bool IsLocalized() const { return m_LocMeta && !m_LocMeta->Namespace.empty() && !m_LocMeta->Key.empty(); }
+    const std::string &GetNamespace() const
+    {
+        static const std::string s_Empty;
+        return m_LocMeta ? m_LocMeta->Namespace : s_Empty;
+    }
+    const std::string &GetKey() const
+    {
+        static const std::string s_Empty;
+        return m_LocMeta ? m_LocMeta->Key : s_Empty;
+    }
+    const std::string &GetSourceText() const
+    {
+        static const std::string s_Empty;
+        return m_LocMeta ? m_LocMeta->SourceText : s_Empty;
+    }
 
     /// Resolves the string dynamically based on the current active culture if localized
     TEString ResolveLocalized() const;
@@ -329,10 +342,8 @@ private:
     std::string m_Data;
     uint64_t m_Hash = 0;
 
-    // Localization context (optional)
-    std::string m_Namespace;
-    std::string m_Key;
-    std::string m_SourceText;
+    // Localization context (lazily allocated only for localized strings)
+    TEScope<TELocalizedMeta> m_LocMeta;
 };
 
 // Standalone Non-Member Comparison Operators

@@ -1,9 +1,12 @@
 #include "PreRequisites.h"
 #include "ViewportContextMenu.hpp"
+#include "TransformComponent.hpp"
 #include "ComponentRegistry.hpp"
 #include "EntityManager.hpp"
 #include "Scene.hpp"
-#include "EditorSaveManager.hpp"
+#include "SceneSerializer.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
+#include "Editor/History/EditorUndoActions.hpp"
 #include "Layers/EditorLayer.hpp"
 
 bool ViewportContextMenu::s_IsOpen = false;
@@ -11,7 +14,7 @@ bool ViewportContextMenu::s_ShouldOpen = false;
 TEVector2 ViewportContextMenu::s_SpawnPos = {0, 0};
 Entity ViewportContextMenu::s_TargetEntity = Entity();
 
-ViewportContextMenu::ViewportContextMenu(EditorLayer *editor) : Layer("ViewportContextMenu"), m_Editor(editor) {}
+ViewportContextMenu::ViewportContextMenu(EditorLayer *editor) : m_Editor(editor) {}
 
 void ViewportContextMenu::OpenAt(const TEVector2 &screenPos, Entity hoveredEntity)
 {
@@ -31,6 +34,29 @@ void ViewportContextMenu::Close()
     s_TargetEntity = Entity();
 }
 
+static UICaptureTargetDesc BuildViewportContextPopupCaptureTarget()
+{
+    UICaptureTargetDesc t;
+    t.TargetId = "popup/viewport_context";
+    t.Category = EUICaptureCategory::Popup;
+    t.Description = "Viewport Context Action Menu";
+    t.WarmupFrames = 4u;
+    t.SupportsInputAudit = true;
+    t.PrepareFn = [](const TEString &)
+    {
+        ViewportContextMenu::OpenAt(TEVector2(420.0f, 260.0f), Entity());
+        return true;
+    };
+    t.RestoreFn = []()
+    {
+        ViewportContextMenu::Close();
+        TimeGUI::CloseCurrentPopup();
+    };
+    return t;
+}
+
+TE_REGISTER_UI_CAPTURE_TARGET(ViewportContextPopup, BuildViewportContextPopupCaptureTarget);
+
 void ViewportContextMenu::OnTimeGUIRender()
 {
     if (m_Editor)
@@ -44,14 +70,6 @@ void ViewportContextMenu::OnTimeGUIRender(EditorLayer *editor)
 
     auto activeScene = editor->GetActiveScene();
     auto &em = activeScene->GetEntityManager();
-
-    TimeGUI::SetNextWindowPos(s_SpawnPos, TimeGUICond_Appearing);
-
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowRounding, 6.0f);
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_WindowPadding, TEVector2(8.0f, 8.0f));
-    TimeGUI::PushStyleVar(TimeGUIStyleVar_ItemSpacing, TEVector2(6.0f, 6.0f));
-    TimeGUI::PushStyleColor(TimeGUICol_PopupBg, TEVector4(0.08f, 0.09f, 0.12f, 0.98f));
-    TimeGUI::PushStyleColor(TimeGUICol_Border, TEVector4(0.24f, 0.28f, 0.38f, 0.9f));
 
     if (s_ShouldOpen)
     {
@@ -67,40 +85,46 @@ void ViewportContextMenu::OnTimeGUIRender(EditorLayer *editor)
         {
             // ── Entity Context Menu Options ──
             TEString entityName = "Entity (" + TEString::FromInt64(static_cast<int64_t>(s_TargetEntity.GetID())) + ")";
-            TimeGUI::TextDisabled(entityName);
+            TimeGUI::TextMuted(entityName);
             TimeGUI::Separator();
 
             if (TimeGUI::MenuItem("Focus Camera (F)"))
             {
-                auto comps = em.GetAllComponents(s_TargetEntity.GetID());
-                for (auto *c : comps)
+                if (auto *tc = em.GetComponent<TransformComponent>(s_TargetEntity.GetID()))
                 {
-                    if (c)
-                    {
-                        editor->SetCameraPosition(TEVector(c->Transform.Position.x, c->Transform.Position.y, 10.0f));
-                        break;
-                    }
+                    editor->SetCameraPosition(TEVector(tc->Transform.Position.x, tc->Transform.Position.y, 10.0f));
                 }
             }
 
             if (TimeGUI::MenuItem("Duplicate Entity"))
             {
                 Entity dup = activeScene->CreateEntity(entityName + " (Copy)");
-                auto srcComps = em.GetAllComponents(s_TargetEntity.GetID());
-                for (auto *c : srcComps)
+                if (auto *srcTC = em.GetComponent<TransformComponent>(s_TargetEntity.GetID()))
                 {
-                    if (c && !c->GetClassName().empty())
+                    if (auto *dstTC = em.GetComponent<TransformComponent>(dup.GetID()))
                     {
-                        auto *meta = ComponentRegistry::Get().GetMetadata(c->GetClassName());
-                        if (meta && meta->Factory)
+                        dstTC->Transform = srcTC->Transform;
+                        dstTC->Transform.Position.x += 10.0f;
+                        dstTC->Transform.Position.y -= 10.0f;
+                    }
+                }
+                TEArray<ComponentID> srcCompIDs;
+                em.GetAllComponentIDs(s_TargetEntity.GetID(), srcCompIDs);
+                auto &registry = ComponentRegistry::Get();
+                for (size_t i = 0; i < srcCompIDs.Num(); ++i)
+                {
+                    const ComponentMetadata *meta = registry.GetMetadataByID(srcCompIDs[i]);
+                    if (!meta || !meta->Factory || meta->ClassName == "TagComponent" ||
+                        meta->ClassName == "TransformComponent")
+                        continue;
+                    void *srcRaw = em.GetComponentRaw(s_TargetEntity.GetID(), srcCompIDs[i]);
+                    void *dstRaw = meta->Factory(&em, dup.GetID());
+                    if (srcRaw && dstRaw)
+                    {
+                        for (const auto &prop : meta->Properties)
                         {
-                            auto *newComp = meta->Factory(&em, dup.GetID());
-                            if (newComp)
-                            {
-                                newComp->Transform = c->Transform;
-                                newComp->Transform.Position.x += 10.0f;
-                                newComp->Transform.Position.y -= 10.0f;
-                            }
+                            if (prop.SerializeFunc && prop.DeserializeFunc)
+                                prop.DeserializeFunc(dstRaw, prop.SerializeFunc(srcRaw));
                         }
                     }
                 }
@@ -119,7 +143,14 @@ void ViewportContextMenu::OnTimeGUIRender(EditorLayer *editor)
                     {
                         if (meta.Factory)
                         {
+                            TEString beforeSnap;
+                            TEString afterSnap;
+                            SceneSerializer::SerializeEntityToString(activeScene.get(), s_TargetEntity, beforeSnap);
                             meta.Factory(&em, s_TargetEntity.GetID());
+                            SceneSerializer::SerializeEntityToString(activeScene.get(), s_TargetEntity, afterSnap);
+                            const TEString disp = meta.DisplayName.empty() ? className : meta.DisplayName;
+                            EditorWorld::GetUndoHistory().PushExecuted(EditorUndoActions::MakeEntitySnapshot(
+                                "Add Component: " + disp, activeScene, s_TargetEntity.GetID(), beforeSnap, afterSnap));
                             activeScene->MarkDirty(true);
                         }
                     }
@@ -131,37 +162,93 @@ void ViewportContextMenu::OnTimeGUIRender(EditorLayer *editor)
             {
                 if (TimeGUI::MenuItem("Empty Child Entity"))
                 {
-                    Entity child = activeScene->CreateEntity("Child Entity");
-                    activeScene->SetParent(child, s_TargetEntity);
+                    TERef<EditorEntityUndoState> state;
+                    const EntityID parentID = s_TargetEntity.GetID();
+                    EditorUndoEntry createEntry =
+                        EditorUndoActions::MakeCreateEntity(activeScene, "Child Entity", nullptr, &state);
+                    createEntry.DoFn = [activeScene, state, parentID]()
+                    {
+                        if (!activeScene)
+                            return;
+                        Entity child;
+                        if (!state->Snapshot.IsEmpty())
+                            child = SceneSerializer::DeserializeEntityFromString(activeScene.get(), state->Snapshot,
+                                                                                 state->EntityId);
+                        else
+                        {
+                            child = activeScene->CreateEntity("Child Entity");
+                            SceneSerializer::SerializeEntityToString(activeScene.get(), child, state->Snapshot);
+                        }
+                        if (child.IsValid())
+                        {
+                            state->EntityId = child.GetID();
+                            if (activeScene->GetEntityManager().IsValid(parentID))
+                                activeScene->SetParent(child, Entity(parentID, &activeScene->GetEntityManager()));
+                            activeScene->MarkDirty(true);
+                        }
+                    };
+                    createEntry.Label = "Create Child Entity";
+                    EditorWorld::GetUndoHistory().PushAndExecute(TEMove(createEntry));
                     editor->ClearSelection();
-                    editor->SelectEntity(child);
-                    activeScene->MarkDirty(true);
+                    if (state->EntityId != NullEntity && em.IsValid(state->EntityId))
+                        editor->SelectEntity(Entity(state->EntityId, &em));
                 }
 
                 TimeGUI::Separator();
 
-                TEMap<TEString, TEArray<EntityPreset>> categorizedPresets;
-                for (const auto &preset : ComponentRegistry::Get().GetEntityPresets())
+                TEMap<TEString, TEArray<const ComponentMetadata *>> categorizedComponents;
+                for (const auto &[className, meta] : ComponentRegistry::Get().GetComponents())
                 {
-                    TEString cat = preset.Category.empty() ? "General" : preset.Category;
-                    categorizedPresets[cat].Add(preset);
+                    if (meta.IsInternal || !meta.Factory)
+                        continue;
+                    TEString cat = meta.Category.empty() ? "General" : meta.Category;
+                    categorizedComponents[cat].Add(&meta);
                 }
 
-                for (const auto &[catName, presets] : categorizedPresets)
+                for (const auto &[catName, comps] : categorizedComponents)
                 {
                     if (TimeGUI::BeginMenu(catName.c_str()))
                     {
-                        for (const auto &preset : presets)
+                        for (const ComponentMetadata *m : comps)
                         {
-                            if (TimeGUI::MenuItem(preset.Name.c_str()))
+                            const TEString &disp = m->DisplayName.empty() ? m->ClassName : m->DisplayName;
+                            if (TimeGUI::MenuItem(disp.c_str()))
                             {
-                                Entity child = activeScene->CreateEntity(preset.Name);
-                                if (preset.Create)
-                                    preset.Create(child.GetID(), &em);
-                                activeScene->SetParent(child, s_TargetEntity);
+                                TERef<EditorEntityUndoState> state;
+                                const EntityID parentID = s_TargetEntity.GetID();
+                                auto factoryFn = m->Factory;
+                                EditorUndoEntry entry =
+                                    EditorUndoActions::MakeCreateEntity(activeScene, disp, nullptr, &state);
+                                entry.Label = "Create Child: " + disp;
+                                entry.DoFn = [activeScene, state, parentID, disp, factoryFn]()
+                                {
+                                    if (!activeScene)
+                                        return;
+                                    Entity child;
+                                    if (!state->Snapshot.IsEmpty())
+                                        child = SceneSerializer::DeserializeEntityFromString(
+                                            activeScene.get(), state->Snapshot, state->EntityId);
+                                    else
+                                    {
+                                        child = activeScene->CreateEntity(disp);
+                                        if (factoryFn)
+                                            factoryFn(&activeScene->GetEntityManager(), child.GetID());
+                                        SceneSerializer::SerializeEntityToString(activeScene.get(), child,
+                                                                                 state->Snapshot);
+                                    }
+                                    if (child.IsValid())
+                                    {
+                                        state->EntityId = child.GetID();
+                                        if (activeScene->GetEntityManager().IsValid(parentID))
+                                            activeScene->SetParent(child,
+                                                                   Entity(parentID, &activeScene->GetEntityManager()));
+                                        activeScene->MarkDirty(true);
+                                    }
+                                };
+                                EditorWorld::GetUndoHistory().PushAndExecute(TEMove(entry));
                                 editor->ClearSelection();
-                                editor->SelectEntity(child);
-                                activeScene->MarkDirty(true);
+                                if (state->EntityId != NullEntity && em.IsValid(state->EntityId))
+                                    editor->SelectEntity(Entity(state->EntityId, &em));
                             }
                         }
                         TimeGUI::EndMenu();
@@ -182,7 +269,7 @@ void ViewportContextMenu::OnTimeGUIRender(EditorLayer *editor)
         else
         {
             // ── Empty Space Context Menu Options ──
-            TimeGUI::TextDisabled("Viewport Actions");
+            TimeGUI::TextMuted("Viewport Actions");
             TimeGUI::Separator();
 
             if (TimeGUI::BeginMenu("+ Create Entity"))
@@ -192,35 +279,36 @@ void ViewportContextMenu::OnTimeGUIRender(EditorLayer *editor)
                     Entity e = activeScene->CreateEntity("Empty Entity");
                     editor->ClearSelection();
                     editor->SelectEntity(e);
-                    EditorSaveManager::SaveByID("ActiveScene");
+                    EditorWorld::SaveById("ActiveScene");
                 }
 
                 TimeGUI::Separator();
 
-                // Group presets into categories matching the Add Entity modal
-                TEMap<TEString, TEArray<EntityPreset>> categorizedPresets;
-                for (const auto &preset : ComponentRegistry::Get().GetEntityPresets())
+                // Group reflected ECS components into categories matching the Add Entity modal
+                TEMap<TEString, TEArray<const ComponentMetadata *>> categorizedComponents;
+                for (const auto &[className, meta] : ComponentRegistry::Get().GetComponents())
                 {
-                    TEString cat = preset.Category.empty() ? "General" : preset.Category;
-                    categorizedPresets[cat].Add(preset);
+                    if (meta.IsInternal || !meta.Factory)
+                        continue;
+                    TEString cat = meta.Category.empty() ? "General" : meta.Category;
+                    categorizedComponents[cat].Add(&meta);
                 }
 
-                for (const auto &[catName, presets] : categorizedPresets)
+                for (const auto &[catName, comps] : categorizedComponents)
                 {
                     if (TimeGUI::BeginMenu(catName.c_str()))
                     {
-                        for (const auto &preset : presets)
+                        for (const ComponentMetadata *m : comps)
                         {
-                            if (TimeGUI::MenuItem(preset.Name.c_str()))
+                            const TEString &disp = m->DisplayName.empty() ? m->ClassName : m->DisplayName;
+                            if (TimeGUI::MenuItem(disp.c_str()))
                             {
-                                Entity e = activeScene->CreateEntity(preset.Name);
-                                if (preset.Create)
-                                {
-                                    preset.Create(e.GetID(), &em);
-                                }
+                                Entity e = activeScene->CreateEntity(disp);
+                                if (m->Factory)
+                                    m->Factory(&em, e.GetID());
                                 editor->ClearSelection();
                                 editor->SelectEntity(e);
-                                EditorSaveManager::SaveByID("ActiveScene");
+                                EditorWorld::SaveById("ActiveScene");
                             }
                         }
                         TimeGUI::EndMenu();
@@ -245,7 +333,4 @@ void ViewportContextMenu::OnTimeGUIRender(EditorLayer *editor)
     {
         s_IsOpen = false;
     }
-
-    TimeGUI::PopStyleColor(2);
-    TimeGUI::PopStyleVar(3);
 }

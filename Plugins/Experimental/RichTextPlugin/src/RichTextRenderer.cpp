@@ -12,8 +12,8 @@ void RichTextRenderer::DrawToTimeGUI(const RichTextLayoutResult &layout, const T
     if (!atlasTex || atlasTex->GetRendererID() == 0)
         return;
 
-    TimeGUIDrawList drawList = TimeGUI::GetWindowDrawList();
-    TimeGUITextureID texId = (TimeGUITextureID)(intptr_t)atlasTex->GetRendererID();
+    TimeGUIDrawList drawList = TimeGUI::GetDrawList();
+    TimeGUITextureID texId = static_cast<TimeGUITextureID>(atlasTex->GetRendererID());
 
     TEVector2 mousePos = TimeGUI::GetMousePos();
     TEVector2 localMousePos(mousePos.x - screenPos.x, mousePos.y - screenPos.y);
@@ -21,8 +21,7 @@ void RichTextRenderer::DrawToTimeGUI(const RichTextLayoutResult &layout, const T
 
     if (!hoveredLink.IsEmpty())
     {
-        TimeGUI::SetMouseCursor(TimeGUIMouseCursor_Hand);
-        if (TimeGUI::IsMouseClicked(TimeGUIMouseButton_Left) && onLinkClicked)
+        if (TimeGUI::IsMouseClicked(0) && onLinkClicked)
         {
             onLinkClicked(hoveredLink);
         }
@@ -39,9 +38,7 @@ void RichTextRenderer::DrawToTimeGUI(const RichTextLayoutResult &layout, const T
         float x1 = x0 + g.Size.x;
         float y1 = y0 + g.Size.y;
 
-        auto col = g.Color.GetValue();
-        unsigned int glyphCol = TIMEGUI_COL32(static_cast<int>(col.r * 255), static_cast<int>(col.g * 255),
-                                              static_cast<int>(col.b * 255), static_cast<int>(col.a * 255));
+        TEColor glyphCol = g.Color;
 
         // Draw glyph quad
         drawList.AddImage(texId, TEVector2(x0, y0), TEVector2(x1, y1), TEVector2(g.UV.x, g.UV.y),

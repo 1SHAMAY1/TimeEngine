@@ -5,6 +5,7 @@
 #include "PreRequisites.h"
 #include "Reflection/TEReflection.hpp"
 #include "TEColor.hpp"
+#include "Texture.hpp"
 
 TE_ENUM()
 enum class EMaterialDomain : uint8
@@ -93,6 +94,10 @@ struct TE_API MaterialParamEntry
     int32 TextureSlot = -1;
     bool Exposed = true;
 
+    // Transient non-serialized texture lookup cache (epoch-invalidated via AssetManager::GetCacheEpoch())
+    mutable TERef<Texture> CachedTexture;
+    mutable uint64 CachedTextureEpoch = 0;
+
     static uint32 ComputeHash(const TEString &name)
     {
         uint32 hash = 2166136261u;
@@ -137,21 +142,24 @@ struct TE_API MaterialParamEntry
 
     static EMaterialParamType StringToType(const TEString &str)
     {
-        if (str == "int" || str == "int32")
+        if (str.Equals("Int", ESearchCase::IgnoreCase) || str.Equals("int32", ESearchCase::IgnoreCase))
             return EMaterialParamType::Int;
-        if (str == "bool")
+        if (str.Equals("Bool", ESearchCase::IgnoreCase))
             return EMaterialParamType::Bool;
-        if (str == "TEVector2" || str == "vec2")
+        if (str.Equals("TEVector2", ESearchCase::IgnoreCase) || str.Equals("Vector2", ESearchCase::IgnoreCase) ||
+            str.Equals("vec2", ESearchCase::IgnoreCase))
             return EMaterialParamType::Vec2;
-        if (str == "TEVector" || str == "vec3")
+        if (str.Equals("TEVector", ESearchCase::IgnoreCase) || str.Equals("Vector3", ESearchCase::IgnoreCase) ||
+            str.Equals("vec3", ESearchCase::IgnoreCase))
             return EMaterialParamType::Vec3;
-        if (str == "TEVector4" || str == "vec4")
+        if (str.Equals("TEVector4", ESearchCase::IgnoreCase) || str.Equals("Vector4", ESearchCase::IgnoreCase) ||
+            str.Equals("vec4", ESearchCase::IgnoreCase))
             return EMaterialParamType::Vec4;
-        if (str == "TEColor" || str == "color")
+        if (str.Equals("TEColor", ESearchCase::IgnoreCase) || str.Equals("Color", ESearchCase::IgnoreCase))
             return EMaterialParamType::Color;
-        if (str == "TEMatrix4" || str == "mat4")
+        if (str.Equals("TEMatrix4", ESearchCase::IgnoreCase) || str.Equals("mat4", ESearchCase::IgnoreCase))
             return EMaterialParamType::Mat4;
-        if (str == "Texture" || str == "texture")
+        if (str.Equals("Texture", ESearchCase::IgnoreCase) || str.Equals("Texture2D", ESearchCase::IgnoreCase))
             return EMaterialParamType::Texture;
         return EMaterialParamType::Float;
     }

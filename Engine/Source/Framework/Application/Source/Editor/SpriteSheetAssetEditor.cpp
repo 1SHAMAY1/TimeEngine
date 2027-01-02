@@ -1,42 +1,68 @@
 #include "PreRequisites.h"
-#include "SpriteSheetAssetEditor.hpp"
 #include "AssetEditorRegistry.hpp"
+#include "AssetRegistry.hpp"
+#include "AssetWorld.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
+#include "Editor/History/EditorUndoActions.hpp"
 #include "Editor/UIIconAtlas.hpp"
 #include "EditorUtils.hpp"
-#include "Editor/History/EditorCommandHistory.hpp"
-#include "Editor/History/Commands/ChangeAssetTextureCommand.hpp"
+#include "EngineTypes/TEMap.hpp"
+#include "FlipBookAnimation.hpp"
 #include "SpriteSheet.hpp"
 #include "SpriteSheetSerializer.hpp"
 #include "Texture.hpp"
+#include "TimeGUI.hpp"
 #include "Utils/PlatformUtils.hpp"
 #include "Utils/TEFileSystem.hpp"
-#include "TimeGUI.hpp"
 
-void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
+struct SheetThumb
 {
-    auto sheet = DynamicCastRef<SpriteSheet>(tab.LoadedAsset);
+    TERef<Texture> Tex;
+    TEVector4 UV = TEVector4(0.0f, 0.0f, 1.0f, 1.0f);
+};
+
+static TEMap<TEString, float> &GetSpriteSheetTabZoom()
+{
+    static TEMap<TEString, float> s_Zoom;
+    return s_Zoom;
+}
+
+static TEMap<TEString, SheetThumb> &GetSpriteSheetThumbCache()
+{
+    static TEMap<TEString, SheetThumb> s_Cache;
+    return s_Cache;
+}
+
+static void DrawSpriteSheetEditor(AssetEditorTabComponent &tab)
+{
+    AssetWorld &world = AssetWorld::Get();
+    if (tab.LoadedAssetHandle == NullAssetHandle)
+        tab.LoadedAssetHandle = AssetRegistry::RegisterPath(tab.AssetPath);
+
+    TERef<SpriteSheet> sheet = world.GetPayloadRef<SpriteSheet>(tab.LoadedAssetHandle);
     if (!sheet)
     {
         sheet = CreateRef<SpriteSheet>();
         SpriteSheetSerializer serializer(sheet);
         serializer.Deserialize(tab.AssetPath);
-        tab.LoadedAsset = sheet;
+        world.SetPayloadRef<SpriteSheet>(tab.LoadedAssetHandle, sheet);
     }
     if (!sheet)
         return;
 
-    float *zoomPtr = m_TabZoom.Find(tab.AssetPath);
+    TEMap<TEString, float> &zoomMap = GetSpriteSheetTabZoom();
+    float *zoomPtr = zoomMap.Find(tab.AssetPath);
     if (!zoomPtr)
     {
-        m_TabZoom[tab.AssetPath] = 1.0f;
-        zoomPtr = m_TabZoom.Find(tab.AssetPath);
+        zoomMap[tab.AssetPath] = 1.0f;
+        zoomPtr = zoomMap.Find(tab.AssetPath);
     }
     float &sheetZoom = *zoomPtr;
 
-    TimeGUI::Columns(2, "SheetResizingColumns", true);
+    TimeGUI::BeginRow(10.0f);
 
     // --- LEFT PANEL: Source Texture & Grid Slicer ---
-    TimeGUI::BeginChild("SheetLeftPanel", TEVector2(0.0f, 0.0f), false);
+    TimeGUI::BeginPanel("SheetLeftPanel", TEVector2(320.0f, 0.0f), false);
 
     if (sheet->GetName().empty() || sheet->GetName() == "New Sprite Sheet")
     {
@@ -44,14 +70,15 @@ void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
     }
 
     TimeGUI::Text("SpriteSheet Settings & Slicer");
-    TimeGUI::TextDisabled("Name: %s", sheet->GetName().c_str());
-    TimeGUI::SameLine();
+    TimeGUI::BeginRow(6.0f);
+    TimeGUI::TextMuted("Name: " + sheet->GetName());
     if (EditorUtils::SuccessIconButton("Save SpriteSheet", "UI/SaveIcon", TEVector2(140.0f, 24.0f)))
     {
         SpriteSheetSerializer serializer(sheet);
         serializer.Serialize(tab.AssetPath);
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
     }
+    TimeGUI::EndRow();
 
     TEString curTexPath = sheet->GetTexturePath();
     if (!sheet->GetTexture())
@@ -69,15 +96,15 @@ void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
             }
         }
 
-        // Auto-resolve matching .tetexture engine asset with the same base name in asset directory
+        // Auto-resolve matching Texture2D .teasset with the same base name in asset directory
         if (!sheet->GetTexture())
         {
             TEString stem = tab.AssetPath.GetStem();
             TEString parentDir = tab.AssetPath.GetParentPath();
-            TEString candidateTetex = (parentDir / (stem + ".tetexture")).LexicallyNormal();
+            TEString candidateTex = (parentDir / (stem + ".teasset")).LexicallyNormal();
 
-            if (TEFileSystem::Exists(candidateTetex))
-                sheet->SetTexturePath(candidateTetex);
+            if (TEFileSystem::Exists(candidateTex) && AssetRegistry::MatchesAssetType(candidateTex, "Texture2D"))
+                sheet->SetTexturePath(candidateTex);
         }
     }
 
@@ -85,13 +112,11 @@ void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
     AssetHandle currentTexHandle = oldHandle;
     TERef<Texture> currentTexRef = sheet->GetTexture();
     bool texDirty = false;
-    if (EditorUtils::DrawAssetPicker("Source Texture", currentTexHandle, "Texture", &texDirty))
+    if (EditorUtils::DrawAssetPicker("Source Texture", currentTexHandle, "Texture2D", &texDirty))
     {
         currentTexRef = (currentTexHandle != 0) ? AssetManager::GetAsset<Texture>(currentTexHandle) : nullptr;
-        auto cmd = CreateRef<ChangeAssetTextureCommand<SpriteSheet>>(sheet, oldHandle, currentTexHandle, tab.AssetPath);
-        EditorCommandHistory::Get().ExecuteCommand(cmd);
-        sheet->SetTextureHandle(currentTexHandle);
-        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+        EditorWorld::GetUndoHistory().PushAndExecute(
+            EditorUndoActions::MakeChangeAssetTexture(sheet, oldHandle, currentTexHandle, tab.AssetPath));
     }
 
     TimeGUI::Separator();
@@ -103,6 +128,12 @@ void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
     int padY = (int)sheet->GetPaddingY();
     int offX = (int)sheet->GetOffsetX();
     int offY = (int)sheet->GetOffsetY();
+    const uint32_t oldCW = sheet->GetCellWidth();
+    const uint32_t oldCH = sheet->GetCellHeight();
+    const uint32_t oldPX = sheet->GetPaddingX();
+    const uint32_t oldPY = sheet->GetPaddingY();
+    const uint32_t oldOX = sheet->GetOffsetX();
+    const uint32_t oldOY = sheet->GetOffsetY();
 
     bool gridChanged = false;
     if (TimeGUI::InputInt("Cell Width", &cellW, 1, 8))
@@ -120,45 +151,56 @@ void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
 
     if (gridChanged)
     {
-        cellW = Max(1, cellW);
-        cellH = Max(1, cellH);
-        padX = Max(0, padX);
-        padY = Max(0, padY);
-        offX = Max(0, offX);
-        offY = Max(0, offY);
-        sheet->SetGridSettings((uint32_t)cellW, (uint32_t)cellH, (uint32_t)padX, (uint32_t)padY, (uint32_t)offX,
-                               (uint32_t)offY);
-        sheet->SliceGrid();
-        AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
+        const uint32_t newCW = (uint32_t)Max(1, cellW);
+        const uint32_t newCH = (uint32_t)Max(1, cellH);
+        const uint32_t newPX = (uint32_t)Max(0, padX);
+        const uint32_t newPY = (uint32_t)Max(0, padY);
+        const uint32_t newOX = (uint32_t)Max(0, offX);
+        const uint32_t newOY = (uint32_t)Max(0, offY);
+        TEString path = tab.AssetPath;
+        EditorUndoEntry entry;
+        entry.Label = "Edit SpriteSheet Grid: " + sheet->GetName();
+        entry.MergeKey = EditorUndoActions::MixKey(0x5353475249443031ull, reinterpret_cast<uintptr_t>(sheet.get()));
+        entry.DoFn = [sheet, newCW, newCH, newPX, newPY, newOX, newOY, path]()
+        {
+            sheet->SetGridSettings(newCW, newCH, newPX, newPY, newOX, newOY);
+            sheet->SliceGrid();
+            AssetEditorRegistry::MarkAssetDirty(path, true);
+        };
+        entry.UndoFn = [sheet, oldCW, oldCH, oldPX, oldPY, oldOX, oldOY, path]()
+        {
+            sheet->SetGridSettings(oldCW, oldCH, oldPX, oldPY, oldOX, oldOY);
+            sheet->SliceGrid();
+            AssetEditorRegistry::MarkAssetDirty(path, true);
+        };
+        EditorWorld::GetUndoHistory().PushAndExecute(TEMove(entry));
     }
 
+    TimeGUI::BeginRow(6.0f);
     if (EditorUtils::PrimaryButton("Slice Grid", TEVector2(140.0f, 26.0f)))
     {
         sheet->SliceGrid();
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
-    TimeGUI::SameLine();
     if (EditorUtils::PrimaryButton("Auto Contour Slice", TEVector2(150.0f, 26.0f)))
     {
         sheet->SliceAutoAlpha(0.05f);
         AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, true);
     }
+    TimeGUI::EndRow();
 
     TimeGUI::Separator();
-    TimeGUI::Text("SubFrames (%u frames)", (uint32_t)sheet->GetSubFrames().Num());
-    TimeGUI::TextDisabled("Slicer only. Create a FlipBook (.teflipbook) asset to animate slices.");
+    TimeGUI::Text("SubFrames (" + TEString::FromUInt64(TECast<uint64>(sheet->GetSubFrames().Num())) + " frames)");
+    TimeGUI::TextMuted("Slicer only. Create a FlipBook (.teasset) asset to animate slices.");
 
-    TimeGUI::EndChild();
-
-    TimeGUI::NextColumn();
+    TimeGUI::EndPanel();
 
     // --- RIGHT PANEL: Zoomable Slice Overlay Viewport ---
-    TimeGUI::BeginChild("SheetRightPanel", TEVector2(0.0f, 0.0f), false);
+    TimeGUI::BeginPanel("SheetRightPanel", TEVector2(0.0f, 0.0f), false);
 
     TimeGUI::Text("Slice Overlay Preview");
     float sheetZoomPercent = sheetZoom * 100.0f;
-    TimeGUI::SetNextItemWidth(Max(180.0f, TimeGUI::GetContentRegionAvail().x * 0.65f));
-    if (TimeGUI::SliderFloat("Zoom", &sheetZoomPercent, 20.0f, 400.0f, "%.0f%%"))
+    if (TimeGUI::SliderFloat("Zoom (%)", &sheetZoomPercent, 20.0f, 400.0f))
         sheetZoom = sheetZoomPercent / 100.0f;
 
     TimeGUI::Separator();
@@ -168,13 +210,15 @@ void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
     {
         float previewW = Max(32.0f, (float)tex->GetWidth() * sheetZoom);
         float previewH = Max(32.0f, (float)tex->GetHeight() * sheetZoom);
-        TEVector2 canvasPos = TimeGUI::GetCursorScreenPos();
-        auto drawList = TimeGUI::GetWindowDrawList();
+        TimeGUI::InvisibleButton("##SheetCanvas", TEVector2(previewW, previewH));
+        TEVector4 rect = TimeGUI::GetItemRect();
+        TEVector2 canvasPos(rect.x, rect.y);
+        TimeGUIDrawList drawList = TimeGUI::GetDrawList();
 
         // Checkerboard Backdrop
         float tileSize = 16.0f;
-        uint32_t colDark = TIMEGUI_COL32(28, 30, 36, 255);
-        uint32_t colLight = TIMEGUI_COL32(44, 48, 56, 255);
+        TEColor colDark(0.11f, 0.12f, 0.14f, 1.0f);
+        TEColor colLight(0.17f, 0.19f, 0.22f, 1.0f);
         drawList.AddRectFilled(canvasPos, TEVector2(canvasPos.x + previewW, canvasPos.y + previewH), colDark);
 
         for (float y = 0; y < previewH; y += tileSize)
@@ -194,20 +238,20 @@ void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
             }
         }
 
-        uintptr_t rendererID = (uintptr_t)tex->GetRendererID();
+        TimeGUITextureID rendererID = TECast<TimeGUITextureID>(tex->GetRendererID());
         if (rendererID != 0)
         {
-            TimeGUI::Image((void *)rendererID, TEVector2(previewW, previewH), TEVector2(0, 0), TEVector2(1, 1));
+            drawList.AddImage(rendererID, canvasPos, TEVector2(canvasPos.x + previewW, canvasPos.y + previewH),
+                              TEVector2(0, 0), TEVector2(1, 1));
         }
         else
         {
-            TimeGUI::Dummy(TEVector2(previewW, previewH));
             TEVector2 textPos(canvasPos.x + 12.0f, canvasPos.y + (previewH * 0.5f) - 8.0f);
-            drawList.AddText(textPos, TIMEGUI_COL32(230, 80, 80, 255), "Texture GPU Handle Unloaded (ID: 0)");
+            drawList.AddText(textPos, "Texture GPU Handle Unloaded (ID: 0)", TEColor(0.90f, 0.31f, 0.31f, 1.0f));
         }
 
         drawList.AddRect(canvasPos, TEVector2(canvasPos.x + previewW, canvasPos.y + previewH),
-                         TIMEGUI_COL32(75, 120, 200, 220), 0.0f, 0, 1.5f);
+                         TEColor(0.29f, 0.47f, 0.78f, 0.86f), 0.0f, 1.5f);
 
         const auto &subFrames = sheet->GetSubFrames();
         for (const auto &sf : subFrames)
@@ -217,44 +261,129 @@ void SpriteSheetAssetEditor::DrawEditor(EditorTab &tab)
             float maxX = canvasPos.x + sf.U1 * previewW;
             float maxY = canvasPos.y + sf.V1 * previewH;
 
-            drawList.AddRect(TEVector2(minX, minY), TEVector2(maxX, maxY), TIMEGUI_COL32(0, 255, 200, 255), 0.0f, 0,
+            drawList.AddRect(TEVector2(minX, minY), TEVector2(maxX, maxY), TEColor(0.0f, 1.0f, 0.78f, 1.0f), 0.0f,
                              1.5f);
         }
     }
     else
     {
-        TimeGUI::TextDisabled("No source texture assigned. Assign a texture in the left panel to slice.");
+        TimeGUI::TextMuted("No source texture assigned. Assign a texture in the left panel to slice.");
     }
 
-    TimeGUI::EndChild();
-    TimeGUI::Columns(1);
+    TimeGUI::EndPanel();
+    TimeGUI::EndRow();
 }
 
-void SpriteSheetAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
+static bool DrawSpriteSheetThumbnail(UIDrawList &dl, const TEString &assetPath, const TEVector2 &min,
+                                     const TEVector2 &max)
 {
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    UIIconAtlas::Get().DrawIcon(dl, "Assets/2D/SpriteSheetIcon", min, max);
-    /* Legacy procedural icon:
-    float w = max.x - min.x;
-    float h = max.y - min.y;
-    float pad = w * 0.12f;
-
-    // Background Card
-    dl.AddRectFilled(min, max, TIMEGUI_COL32(245, 160, 40, 230), 4.0f);
-    // 2x2 Grid of Sprite Cells
-    float cellW = (w - pad * 3.0f) * 0.5f;
-    float cellH = (h - pad * 3.0f) * 0.5f;
-    for (int y = 0; y < 2; ++y)
+    TEMap<TEString, SheetThumb> &cache = GetSpriteSheetThumbCache();
+    SheetThumb *thumb = cache.Find(assetPath);
+    if (!thumb)
     {
-        for (int x = 0; x < 2; ++x)
+        SheetThumb entry;
+        auto sheet = CreateRef<SpriteSheet>();
+        if (sheet->LoadFromFile(assetPath))
         {
-            TEVector2 cMin(min.x + pad + x * (cellW + pad), min.y + pad + y * (cellH + pad));
-            TEVector2 cMax(cMin.x + cellW, cMin.y + cellH);
-            dl.AddRectFilled(cMin, cMax, TIMEGUI_COL32(35, 35, 42, 255), 1.5f);
-            dl.AddRect(cMin, cMax, TIMEGUI_COL32(255, 215, 100, 200), 1.5f, 0, 1.0f);
+            entry.Tex = sheet->GetTexture();
+            if (!sheet->GetSubFrames().IsEmpty())
+            {
+                const auto &sf = sheet->GetSubFrames()[0];
+                entry.UV = TEVector4(sf.U0, sf.V0, sf.U1, sf.V1);
+            }
+        }
+        cache[assetPath] = entry;
+        thumb = cache.Find(assetPath);
+    }
+
+    if (!thumb || !thumb->Tex || thumb->Tex->GetRendererID() == 0)
+        return false;
+
+    dl.AddRectFilled(min, max, TEColor(0.09f, 0.10f, 0.13f, 1.0f), 4.0f);
+    dl.AddImage(TECast<TimeGUITextureID>(thumb->Tex->GetRendererID()), min, max, TEVector2(thumb->UV.x, thumb->UV.y),
+                TEVector2(thumb->UV.z, thumb->UV.w));
+    return true;
+}
+
+static void SpriteSheetContextMenu(const TEString &assetPath)
+{
+    if (TimeGUI::MenuItem("Create FlipBook"))
+    {
+        TEString dir = assetPath.GetParentPath();
+        TEString stem = assetPath.GetStem();
+        TEString outPath = dir / (stem + "_FlipBook.teasset");
+        int counter = 1;
+        while (TEFileSystem::Exists(outPath))
+        {
+            outPath = dir / (stem + "_FlipBook (" + TEString::FromInt(counter++) + ").teasset");
+        }
+
+        auto sheet = CreateRef<SpriteSheet>();
+        if (sheet->LoadFromFile(assetPath) && sheet->GetSubFrames().IsEmpty())
+        {
+            sheet->SliceGrid();
+        }
+
+        FlipBookAnimation flipbook(outPath.GetStem());
+        const TEString &texPath = sheet->GetTexturePath();
+        TEString savedTexPath = texPath;
+        if (!texPath.IsEmpty() && texPath.GetParentPath() == dir)
+            savedTexPath = texPath.GetFilename();
+        AssetHandle texHandle = !texPath.IsEmpty() ? AssetRegistry::RegisterPath(texPath) : NullAssetHandle;
+        const float32 defaultFrameDur = 1.0f / flipbook.GetFramesPerSecond();
+
+        for (const auto &sf : sheet->GetSubFrames())
+        {
+            FlipBookFrame frame;
+            frame.TextureHandle = texHandle;
+            frame.TexturePath = savedTexPath;
+            frame.UVRect = TEVector4(sf.U0, sf.V0, sf.U1, sf.V1);
+            frame.Duration = defaultFrameDur;
+            flipbook.AddFrame(frame);
+        }
+
+        if (FlipBookAnimation::SaveToFile(flipbook, outPath))
+        {
+            AssetRegistry::RegisterPath(outPath);
+            AssetEditorRegistry::OpenAsset(outPath);
         }
     }
-    */
 }
 
-TE_REGISTER_ASSET_EDITOR(SpriteSheetAssetEditor);
+static AssetEditorDescriptorComponent BuildSpriteSheetEditorDesc()
+{
+    AssetEditorDescriptorComponent desc;
+    desc.AssetType = "SpriteSheet";
+    desc.Extension = ".teasset";
+    desc.Category = "2D Art";
+    desc.Description = "SpriteSheet texture slicer and subframe grid tool";
+    desc.CreateDefaultTemplateFn = [](const TEString &name) -> TEString
+    { return "SpriteSheet: " + name + "\nTexture: \nFrameCount: 0\n"; };
+    desc.DrawEditorFn = &DrawSpriteSheetEditor;
+    desc.SaveFn = [](AssetEditorTabComponent &tab)
+    {
+        TERef<SpriteSheet> sheet = AssetWorld::Get().GetPayloadRef<SpriteSheet>(tab.LoadedAssetHandle);
+        if (!sheet || tab.AssetPath.IsEmpty())
+            return false;
+        SpriteSheetSerializer serializer(sheet);
+        if (serializer.Serialize(tab.AssetPath))
+        {
+            AssetEditorRegistry::MarkAssetDirty(tab.AssetPath, false);
+            return true;
+        }
+        return false;
+    };
+    desc.OnCloseTabFn = [](const TEString &assetPath) { GetSpriteSheetTabZoom().Remove(assetPath); };
+    desc.OnShutdownFn = []()
+    {
+        GetSpriteSheetTabZoom().Clear();
+        GetSpriteSheetThumbCache().Clear();
+    };
+    desc.DrawIconFn = [](UIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
+    { UIIconAtlas::Get().DrawIcon(dl, "Assets/2D/SpriteSheetIcon", min, max); };
+    desc.DrawThumbnailFn = &DrawSpriteSheetThumbnail;
+    desc.ContextMenuFn = &SpriteSheetContextMenu;
+    return desc;
+}
+
+TE_REGISTER_ASSET_EDITOR_EXT(SpriteSheet, BuildSpriteSheetEditorDesc)

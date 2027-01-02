@@ -161,22 +161,21 @@ TEString::TEString(std::string &&str) noexcept : m_Data(std::move(str)) { Comput
 
 TEString::TEString(std::string_view sv) : m_Data(sv) { ComputeHash(); }
 
-TEString::TEString(const TELocalizedMeta &meta)
-    : m_Namespace(meta.Namespace), m_Key(meta.Key), m_SourceText(meta.SourceText)
+TEString::TEString(const TELocalizedMeta &meta) : m_LocMeta(CreateScope<TELocalizedMeta>(meta))
 {
-    m_Data = TELocalizationManager::Get().GetLocalizedString(m_Namespace, m_Key, m_SourceText);
+    m_Data =
+        TELocalizationManager::Get().GetLocalizedString(m_LocMeta->Namespace, m_LocMeta->Key, m_LocMeta->SourceText);
     ComputeHash();
 }
 
 TEString::TEString(const TEString &other)
-    : m_Data(other.m_Data), m_Hash(other.m_Hash), m_Namespace(other.m_Namespace), m_Key(other.m_Key),
-      m_SourceText(other.m_SourceText)
+    : m_Data(other.m_Data), m_Hash(other.m_Hash),
+      m_LocMeta(other.m_LocMeta ? CreateScope<TELocalizedMeta>(*other.m_LocMeta) : TEScope<TELocalizedMeta>())
 {
 }
 
 TEString::TEString(TEString &&other) noexcept
-    : m_Data(std::move(other.m_Data)), m_Hash(other.m_Hash), m_Namespace(std::move(other.m_Namespace)),
-      m_Key(std::move(other.m_Key)), m_SourceText(std::move(other.m_SourceText))
+    : m_Data(std::move(other.m_Data)), m_Hash(other.m_Hash), m_LocMeta(TEMove(other.m_LocMeta))
 {
     other.m_Hash = ComputeFNV1a64("", 0);
 }
@@ -188,9 +187,17 @@ TEString &TEString::operator=(const TEString &other)
     {
         m_Data = other.m_Data;
         m_Hash = other.m_Hash;
-        m_Namespace = other.m_Namespace;
-        m_Key = other.m_Key;
-        m_SourceText = other.m_SourceText;
+        if (other.m_LocMeta)
+        {
+            if (m_LocMeta)
+                *m_LocMeta = *other.m_LocMeta;
+            else
+                m_LocMeta = CreateScope<TELocalizedMeta>(*other.m_LocMeta);
+        }
+        else
+        {
+            m_LocMeta.Reset();
+        }
     }
     return *this;
 }
@@ -201,9 +208,7 @@ TEString &TEString::operator=(TEString &&other) noexcept
     {
         m_Data = std::move(other.m_Data);
         m_Hash = other.m_Hash;
-        m_Namespace = std::move(other.m_Namespace);
-        m_Key = std::move(other.m_Key);
-        m_SourceText = std::move(other.m_SourceText);
+        m_LocMeta = TEMove(other.m_LocMeta);
         other.m_Hash = ComputeFNV1a64("", 0);
     }
     return *this;
@@ -212,9 +217,7 @@ TEString &TEString::operator=(TEString &&other) noexcept
 TEString &TEString::operator=(const char *str)
 {
     m_Data = (str ? str : "");
-    m_Namespace.clear();
-    m_Key.clear();
-    m_SourceText.clear();
+    m_LocMeta.Reset();
     ComputeHash();
     return *this;
 }
@@ -222,9 +225,7 @@ TEString &TEString::operator=(const char *str)
 TEString &TEString::operator=(const std::string &str)
 {
     m_Data = str;
-    m_Namespace.clear();
-    m_Key.clear();
-    m_SourceText.clear();
+    m_LocMeta.Reset();
     ComputeHash();
     return *this;
 }
@@ -232,9 +233,7 @@ TEString &TEString::operator=(const std::string &str)
 TEString &TEString::operator=(std::string_view sv)
 {
     m_Data = sv;
-    m_Namespace.clear();
-    m_Key.clear();
-    m_SourceText.clear();
+    m_LocMeta.Reset();
     ComputeHash();
     return *this;
 }
@@ -242,9 +241,7 @@ TEString &TEString::operator=(std::string_view sv)
 void TEString::Clear()
 {
     m_Data.clear();
-    m_Namespace.clear();
-    m_Key.clear();
-    m_SourceText.clear();
+    m_LocMeta.Reset();
     ComputeHash();
 }
 
@@ -859,11 +856,10 @@ TEString TEString::ResolveLocalized() const
 {
     if (IsLocalized())
     {
-        std::string translated = TELocalizationManager::Get().GetLocalizedString(m_Namespace, m_Key, m_SourceText);
+        std::string translated = TELocalizationManager::Get().GetLocalizedString(m_LocMeta->Namespace, m_LocMeta->Key,
+                                                                                 m_LocMeta->SourceText);
         TEString resolved(translated);
-        resolved.m_Namespace = m_Namespace;
-        resolved.m_Key = m_Key;
-        resolved.m_SourceText = m_SourceText;
+        resolved.m_LocMeta = CreateScope<TELocalizedMeta>(*m_LocMeta);
         return resolved;
     }
     return *this;

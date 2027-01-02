@@ -1,0 +1,24 @@
+// AssetType: TScript
+// Reference Consumer: PCG TEPath2D -> Scene Path2DComponent + roadside props
+on_ready() {
+    var pcg = PCGUtils.EvaluateAsset("PCG/Scatter/PCG_Scatter_RoadsideProps.teasset", 8840);
+    if (pcg == nil) {
+        return;
+    }
+    if (pcg.GetPathCount() > 0) {
+        var roadEnt = GameplayUtils.SpawnEntity(scene, "PCG_RoadPath", vec2(0.0, 0.0));
+        GameplayUtils.AddComponentByName(scene, roadEnt.id, "Path2DComponent");
+        var pathComp = GameplayUtils.GetComponent(scene, roadEnt.id, "Path2DComponent");
+        pathComp.SetName(pcg.GetPathName(0));
+        pathComp.SetMode(1);
+        var len = pcg.GetPathLength(0);
+        var d = 0.0;
+        while (d <= len) {
+            var sx = pcg.SamplePathX(0, d) * 0.04;
+            var sy = pcg.SamplePathY(0, d) * 0.04;
+            pathComp.AddPoint(sx, sy);
+            d = d + 32.0;
+        }
+    }
+    PCGUtils.ReleaseAsset(pcg);
+}

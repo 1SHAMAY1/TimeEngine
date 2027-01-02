@@ -1,0 +1,28 @@
+Material: PP_Night_Moonlit
+Domain: PostProcess
+EvalMode: GPU
+BlendMode: Opaque
+CullMode: None
+DepthTest: false
+DepthWrite: false
+BaseColor: 0.68 0.78 1.00 1.00
+Collection: Materials/_Shared/ParamCollections/MPC_HD2DAtmosphere.teasset
+Param: MoonTint|TEColor|0.36 0.48 0.88 1.0
+Param: VignetteStrength|float|0.42
+Param: BloomIntensity|float|0.95
+---TSCRIPT---
+// PP_Night_Moonlit (PostProcess) — Reactive Material Controller
+on_ready() {
+    t = 0.0;
+    live_intensity = intensity;
+}
+
+on_update(dt) {
+    t = t + dt * anim_speed;
+    wave = 0.5 + 0.5 * sin(t);
+    live_intensity = intensity * (0.85 + wave * 0.30);
+}
+---VARIABLES---
+Var: anim_speed|float|1.50
+Var: intensity|float|1.00
+Var: live_intensity|float|1.00

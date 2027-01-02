@@ -91,7 +91,7 @@ bool TextureSerializer::Deserialize(const TEString &filepath)
         TEString resolvedPath = imagePath;
         if (!TEFileSystem::Exists(resolvedPath))
         {
-            // 1. Check relative to .tetexture file directory
+            // 1. Check relative to .teasset file directory
             TEString parentRel = filepath.GetParentPath() / imagePath;
             if (TEFileSystem::Exists(parentRel))
             {
@@ -99,7 +99,7 @@ bool TextureSerializer::Deserialize(const TEString &filepath)
             }
             else
             {
-                // 2. Check filename in same directory as .tetexture
+                // 2. Check filename in same directory as .teasset
                 TEString fileInSameDir = filepath.GetParentPath() / imagePath.GetFilename();
                 if (TEFileSystem::Exists(fileInSameDir))
                 {

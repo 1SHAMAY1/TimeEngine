@@ -1,0 +1,12 @@
+ViewModelAsset: VM_QuestTracker
+Name: VM_QuestTracker
+Field: QuestTitle|String|ECHOES OF CHRONOS
+FieldSpec: 0	cat=Quest	tt=Active quest title
+Field: Objective|String|Recover 3 Temporal Shards (2/3)
+FieldSpec: 1	cat=Quest	tt=Primary objective
+Field: Distance|String|142m
+FieldSpec: 2	cat=Quest	tt=Distance to waypoint
+Field: OptionalGoal|String|Bonus: No alarms triggered
+FieldSpec: 3	cat=Quest	tt=Optional objective
+Field: Tracked|bool|true
+FieldSpec: 4	cat=Quest	tt=Tracker visible flag

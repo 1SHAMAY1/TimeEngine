@@ -1,7 +1,6 @@
 #pragma once
 
 #include "PreRequisites.h"
-#include "TComponent.hpp"
 #include "MathUtils.hpp"
 #include "BitStream.hpp"
 
@@ -15,7 +14,7 @@ struct TransformSnapshot
     TEVector2 Velocity2D = {0.0f, 0.0f};
 };
 
-class TE_API NetworkTransformComponent : public TComponent
+class TE_API NetworkTransformComponent
 {
 public:
     TEVector2 Position2D = {0.0f, 0.0f};
@@ -85,6 +84,5 @@ public:
         }
     }
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
-    inline static const TEString StaticClassName = "NetworkTransformComponent";
+    inline static const TEStringView StaticClassName = "NetworkTransformComponent";
 };

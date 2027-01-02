@@ -1,39 +1,46 @@
 #include "PreRequisites.h"
-#include "Editor/ToolbarOverlays/EditorModeSelectorOverlay.hpp"
-#include "EditorMode.hpp"
-#include "EditorToolbarRegistry.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "Layers/EditorLayer.hpp"
 #include "TimeGUI.hpp"
 
-TE_REGISTER_TOOLBAR_OVERLAY(EditorModeSelectorOverlay);
-
-void EditorModeSelectorOverlay::RegisterToolbarItems(TERef<EditorLayer> editor)
+static void RenderModeSelectorWidget()
 {
-    EditorToolbarItem item;
-    item.id = "ModeSelector";
-    item.label = "Mode Selector";
-    item.alignment = EditorToolbarAlignment::Left;
-    item.priority = 0;
-    item.width = 200.0f;
-    item.onCustomRender = [this, editor]() { OnCustomRender("ModeSelector", editor); };
-    EditorToolbarRegistry::RegisterItem(item);
-}
+    EditorModeComponent *activeMode = EditorWorld::GetActiveMode();
+    TEString modeLabel = activeMode ? activeMode->Name : "Selection Mode";
 
-void EditorModeSelectorOverlay::OnCustomRender(const TEString &itemId, TERef<EditorLayer> editor)
-{
-    EditorMode *activeMode = EditorModeRegistry::GetActiveMode();
-    TEString modeLabel = activeMode ? activeMode->GetName() : "Selection Mode";
-
-    TimeGUI::SetNextItemWidth(200.0f);
-
-    if (TimeGUI::BeginCombo("##ModeSelectorCombo", modeLabel.c_str()))
+    if (TimeGUI::BeginCombo("##ModeSelectorCombo", modeLabel, UIDimension::Px(170.0f)))
     {
-        for (const auto &mode : EditorModeRegistry::GetModes())
+        for (const auto &mode : EditorWorld::GetModes())
         {
-            bool isSelected = (activeMode == mode.get());
-            if (TimeGUI::Selectable(mode->GetName(), isSelected))
-                EditorModeRegistry::SetActiveMode(mode->GetName());
+            bool isSelected = (activeMode == &mode);
+            if (TimeGUI::Selectable(mode.Name, isSelected))
+            {
+                EditorWorld::SetActiveMode(mode.ModeId);
+                TimeGUI::CloseCurrentPopup();
+            }
         }
         TimeGUI::EndCombo();
     }
 }
+
+static EditorSessionContributorDesc BuildModeSelectorContributor()
+{
+    EditorSessionContributorDesc desc;
+    desc.Id = "Toolbar.ModeSelector";
+    desc.OnAttachFn = [](TERef<EditorLayer>)
+    {
+        EditorCommandComponent cmd;
+        cmd.ID = "ModeSelector";
+        cmd.Label = "Mode Selector";
+        EditorPlacementComponent place;
+        place.Slot = EEditorSlot::ToolbarLeft;
+        place.Priority = 0;
+        place.Width = 170.0f;
+        place.CustomDrawFn = RenderModeSelectorWidget;
+        cmd.Placements.Add(place);
+        EditorWorld::RegisterCommand(cmd);
+    };
+    return desc;
+}
+
+TE_REGISTER_EDITOR_CONTRIBUTOR(ModeSelectorToolbar, BuildModeSelectorContributor);

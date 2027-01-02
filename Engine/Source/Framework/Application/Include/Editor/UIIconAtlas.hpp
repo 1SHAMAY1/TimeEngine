@@ -13,21 +13,25 @@ struct TE_API UIAtlasEntry
 };
 
 /**
- * Runtime dynamic texture atlas for editor icons, 9-slice UI art, and plugin icons.
+ * Runtime dynamic texture atlas for editor icons and plugin icons.
  * Packs loose PNGs at startup/plugin-mount into a single GPU Texture2D for 1-draw-call batching.
  */
 class TE_API UIIconAtlas
 {
 public:
-    static UIIconAtlas &Get();
+    UIIconAtlas() = default;
+    ~UIIconAtlas() = default;
 
-    /** Discovers Resources/Editor/{Icons,UI} and loaded plugin Resources/{Icons,UI}, then builds the atlas. */
+    static UIIconAtlas &Get();
+    static void SetActiveInstance(UIIconAtlas *instance);
+
+    /** Discovers Resources/Editor/Icons and loaded plugin Resources/Icons, then builds the atlas. */
     void Initialize(const TEString &editorResourcesDir = "");
 
     /** Registers a directory of PNGs under an optional key prefix (e.g. "MyPlugin/"). Call RebuildAtlas() after. */
     void MountDirectory(const TEString &dirPath, const TEString &keyPrefix = "");
 
-    /** Scans all mounted plugins from PluginManager and registers their Resources/Icons and Resources/UI folders. */
+    /** Scans all mounted plugins from PluginManager and registers their Resources/Icons folders. */
     void MountLoadedPlugins();
 
     /** Decodes all mounted PNGs, shelf-packs them into an RGBA8 atlas, and uploads to a single Texture2D. */
@@ -39,21 +43,17 @@ public:
     bool IsInitialized() const { return m_AtlasTexture != nullptr; }
     TimeGUITextureID GetTextureID() const;
 
-    /** Looks up an entry by normalized key (e.g. "Playback/PlayButtonIcon" or "ButtonNormal"). */
+    /** Looks up an entry by normalized key (e.g. "Playback/PlayButtonIcon"). */
     const UIAtlasEntry *Find(const TEString &key) const;
 
+    /** Dynamically resolves an atlas key matching a given asset type name or path (zero central tables). */
+    TEString FindKeyByAssetType(const TEString &assetTypeOrPath) const;
+
     /** Draws an icon from the atlas into the given draw list rectangle. Returns false if key is missing. */
-    bool DrawIcon(TimeGUIDrawList &dl, const TEString &key, const TEVector2 &min, const TEVector2 &max,
+    bool DrawIcon(const TimeGUIDrawList &dl, const TEString &key, const TEVector2 &min, const TEVector2 &max,
                   uint32_t tintColor = 0xFFFFFFFF) const;
 
-    /** Draws any atlas entry 9-sliced at (pos, size) using pixel corner margins. */
-    bool DrawNineSlice(const TEString &key, const TEVector2 &pos, const TEVector2 &size, const TEVector4 &margins,
-                       const TEVector4 &tintCol = {1.0f, 1.0f, 1.0f, 1.0f}) const;
-
 private:
-    UIIconAtlas() = default;
-    ~UIIconAtlas() = default;
-
     struct MountedSource
     {
         TEString Directory;

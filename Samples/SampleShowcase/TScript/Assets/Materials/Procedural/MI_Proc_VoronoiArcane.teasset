@@ -1,0 +1,5 @@
+MaterialInstance: MI_Proc_VoronoiArcane
+Property: ParentMaterial|Asset|Materials/Procedural/MAT_Proc_VoronoiEnergy.teasset
+Property: BaseColor|Color|0.76 0.28 1.00 1.00
+Property: CellDensity|Float|9.0
+Property: GlowPower|Float|2.8

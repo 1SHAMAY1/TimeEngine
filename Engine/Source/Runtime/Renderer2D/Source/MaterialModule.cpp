@@ -1,11 +1,11 @@
 #include "PreRequisites.h"
 #include "MaterialModule.hpp"
 #include "AssetManager.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Material.hpp"
 #include "MaterialSerializer.hpp"
 #include "Utils/TEFileSystem.hpp"
-
-TE_REGISTER_ASSET(MaterialModuleAsset)
 
 TEMap<TEString, TERef<IMaterialModule>> MaterialModuleRegistry::s_Modules;
 bool MaterialModuleRegistry::s_BuiltinsRegistered = false;
@@ -150,23 +150,12 @@ void MaterialModuleAsset::Apply(const Material &material, const TERef<Shader> &s
     }
 }
 
-TERef<Asset> MaterialModuleAsset::Clone() const
-{
-    auto copy = CreateRef<MaterialModuleAsset>();
-    copy->m_Name = m_Name;
-    copy->m_Category = m_Category;
-    copy->m_MinQuality = m_MinQuality;
-    copy->m_Variables = m_Variables;
-    copy->m_TScriptSource = m_TScriptSource;
-    return copy;
-}
-
 bool MaterialModuleAsset::LoadFromFile(const TEString &path)
 {
     return MaterialSerializer::DeserializeModule(path, *this);
 }
 
-void MaterialModuleAsset::OnContentBrowserCreate(const TEString &path)
+void MaterialModuleAsset::CreateDefaultOnDisk(const TEString &path)
 {
     TEFileSystem::CreateDirectories(path);
     TEString baseName = "Mod_Custom";
@@ -236,3 +225,50 @@ uint32 MaterialModuleRegistry::GetModuleCount()
     RegisterBuiltinModules();
     return static_cast<uint32>(s_Modules.Size());
 }
+
+static AssetTypeDescriptor MakeMaterialModuleAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "MaterialModule";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<MaterialModuleAsset>>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Core/MaterialIcon.png";
+    desc.DefaultHoverDescription = "Reusable Material Module (.teasset)";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto mod = CreateRef<MaterialModuleAsset>();
+        if (!mod->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<MaterialModuleAsset>(h, mod);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto mod = w.GetPayloadRef<MaterialModuleAsset>(h);
+        return mod && MaterialSerializer::SerializeModule(path, *mod);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        auto srcMod = w.GetPayloadRef<MaterialModuleAsset>(src);
+        if (!srcMod)
+            return false;
+        auto copy = CreateRef<MaterialModuleAsset>();
+        *copy = *srcMod;
+        w.SetPayloadRef<MaterialModuleAsset>(dst, copy);
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto mod = CreateRef<MaterialModuleAsset>();
+        mod->SetName(name.IsEmpty() ? "NewMaterialModule" : name);
+        w.SetPayloadRef<MaterialModuleAsset>(h, mod);
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
+    { MaterialModuleAsset::CreateDefaultOnDisk(path); };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(MaterialModule, MakeMaterialModuleAssetDescriptor())

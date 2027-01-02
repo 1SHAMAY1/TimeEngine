@@ -1,0 +1,80 @@
+UIAsset: W_CurrencyCounter
+# TimeEngine Pure-ECS UI Layout Asset (.teasset)
+DesignResolution: 160.0 40.0
+DPIScaleRule: 0
+InputConfig: 0|0|0|0|0|0
+Var: Amount|String|2,480
+ECSNode: 1|0|CurRoot|1
+ECSComp: 1|TagComponent
+ECSComp: 1|TransformComponent
+ECSComp: 1|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=1.00 1.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=160.0 40.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=0
+ECSProp: Visible=true
+ECSComp: 1|HUDImageComponent
+ECSProp: DrawAs=2
+ECSProp: Tint=1.00 1.00 1.00 1.00
+ECSProp: BorderColor=0.98 0.78 0.25 0.65
+ECSProp: BorderWidth=1.0
+ECSProp: NineSliceBordersPx=12.0 12.0 12.0 12.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Frames/TEX_Frame_DarkGlass.png
+ECSComp: 1|HUDLayoutGroupComponent
+ECSProp: Mode=1
+ECSProp: Spacing=8.0
+ECSProp: ContentPadding=10.0 6.0 12.0 6.0
+ECSProp: GridColumns=4
+ECSProp: HAlign=0
+ECSProp: VAlign=1
+ECSNode: 2|1|CoinIcon|1
+ECSComp: 2|TagComponent
+ECSComp: 2|TransformComponent
+ECSComp: 2|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=24.0 24.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=1
+ECSProp: Visible=true
+ECSComp: 2|HUDImageComponent
+ECSProp: DrawAs=1
+ECSProp: Tint=1.00 1.00 1.00 1.00
+ECSProp: BorderColor=0.00 0.00 0.00 0.00
+ECSProp: BorderWidth=0.0
+ECSProp: NineSliceBordersPx=0.0 0.0 0.0 0.0
+ECSProp: Rounding=6.0
+ECSProp: AssetPath=Textures/UI/Icons/TEX_Icon_Coin.png
+ECSNode: 3|1|AmountText|1
+ECSComp: 3|TagComponent
+ECSComp: 3|TransformComponent
+ECSComp: 3|HUDRectComponent
+ECSProp: AnchorMin=0.00 0.00
+ECSProp: AnchorMax=0.00 0.00
+ECSProp: Offset=0.0 0.0
+ECSProp: Size=108.0 24.0
+ECSProp: Pivot=0.00 0.00
+ECSProp: Padding=0.0 0.0 0.0 0.0
+ECSProp: ZOrder=2
+ECSProp: Visible=true
+ECSComp: 3|HUDTextComponent
+ECSProp: Text=2,480
+ECSProp: FontPath=UI/_Shared/Fonts/FNT_PoppinsBold.teasset
+ECSProp: FontSize=16.0
+ECSProp: Color=1.00 0.88 0.42 1.00
+ECSProp: ShadowColor=0.00 0.00 0.00 0.65
+ECSProp: HAlign=2
+ECSProp: VAlign=1
+ECSComp: 3|HUDBindingComponent
+ECSProp: TargetProperty=Text
+ECSProp: SourceField=Amount
+ECSProp: Op=0
+ECSProp: FormatPattern=
+ECSProp: ParamA=100.00
+ECSProp: ParamB=0.00

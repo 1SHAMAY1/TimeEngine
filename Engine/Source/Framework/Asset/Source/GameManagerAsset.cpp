@@ -1,17 +1,15 @@
 #include "PreRequisites.h"
 #include "GameManagerAsset.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Log.h"
 #include "Utils/TEFileSystem.hpp"
-
-TE_REGISTER_ASSET(GameManagerAsset)
 
 bool GameManagerAsset::LoadFromFile(const TEString &path)
 {
     if (!TEFileSystem::Exists(path))
         return false;
 
-    m_AssetPath = path;
-    m_Handle = AssetRegistry::RegisterPath(path);
     m_Name = path.GetStem();
 
     bool inSource = false;
@@ -104,22 +102,76 @@ bool GameManagerAsset::SaveToFile(const TEString &path)
             content += "---BeginECS---\n" + ecsText + "---EndECS---\n";
     }
 
-    m_AssetPath = path;
     return TEFileSystem::WriteAllText(path, content);
 }
 
-void GameManagerAsset::OnContentBrowserCreate(const TEString &path)
+void GameManagerAsset::CreateDefaultOnDisk(const TEString &path)
 {
     TEFileSystem::CreateDirectories(path);
     TEString baseName = "NewGameManager";
-    TEString finalPath = path / (baseName + ".tegamemanager");
-    int counter = 1;
+    TEString finalPath = path / (baseName + ".teasset");
+    int32 counter = 1;
     while (TEFileSystem::Exists(finalPath))
     {
-        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".tegamemanager");
+        finalPath = path / (baseName + "_" + TEString::FromInt(counter++) + ".teasset");
     }
 
     auto gm = CreateRef<GameManagerAsset>();
     gm->SetName(finalPath.GetStem());
     gm->SaveToFile(finalPath);
 }
+
+static AssetTypeDescriptor MakeGameManagerAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "GameManager";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<GameManagerAsset>>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Gameplay/GameManagerIcon.png";
+    desc.DefaultHoverDescription =
+        "Game Manager Asset: Defines gameplay rules, player spawning, and controller bindings.";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = CreateRef<GameManagerAsset>();
+        if (!asset->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<GameManagerAsset>(h, asset);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = w.GetPayloadRef<GameManagerAsset>(h);
+        return asset && asset->SaveToFile(path);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        auto srcAsset = w.GetPayloadRef<GameManagerAsset>(src);
+        if (!srcAsset)
+            return false;
+        auto clone = CreateRef<GameManagerAsset>();
+        clone->SetName(srcAsset->GetName());
+        clone->SetPlayerAssetPath(srcAsset->GetPlayerAssetPath());
+        clone->SetControllerAssetPath(srcAsset->GetControllerAssetPath());
+        clone->SetAutoSpawnPlayer(srcAsset->GetAutoSpawnPlayer());
+        clone->SetDefaultTimeScale(srcAsset->GetDefaultTimeScale());
+        clone->SetSourceText(srcAsset->GetSourceText());
+        if (srcAsset->GetComponents().IsInitialized())
+            clone->GetComponents().DeserializeFromText(srcAsset->GetComponents().SerializeToText());
+        w.SetPayloadRef<GameManagerAsset>(dst, clone);
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<GameManagerAsset>();
+        asset->SetName(name.IsEmpty() ? "NewGameManager" : name);
+        w.SetPayloadRef<GameManagerAsset>(h, asset);
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
+    { GameManagerAsset::CreateDefaultOnDisk(path); };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(GameManager, MakeGameManagerAssetDescriptor())

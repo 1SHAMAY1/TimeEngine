@@ -1,39 +1,12 @@
 #include "PreRequisites.h"
-#include "Editor/ViewportOverlays/StickyNoteViewportOverlay.hpp"
-#include "TimeGUI.hpp"
-#include "StickyNoteComponent.hpp"
-#include "TransformComponent.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
 #include "Layers/EditorLayer.hpp"
 #include "Scene.hpp"
+#include "StickyNoteComponent.hpp"
+#include "TimeGUI.hpp"
+#include "TransformComponent.hpp"
 
-TE_REGISTER_VIEWPORT_OVERLAY(StickyNoteViewportOverlay);
-
-StickyNoteViewportOverlay::StickyNoteViewportOverlay()
-{
-    ViewportOverlayItem item;
-    item.id = "ViewportStickyNote";
-    item.label = "+ Note";
-    item.tooltip = "Add Sticky Note in Viewport (Ctrl+Shift+N)";
-    item.corner = ViewportOverlayCorner::TopLeft;
-    item.alignment = ViewportOverlayAlignment::Left;
-    item.priority = 1;
-    item.ownerOverlay = this;
-    ViewportOverlayRegistry::RegisterItem(item);
-}
-
-void StickyNoteViewportOverlay::OnRenderCustom(const TEString &itemId, TERef<EditorLayer> editor)
-{
-    if (TimeGUI::Button("+ Note", TEVector2(58.0f, 26.0f)))
-    {
-        OnClicked(itemId, editor);
-    }
-    if (TimeGUI::IsItemHovered())
-    {
-        TimeGUI::SetTooltip("Add Sticky Note in Viewport (Ctrl+Shift+N)");
-    }
-}
-
-void StickyNoteViewportOverlay::OnClicked(const TEString &itemId, TERef<EditorLayer> editor)
+static void AddStickyNoteAtCamera(TERef<EditorLayer> editor)
 {
     if (!editor)
         return;
@@ -42,18 +15,42 @@ void StickyNoteViewportOverlay::OnClicked(const TEString &itemId, TERef<EditorLa
         return;
 
     TEVector camPos = editor->GetCameraPosition();
-
     Entity noteEntity = scene->CreateEntity("Sticky Note");
-    auto *tc = noteEntity.GetComponent<TransformComponent>();
-    if (tc)
-    {
+    if (auto *tc = noteEntity.GetComponent<TransformComponent>())
         tc->Transform.Position = TEVector(camPos.x, camPos.y, 0.0f);
-    }
-    auto *noteComp = noteEntity.AddComponent<StickyNoteComponent>();
-    if (noteComp)
+    if (auto *noteComp = noteEntity.AddComponent<StickyNoteComponent>())
     {
         noteComp->Title = "New Note";
         noteComp->Content = "Enter note text...";
     }
     editor->SelectEntity(noteEntity, false);
 }
+
+static EditorSessionContributorDesc BuildStickyNoteViewportContributor()
+{
+    EditorSessionContributorDesc desc;
+    desc.Id = "Viewport.StickyNote";
+    desc.OnAttachFn = [](TERef<EditorLayer> editor)
+    {
+        EditorCommandComponent cmd;
+        cmd.ID = "ViewportStickyNote";
+        cmd.Label = "+ Note";
+        cmd.Tooltip = "Add Sticky Note in Viewport (Ctrl+Shift+N)";
+        EditorPlacementComponent place;
+        place.Slot = EEditorSlot::ViewportTL;
+        place.Priority = 1;
+        place.Width = 58.0f;
+        place.CustomDrawFn = [editor]()
+        {
+            if (TimeGUI::Button("+ Note", TEVector2(58.0f, 26.0f)))
+                AddStickyNoteAtCamera(editor);
+            if (TimeGUI::IsItemHovered())
+                TimeGUI::SetTooltip("Add Sticky Note in Viewport (Ctrl+Shift+N)");
+        };
+        cmd.Placements.Add(place);
+        EditorWorld::RegisterCommand(cmd);
+    };
+    return desc;
+}
+
+TE_REGISTER_EDITOR_CONTRIBUTOR(ViewportStickyNoteOverlay, BuildStickyNoteViewportContributor);

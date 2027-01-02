@@ -1,2434 +1,773 @@
 #include "PreRequisites.h"
 #include "TimeGUI.hpp"
-#include "UIEngine.hpp"
-#include "Log.h"
-#include "MathUtils.hpp"
-#include "Reflection/TEReflection.hpp"
-#include "TScriptValue.hpp"
+#include "ForgeUI/ForgeUIBackendAPI.hpp"
 
-namespace TimeGUI
+// =============================================================================
+// Thin Vendor-Free TimeGUI Facade -> Native ForgeUI v0.1.2 Backend
+// =============================================================================
+
+bool TimeGUI::Init(void *nativeWindow) { return ForgeTimeGUIBackend::Init(nativeWindow); }
+void TimeGUI::Shutdown() { ForgeTimeGUIBackend::Shutdown(); }
+bool TimeGUI::InitRenderBackend() { return ForgeTimeGUIBackend::InitRenderBackend(); }
+void TimeGUI::ShutdownRenderBackend() { ForgeTimeGUIBackend::ShutdownRenderBackend(); }
+void TimeGUI::BindThreadContext() { ForgeTimeGUIBackend::BindThreadContext(); }
+void TimeGUI::PrepareFrame() { ForgeTimeGUIBackend::PrepareFrame(); }
+void TimeGUI::BeginFrame(uint32_t width, uint32_t height) { ForgeTimeGUIBackend::BeginFrame(width, height); }
+void *TimeGUI::EndFrame(uint32_t width, uint32_t height) { return ForgeTimeGUIBackend::EndFrame(width, height); }
+void TimeGUI::RenderDrawData(void *drawData) { ForgeTimeGUIBackend::RenderDrawData(drawData); }
+
+bool TimeGUI::HasPendingFrameWork() { return ForgeTimeGUIBackend::HasPendingFrameWork(); }
+void TimeGUI::MarkFramePresented() { ForgeTimeGUIBackend::MarkFramePresented(); }
+void TimeGUI::RequestRedraw() { ForgeTimeGUIBackend::RequestRedraw(); }
+void TimeGUI::SetDisplayScale(float scaleX, float scaleY) { ForgeTimeGUIBackend::SetDisplayScale(scaleX, scaleY); }
+void TimeGUI::SetDeltaTime(float deltaSeconds) { ForgeTimeGUIBackend::SetDeltaTime(deltaSeconds); }
+void TimeGUI::SyncOSCursor() { ForgeTimeGUIBackend::SyncOSCursor(); }
+
+// Input & Queries
+float TimeGUI::GetDeltaTime() { return ForgeTimeGUIBackend::GetDeltaTime(); }
+TEVector2 TimeGUI::GetDisplaySize() { return ForgeTimeGUIBackend::GetDisplaySize(); }
+TEVector2 TimeGUI::GetMousePos() { return ForgeTimeGUIBackend::GetMousePos(); }
+TEVector2 TimeGUI::GetMouseDelta() { return ForgeTimeGUIBackend::GetMouseDelta(); }
+float TimeGUI::GetMouseWheel() { return ForgeTimeGUIBackend::GetMouseWheel(); }
+float TimeGUI::GetMouseWheelX() { return ForgeTimeGUIBackend::GetMouseWheelX(); }
+TEVector2 TimeGUI::GetMouseWheelDelta() { return ForgeTimeGUIBackend::GetMouseWheelDelta(); }
+bool TimeGUI::IsMouseDown(int32_t button) { return ForgeTimeGUIBackend::IsMouseDown(button); }
+bool TimeGUI::IsMouseClicked(int32_t button) { return ForgeTimeGUIBackend::IsMouseClicked(button); }
+bool TimeGUI::IsMouseReleased(int32_t button) { return ForgeTimeGUIBackend::IsMouseReleased(button); }
+bool TimeGUI::IsMouseDoubleClicked(int32_t button) { return ForgeTimeGUIBackend::IsMouseDoubleClicked(button); }
+float TimeGUI::GetContentWidth() { return ForgeTimeGUIBackend::GetContentWidth(); }
+TEVector2 TimeGUI::GetAvailableRegion() { return ForgeTimeGUIBackend::GetAvailableRegion(); }
+bool TimeGUI::WantCaptureMouse() { return ForgeTimeGUIBackend::WantCaptureMouse(); }
+bool TimeGUI::WantCaptureKeyboard() { return ForgeTimeGUIBackend::WantCaptureKeyboard(); }
+bool TimeGUI::WantTextInput() { return ForgeTimeGUIBackend::WantTextInput(); }
+void TimeGUI::OnKeyEvent(uint16_t keyCode, bool pressed) { ForgeTimeGUIBackend::OnKeyEvent(keyCode, pressed); }
+void TimeGUI::OnCharEvent(uint32_t codepoint) { ForgeTimeGUIBackend::OnCharEvent(codepoint); }
+bool TimeGUI::WasKeyPressedThisFrame(uint16_t keyCode) { return ForgeTimeGUIBackend::WasKeyPressedThisFrame(keyCode); }
+TEString TimeGUI::GetTextInputThisFrame() { return ForgeTimeGUIBackend::GetTextInputThisFrame(); }
+bool TimeGUI::IsWindowHovered() { return ForgeTimeGUIBackend::IsWindowHovered(); }
+bool TimeGUI::IsWindowHovered(const TEString &title) { return ForgeTimeGUIBackend::IsWindowHovered(title); }
+bool TimeGUI::IsWindowFocused() { return ForgeTimeGUIBackend::IsWindowFocused(); }
+bool TimeGUI::IsAnyItemHovered() { return ForgeTimeGUIBackend::IsAnyItemHovered(); }
+bool TimeGUI::IsCurrentWindowInputAllowed() { return ForgeTimeGUIBackend::IsCurrentWindowInputAllowed(); }
+bool TimeGUI::IsAnyModalOrPopupOpen() { return ForgeTimeGUIBackend::IsAnyModalOrPopupOpen(); }
+void TimeGUI::SetKeyboardFocusWidget(uint64_t widgetId) { ForgeTimeGUIBackend::SetKeyboardFocusWidget(widgetId); }
+uint64_t TimeGUI::GetKeyboardFocusWidget() { return ForgeTimeGUIBackend::GetKeyboardFocusWidget(); }
+void TimeGUI::SetAuditPointer(const TEVector2 &pos, bool leftDown, bool rightDown, bool middleDown)
 {
-
-static TimeGUIStyle s_StyleInstance;
-static TimeGUIIO s_IOInstance;
-
-// =========================================================================
-// Lifecycle Management
-// =========================================================================
-
-bool Init(void *nativeWindow) { return UIEngine::Get().Initialize(nativeWindow); }
-
-bool InitOpenGLBackend() { return UIEngine::Get().InitializeRenderBackend(); }
-
-void ShutdownOpenGLBackend() { UIEngine::Get().ShutdownRenderBackend(); }
-
-void BindWidgetThreadContext() { UIEngine::Get().BindThreadContext(); }
-
-void Shutdown() { UIEngine::Get().Shutdown(); }
-
-void PrepareGLFWFrame() { UIEngine::Get().PrepareFrame(); }
-
-void BeginFrame(uint32_t width, uint32_t height) { UIEngine::Get().BeginFrame(width, height); }
-
-void *EndFrame(uint32_t width, uint32_t height) { return UIEngine::Get().EndFrame(width, height); }
-
-void RenderDrawData(void *drawData) { UIEngine::Get().RenderDrawData(drawData); }
-
-// =========================================================================
-// Styles & IO
-// =========================================================================
-
-void StyleColorsDark()
+    ForgeTimeGUIBackend::SetAuditPointer(pos, leftDown, rightDown, middleDown);
+}
+void TimeGUI::ClearAuditPointer() { ForgeTimeGUIBackend::ClearAuditPointer(); }
+UIRect TimeGUI::GetLastModalRect() { return ForgeTimeGUIBackend::GetLastModalRect(); }
+UIRect TimeGUI::GetLastActiveWindowRect() { return ForgeTimeGUIBackend::GetLastActiveWindowRect(); }
+void TimeGUI::SetFloatingWindowMinY(float minY) { ForgeTimeGUIBackend::SetFloatingWindowMinY(minY); }
+TEVector2 TimeGUI::CalcTextSize(const TEString &text, float fontSize)
 {
-    s_StyleInstance.WindowRounding = 4.0f;
-    s_StyleInstance.ChildRounding = 4.0f;
-    s_StyleInstance.FrameRounding = 3.0f;
-    s_StyleInstance.PopupRounding = 4.0f;
-    s_StyleInstance.ScrollbarRounding = 9.0f;
-    s_StyleInstance.GrabRounding = 3.0f;
-    s_StyleInstance.TabRounding = 4.0f;
-    s_StyleInstance.WindowBorderSize = 1.0f;
-    s_StyleInstance.FrameBorderSize = 0.0f;
-    s_StyleInstance.PopupBorderSize = 1.0f;
-    s_StyleInstance.WindowPadding = TEVector2(8.0f, 8.0f);
-    s_StyleInstance.FramePadding = TEVector2(4.0f, 3.0f);
-    s_StyleInstance.ItemSpacing = TEVector2(8.0f, 4.0f);
-
-    s_StyleInstance.Colors[TimeGUICol_Text] = TEColor(0.90f, 0.90f, 0.90f, 1.00f);
-    s_StyleInstance.Colors[TimeGUICol_TextDisabled] = TEColor(0.50f, 0.50f, 0.50f, 1.00f);
-    s_StyleInstance.Colors[TimeGUICol_WindowBg] = TEColor(0.13f, 0.14f, 0.15f, 1.00f);
-    s_StyleInstance.Colors[TimeGUICol_ChildBg] = TEColor(0.13f, 0.14f, 0.15f, 0.00f);
-    s_StyleInstance.Colors[TimeGUICol_PopupBg] = TEColor(0.19f, 0.19f, 0.19f, 0.92f);
-    s_StyleInstance.Colors[TimeGUICol_Border] = TEColor(0.25f, 0.25f, 0.25f, 0.50f);
-    s_StyleInstance.Colors[TimeGUICol_BorderShadow] = TEColor(0.00f, 0.00f, 0.00f, 0.00f);
-    s_StyleInstance.Colors[TimeGUICol_FrameBg] = TEColor(0.20f, 0.21f, 0.22f, 0.54f);
-    s_StyleInstance.Colors[TimeGUICol_FrameBgHovered] = TEColor(0.40f, 0.40f, 0.40f, 0.40f);
-    s_StyleInstance.Colors[TimeGUICol_FrameBgActive] = TEColor(0.18f, 0.18f, 0.18f, 0.67f);
-    s_StyleInstance.Colors[TimeGUICol_TitleBg] = TEColor(0.09f, 0.10f, 0.10f, 1.00f);
-    s_StyleInstance.Colors[TimeGUICol_TitleBgActive] = TEColor(0.14f, 0.15f, 0.16f, 1.00f);
-    s_StyleInstance.Colors[TimeGUICol_TitleBgCollapsed] = TEColor(0.00f, 0.00f, 0.00f, 0.51f);
-    s_StyleInstance.Colors[TimeGUICol_MenuBarBg] = TEColor(0.14f, 0.14f, 0.14f, 1.00f);
-    s_StyleInstance.Colors[TimeGUICol_ScrollbarBg] = TEColor(0.02f, 0.02f, 0.02f, 0.53f);
-    s_StyleInstance.Colors[TimeGUICol_ScrollbarGrab] = TEColor(0.31f, 0.31f, 0.31f, 1.00f);
-    s_StyleInstance.Colors[TimeGUICol_ScrollbarGrabHovered] = TEColor(0.41f, 0.41f, 0.41f, 1.00f);
-    s_StyleInstance.Colors[TimeGUICol_ScrollbarGrabActive] = TEColor(0.51f, 0.51f, 0.51f, 1.00f);
-    s_StyleInstance.Colors[TimeGUICol_CheckMark] = TEColor(0.94f, 0.94f, 0.94f, 1.00f);
-    s_StyleInstance.Colors[TimeGUICol_CheckboxSelectedBg] = TEColor(0.24f, 0.28f, 0.35f, 1.00f);
-    s_StyleInstance.Colors[TimeGUICol_SliderGrab] = TEColor(0.51f, 0.51f, 0.51f, 1.00f);
-    s_StyleInstance.Colors[TimeGUICol_SliderGrabActive] = TEColor(0.86f, 0.86f, 0.86f, 1.00f);
-    s_StyleInstance.Colors[TimeGUICol_Button] = TEColor(0.44f, 0.44f, 0.44f, 0.40f);
-    s_StyleInstance.Colors[TimeGUICol_ButtonHovered] = TEColor(0.46f, 0.47f, 0.48f, 1.00f);
-    s_StyleInstance.Colors[TimeGUICol_ButtonActive] = TEColor(0.42f, 0.42f, 0.42f, 1.00f);
-    s_StyleInstance.Colors[TimeGUICol_Header] = TEColor(0.70f, 0.70f, 0.70f, 0.31f);
-    s_StyleInstance.Colors[TimeGUICol_HeaderHovered] = TEColor(0.70f, 0.70f, 0.70f, 0.80f);
-    s_StyleInstance.Colors[TimeGUICol_HeaderActive] = TEColor(0.48f, 0.50f, 0.52f, 1.00f);
-    s_StyleInstance.Colors[TimeGUICol_Separator] = TEColor(0.43f, 0.43f, 0.50f, 0.50f);
-    s_StyleInstance.Colors[TimeGUICol_SeparatorHovered] = TEColor(0.72f, 0.72f, 0.72f, 0.78f);
-    s_StyleInstance.Colors[TimeGUICol_SeparatorActive] = TEColor(0.51f, 0.51f, 0.51f, 1.00f);
-    s_StyleInstance.Colors[TimeGUICol_ResizeGrip] = TEColor(0.91f, 0.91f, 0.91f, 0.25f);
-    s_StyleInstance.Colors[TimeGUICol_ResizeGripHovered] = TEColor(0.81f, 0.81f, 0.81f, 0.67f);
-    s_StyleInstance.Colors[TimeGUICol_ResizeGripActive] = TEColor(0.46f, 0.46f, 0.46f, 0.95f);
-    s_StyleInstance.Colors[TimeGUICol_InputTextCursor] = TEColor(1.00f, 1.00f, 1.00f, 1.00f);
-    s_StyleInstance.Colors[TimeGUICol_Tab] = TEColor(0.18f, 0.20f, 0.22f, 0.86f);
-    s_StyleInstance.Colors[TimeGUICol_TabHovered] = TEColor(0.38f, 0.40f, 0.42f, 0.80f);
-    s_StyleInstance.Colors[TimeGUICol_TabSelected] = TEColor(0.28f, 0.30f, 0.32f, 1.00f);
-    s_StyleInstance.Colors[TimeGUICol_TabSelectedOverline] = TEColor(0.00f, 0.00f, 0.00f, 0.00f);
-    s_StyleInstance.Colors[TimeGUICol_TabDimmed] = TEColor(0.12f, 0.13f, 0.14f, 0.97f);
-    s_StyleInstance.Colors[TimeGUICol_TabDimmedSelected] = TEColor(0.20f, 0.22f, 0.24f, 1.00f);
-    s_StyleInstance.Colors[TimeGUICol_DockingPreview] = TEColor(0.25f, 0.28f, 0.34f, 0.40f);
-    s_StyleInstance.Colors[TimeGUICol_DockingEmptyBg] = TEColor(0.20f, 0.20f, 0.20f, 1.00f);
+    return ForgeTimeGUIBackend::CalcTextSize(text, fontSize);
 }
 
-void StyleColorsClassic() { StyleColorsDark(); }
-void StyleColorsLight() { StyleColorsDark(); }
+// Theme, Scale, IDs & Stacks
+UITheme TimeGUI::GetTheme() { return ForgeTimeGUIBackend::GetTheme(); }
+void TimeGUI::SetTheme(const UITheme &theme) { ForgeTimeGUIBackend::SetTheme(theme); }
+void TimeGUI::PushTheme(const UITheme &theme) { ForgeTimeGUIBackend::PushTheme(theme); }
+void TimeGUI::PopTheme() { ForgeTimeGUIBackend::PopTheme(); }
 
-TimeGUIStyle &GetStyle()
+void TimeGUI::PushScale(float localScale) { ForgeTimeGUIBackend::PushScale(localScale); }
+void TimeGUI::PopScale() { ForgeTimeGUIBackend::PopScale(); }
+float TimeGUI::GetCurrentScale() { return ForgeTimeGUIBackend::GetCurrentScale(); }
+
+void TimeGUI::PushID(const TEString &strId) { ForgeTimeGUIBackend::PushID(strId); }
+void TimeGUI::PushID(int32_t intId) { ForgeTimeGUIBackend::PushID(intId); }
+void TimeGUI::PopID() { ForgeTimeGUIBackend::PopID(); }
+uint64_t TimeGUI::GetID(const TEString &strId) { return ForgeTimeGUIBackend::GetID(strId); }
+
+void TimeGUI::BeginDisabled(bool disabled) { ForgeTimeGUIBackend::BeginDisabled(disabled); }
+void TimeGUI::EndDisabled() { ForgeTimeGUIBackend::EndDisabled(); }
+bool TimeGUI::IsDisabled() { return ForgeTimeGUIBackend::IsDisabled(); }
+
+void TimeGUI::PushFont(UIFontHandle font) { ForgeTimeGUIBackend::PushFont(font); }
+void TimeGUI::PopFont() { ForgeTimeGUIBackend::PopFont(); }
+UIFontHandle TimeGUI::GetCurrentFont() { return ForgeTimeGUIBackend::GetCurrentFont(); }
+
+void TimeGUI::SetDefaultLabelPlacement(UILabelPlacement placement)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetStyle();
-    return s_StyleInstance;
+    ForgeTimeGUIBackend::SetDefaultLabelPlacement(placement);
+}
+void TimeGUI::PushLabelPlacement(UILabelPlacement placement) { ForgeTimeGUIBackend::PushLabelPlacement(placement); }
+void TimeGUI::PopLabelPlacement() { ForgeTimeGUIBackend::PopLabelPlacement(); }
+
+void TimeGUI::SetContainerAlignment(UIAlign alignment) { ForgeTimeGUIBackend::SetContainerAlignment(alignment); }
+void TimeGUI::BeginAlign(UIAlign alignment, float gap) { ForgeTimeGUIBackend::BeginAlign(alignment, gap); }
+void TimeGUI::EndAlign() { ForgeTimeGUIBackend::EndAlign(); }
+void TimeGUI::BeginCenter() { ForgeTimeGUIBackend::BeginCenter(); }
+void TimeGUI::EndCenter() { ForgeTimeGUIBackend::EndCenter(); }
+
+// Windows, Panels, Retained Panels, ScrollView & Layout
+bool TimeGUI::BeginWindow(const TEString &title, float *posX, float *posY, float *width, float *height, bool *open,
+                          UIWindowFlags flags)
+{
+    return ForgeTimeGUIBackend::BeginWindow(title, posX, posY, width, height, open, flags);
+}
+bool TimeGUI::BeginWindow(const TEString &title, const WindowConfig &cfg)
+{
+    return ForgeTimeGUIBackend::BeginWindow(title, cfg);
+}
+bool TimeGUI::BeginWindow(const TEString &title, bool *open, bool noTitleBar, const TEVector2 &pos,
+                          const TEVector2 &size)
+{
+    WindowConfig cfg;
+    cfg.Open = open;
+    cfg.NoTitleBar = noTitleBar;
+    cfg.Pos = pos;
+    cfg.Size = size;
+    return ForgeTimeGUIBackend::BeginWindow(title, cfg);
+}
+void TimeGUI::EndWindow() { ForgeTimeGUIBackend::EndWindow(); }
+
+bool TimeGUI::IsWindowCollapsed(const TEString &title) { return ForgeTimeGUIBackend::IsWindowCollapsed(title); }
+void TimeGUI::SetWindowCollapsed(const TEString &title, bool collapsed, float expandedH)
+{
+    ForgeTimeGUIBackend::SetWindowCollapsed(title, collapsed, expandedH);
+}
+float TimeGUI::GetWindowExpandedHeight(const TEString &title)
+{
+    return ForgeTimeGUIBackend::GetWindowExpandedHeight(title);
 }
 
-TimeGUIIO &GetIO()
+bool TimeGUI::BeginPanel(const TEString &title, const PanelConfig &cfg)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetIO();
-    return s_IOInstance;
+    return ForgeTimeGUIBackend::BeginPanel(title, cfg);
+}
+bool TimeGUI::BeginPanel(const TEString &title, UIDimension width, UIDimension height)
+{
+    return ForgeTimeGUIBackend::BeginPanel(title, width, height);
+}
+bool TimeGUI::BeginPanel(const TEString &title, const TEVector2 &size, bool border)
+{
+    return ForgeTimeGUIBackend::BeginPanel(title, size, border);
+}
+void TimeGUI::EndPanel() { ForgeTimeGUIBackend::EndPanel(); }
+
+bool TimeGUI::BeginCard(const TEString &id, const CardConfig &cfg) { return ForgeTimeGUIBackend::BeginCard(id, cfg); }
+float TimeGUI::EndCard(float *outHeight) { return ForgeTimeGUIBackend::EndCard(outHeight); }
+
+bool TimeGUI::BeginRetainedPanel(const TEString &title, UIDimension width, UIDimension height,
+                                 const UISignalID *signalIds, size_t signalCount)
+{
+    return ForgeTimeGUIBackend::BeginRetainedPanel(title, width, height, signalIds, signalCount);
+}
+void TimeGUI::EndRetainedPanel() { ForgeTimeGUIBackend::EndRetainedPanel(); }
+
+UISignalID TimeGUI::RegisterSignal(const TEString &name) { return ForgeTimeGUIBackend::RegisterSignal(name); }
+void TimeGUI::MarkSignalDirty(UISignalID signalId) { ForgeTimeGUIBackend::MarkSignalDirty(signalId); }
+
+bool TimeGUI::BeginScrollView(const TEString &id, UIDimension width, UIDimension height, float *scrollY)
+{
+    return ForgeTimeGUIBackend::BeginScrollView(id, width, height, scrollY);
+}
+void TimeGUI::EndScrollView() { ForgeTimeGUIBackend::EndScrollView(); }
+bool TimeGUI::BeginScrollView2D(const TEString &id, UIDimension width, UIDimension height, float *scrollX,
+                                float *scrollY, float contentW, float contentH)
+{
+    return ForgeTimeGUIBackend::BeginScrollView2D(id, width, height, scrollX, scrollY, contentW, contentH);
+}
+void TimeGUI::EndScrollView2D() { ForgeTimeGUIBackend::EndScrollView2D(); }
+
+void TimeGUI::BeginRow(float gap, float height, UIAlign align, UIRowFlags flags)
+{
+    ForgeTimeGUIBackend::BeginRow(gap, height, align, flags);
+}
+void TimeGUI::EndRow() { ForgeTimeGUIBackend::EndRow(); }
+float TimeGUI::GetRemainingRowWidth() { return ForgeTimeGUIBackend::GetRemainingRowWidth(); }
+void TimeGUI::BeginOverlay(const TEVector2 &pos, float width, float gap, bool isRow)
+{
+    ForgeTimeGUIBackend::BeginOverlay(pos, width, gap, isRow);
+}
+void TimeGUI::EndOverlay() { ForgeTimeGUIBackend::EndOverlay(); }
+void TimeGUI::BeginChromeRegion(const TEString &id, const UIRect &bounds)
+{
+    ForgeTimeGUIBackend::BeginChromeRegion(id, bounds);
+}
+void TimeGUI::EndChromeRegion() { ForgeTimeGUIBackend::EndChromeRegion(); }
+void TimeGUI::BeginColumn(float gap) { ForgeTimeGUIBackend::BeginColumn(gap); }
+void TimeGUI::EndColumn() { ForgeTimeGUIBackend::EndColumn(); }
+void TimeGUI::FlexSpacer(float minSize) { ForgeTimeGUIBackend::FlexSpacer(minSize); }
+void TimeGUI::Spacer(float size) { ForgeTimeGUIBackend::Spacer(TEVector2(size, size)); }
+void TimeGUI::Spacer(const TEVector2 &size) { ForgeTimeGUIBackend::Spacer(size); }
+void TimeGUI::Separator() { ForgeTimeGUIBackend::Separator(); }
+void TimeGUI::Spacing(float pixels) { ForgeTimeGUIBackend::Spacing(pixels); }
+bool TimeGUI::Splitter(const TEString &id, const UIRect &parentBounds, float *ratio, UISplitDir dir, float minRatio,
+                       float maxRatio)
+{
+    return ForgeTimeGUIBackend::Splitter(id, parentBounds, ratio, dir, minRatio, maxRatio);
 }
 
-// =========================================================================
-// Windows & Containers
-// =========================================================================
-
-bool Begin(const TEString &name, bool *open, TimeGUIWindowFlags flags)
+// Docking & Layout Persistence
+uint32_t TimeGUI::DockSpace(uint32_t id, const TEVector2 &size, const TEVector2 &origin)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->Begin(name, open, flags);
-    return false;
+    return ForgeTimeGUIBackend::DockSpace(id, size, origin);
+}
+uint32_t TimeGUI::DockSpace(const TEString &name, const TEVector2 &size, const TEVector2 &origin)
+{
+    return ForgeTimeGUIBackend::DockSpace(name, size, origin);
+}
+void TimeGUI::DockBuilderRemoveNode(uint32_t nodeId) { ForgeTimeGUIBackend::DockBuilderRemoveNode(nodeId); }
+void TimeGUI::DockBuilderAddNode(uint32_t nodeId) { ForgeTimeGUIBackend::DockBuilderAddNode(nodeId); }
+void TimeGUI::DockBuilderSetNodeSize(uint32_t nodeId, const TEVector2 &size)
+{
+    ForgeTimeGUIBackend::DockBuilderSetNodeSize(nodeId, size);
+}
+uint32_t TimeGUI::DockBuilderSplitNode(uint32_t nodeId, UISplitDir dir, float sizeRatio, uint32_t *outIdAtDir,
+                                       uint32_t *outIdOpposite)
+{
+    return ForgeTimeGUIBackend::DockBuilderSplitNode(nodeId, dir, sizeRatio, outIdAtDir, outIdOpposite);
+}
+void TimeGUI::DockBuilderDockWindow(const TEString &windowName, uint32_t nodeId)
+{
+    ForgeTimeGUIBackend::DockBuilderDockWindow(windowName, nodeId);
+}
+void TimeGUI::DockBuilderFinish(uint32_t nodeId) { ForgeTimeGUIBackend::DockBuilderFinish(nodeId); }
+UIRect TimeGUI::GetDockNodeRect(uint32_t nodeId) { return ForgeTimeGUIBackend::GetDockNodeRect(nodeId); }
+uint32_t TimeGUI::GetActiveDockSpaceId() { return ForgeTimeGUIBackend::GetActiveDockSpaceId(); }
+uint32_t TimeGUI::DockFindLeafAt(uint32_t rootId, const TEVector2 &pos, UIDockZone *outZone)
+{
+    return ForgeTimeGUIBackend::DockFindLeafAt(rootId, pos, outZone);
+}
+UIDockZone TimeGUI::HitTestDockCompass(uint32_t nodeId, const TEVector2 &pos)
+{
+    return ForgeTimeGUIBackend::HitTestDockCompass(nodeId, pos);
+}
+UIDockZone TimeGUI::HitTestDockDropZone(uint32_t nodeId, const TEVector2 &pos)
+{
+    return ForgeTimeGUIBackend::HitTestDockDropZone(nodeId, pos);
+}
+void TimeGUI::SetDockWindowFlags(const TEString &windowName, UIWindowFlags flags)
+{
+    ForgeTimeGUIBackend::SetDockWindowFlags(windowName, flags);
+}
+UIWindowFlags TimeGUI::GetDockWindowFlags(const TEString &windowName)
+{
+    return ForgeTimeGUIBackend::GetDockWindowFlags(windowName);
+}
+size_t TimeGUI::GetDockNodeWindowCount(uint32_t nodeId) { return ForgeTimeGUIBackend::GetDockNodeWindowCount(nodeId); }
+bool TimeGUI::DrawDockNodeTabBar(uint32_t nodeId, int32_t *activeTabIdx, TEString *outUndockedName,
+                                 TEString *outClosedName)
+{
+    return ForgeTimeGUIBackend::DrawDockNodeTabBar(nodeId, activeTabIdx, outUndockedName, outClosedName);
+}
+bool TimeGUI::ReorderDockNodeTab(uint32_t nodeId, size_t fromIdx, size_t toIdx)
+{
+    return ForgeTimeGUIBackend::ReorderDockNodeTab(nodeId, fromIdx, toIdx);
+}
+void TimeGUI::DrawDockCompassForRect(const UIRect &bounds, UIDockZone activeZone, bool isTabHeader)
+{
+    ForgeTimeGUIBackend::DrawDockCompassForRect(bounds, activeZone, isTabHeader);
+}
+void TimeGUI::RegisterFloatingWindow(const TEString &windowName, const UIRect &bounds)
+{
+    ForgeTimeGUIBackend::RegisterFloatingWindow(windowName, bounds);
+}
+bool TimeGUI::FindFloatingWindowDropTarget(const TEString &draggedName, const TEVector2 &pos, TEString *outTargetName,
+                                           UIDockZone *outZone, UIRect *outTargetBounds)
+{
+    return ForgeTimeGUIBackend::FindFloatingWindowDropTarget(draggedName, pos, outTargetName, outZone, outTargetBounds);
+}
+uint32_t TimeGUI::DockWindowAt(const TEString &windowName, uint32_t targetNodeId, UIDockZone zone, float splitRatio)
+{
+    return ForgeTimeGUIBackend::DockWindowAt(windowName, targetNodeId, zone, splitRatio);
+}
+uint32_t TimeGUI::DockFloatingWindowOnto(const TEString &windowName, const TEString &targetFloatingName,
+                                         UIDockZone zone, float splitRatio)
+{
+    return ForgeTimeGUIBackend::DockFloatingWindowOnto(windowName, targetFloatingName, zone, splitRatio);
+}
+bool TimeGUI::UndockWindow(const TEString &windowName) { return ForgeTimeGUIBackend::UndockWindow(windowName); }
+uint32_t TimeGUI::GetWindowDockNode(const TEString &windowName)
+{
+    return ForgeTimeGUIBackend::GetWindowDockNode(windowName);
+}
+bool TimeGUI::ActivateDockedWindowTab(const TEString &windowName)
+{
+    return ForgeTimeGUIBackend::ActivateDockedWindowTab(windowName);
+}
+void TimeGUI::CollapseEmptyDockNodes(uint32_t rootId) { ForgeTimeGUIBackend::CollapseEmptyDockNodes(rootId); }
+void TimeGUI::RegisterWindowRect(const TEString &windowName, const UIRect &rect)
+{
+    ForgeTimeGUIBackend::RegisterWindowRect(windowName, rect);
+}
+bool TimeGUI::GetSavedWindowRect(const TEString &windowName, UIRect &outRect)
+{
+    return ForgeTimeGUIBackend::GetSavedWindowRect(windowName, outRect);
+}
+void TimeGUI::ClearSavedLayout() { ForgeTimeGUIBackend::ClearSavedLayout(); }
+void TimeGUI::SetLayoutDebugOverlay(bool enabled) { ForgeTimeGUIBackend::SetLayoutDebugOverlay(enabled); }
+bool TimeGUI::SaveIniSettingsToDisk(const TEString &filename)
+{
+    return ForgeTimeGUIBackend::SaveIniSettingsToDisk(filename);
+}
+bool TimeGUI::LoadIniSettingsFromDisk(const TEString &filename)
+{
+    return ForgeTimeGUIBackend::LoadIniSettingsFromDisk(filename);
 }
 
-void End()
+// Multi-Window / Multi-Monitor Viewports
+UIViewportID TimeGUI::CreateSecondaryViewport(const UIViewportDesc &desc, const TEVector2 &dpiScale)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->End();
+    return ForgeTimeGUIBackend::CreateSecondaryViewport(desc, dpiScale);
+}
+bool TimeGUI::DestroySecondaryViewport(UIViewportID id) { return ForgeTimeGUIBackend::DestroySecondaryViewport(id); }
+void TimeGUI::DestroyAllSecondaryViewports() { ForgeTimeGUIBackend::DestroyAllSecondaryViewports(); }
+bool TimeGUI::SyncViewportGeometry(UIViewportID id, const TEVector2 &screenPos, const TEVector2 &size,
+                                   const TEVector2 &dpiScale)
+{
+    return ForgeTimeGUIBackend::SyncViewportGeometry(id, screenPos, size, dpiScale);
+}
+bool TimeGUI::UpdateMonitorDPI(UIViewportID id, const TEVector2 &dpiScale)
+{
+    return ForgeTimeGUIBackend::UpdateMonitorDPI(id, dpiScale);
+}
+UIViewportID TimeGUI::FindViewportAtScreenPos(const TEVector2 &screenPos, UIViewportID ignoreId)
+{
+    return ForgeTimeGUIBackend::FindViewportAtScreenPos(screenPos, ignoreId);
+}
+TEVector2 TimeGUI::ScreenToLocal(UIViewportID id, const TEVector2 &screenPos)
+{
+    return ForgeTimeGUIBackend::ScreenToLocal(id, screenPos);
+}
+TEVector2 TimeGUI::LocalToScreen(UIViewportID id, const TEVector2 &localPos)
+{
+    return ForgeTimeGUIBackend::LocalToScreen(id, localPos);
+}
+size_t TimeGUI::GetActiveViewportCount() { return ForgeTimeGUIBackend::GetActiveViewportCount(); }
+void TimeGUI::SetWindowPinnedToMainViewport(const TEString &title, bool pinned)
+{
+    ForgeTimeGUIBackend::SetWindowPinnedToMainViewport(title, pinned);
+}
+bool TimeGUI::IsWindowPinnedToMainViewport(const TEString &title)
+{
+    return ForgeTimeGUIBackend::IsWindowPinnedToMainViewport(title);
+}
+UIViewportID TimeGUI::TearOffWindowToViewport(const TEString &title, const TEVector2 &screenPos, const TEVector2 &size)
+{
+    return ForgeTimeGUIBackend::TearOffWindowToViewport(title, screenPos, size);
+}
+void TimeGUI::SetSecondaryViewportCloseCallback(TEFunction<bool(UIViewportID id, const TEString &title)> fn)
+{
+    ForgeTimeGUIBackend::SetSecondaryViewportCloseCallback(TEMove(fn));
+}
+void TimeGUI::PollSecondaryViewportEvents() { ForgeTimeGUIBackend::PollSecondaryViewportEvents(); }
+void TimeGUI::RenderSecondaryViewports() { ForgeTimeGUIBackend::RenderSecondaryViewports(); }
+bool TimeGUI::MinimizeViewport(UIViewportID id) { return ForgeTimeGUIBackend::MinimizeViewport(id); }
+bool TimeGUI::ToggleMaximizeViewport(UIViewportID id) { return ForgeTimeGUIBackend::ToggleMaximizeViewport(id); }
+bool TimeGUI::IsViewportMaximized(UIViewportID id) { return ForgeTimeGUIBackend::IsViewportMaximized(id); }
+bool TimeGUI::SetViewportFullscreen(UIViewportID id, bool fullscreen)
+{
+    return ForgeTimeGUIBackend::SetViewportFullscreen(id, fullscreen);
+}
+bool TimeGUI::IsViewportFullscreen(UIViewportID id) { return ForgeTimeGUIBackend::IsViewportFullscreen(id); }
+int32_t TimeGUI::GetViewportMonitorIndex(UIViewportID id) { return ForgeTimeGUIBackend::GetViewportMonitorIndex(id); }
+TEArray<UIMonitorInfo> TimeGUI::GetConnectedMonitors() { return ForgeTimeGUIBackend::GetConnectedMonitors(); }
+UIRect TimeGUI::ClampRectToMonitors(const UIRect &rect, const TEArray<UIMonitorInfo> &monitors)
+{
+    return ForgeTimeGUIBackend::ClampRectToMonitors(rect, monitors);
 }
 
-bool BeginChild(const TEString &strId, const TEVector2 &size, bool border, TimeGUIWindowFlags flags)
+// Menus, Popups, Tooltips & Modals
+bool TimeGUI::BeginMenuBar() { return ForgeTimeGUIBackend::BeginMenuBar(); }
+void TimeGUI::EndMenuBar() { ForgeTimeGUIBackend::EndMenuBar(); }
+bool TimeGUI::BeginMenu(const TEString &label, bool enabled) { return ForgeTimeGUIBackend::BeginMenu(label, enabled); }
+void TimeGUI::EndMenu() { ForgeTimeGUIBackend::EndMenu(); }
+bool TimeGUI::MenuItem(const TEString &label, const TEString &shortcut, bool selected, bool enabled)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->BeginChild(strId, size, border, flags);
-    return false;
+    return ForgeTimeGUIBackend::MenuItem(label, shortcut, selected, enabled);
+}
+bool TimeGUI::MenuItem(const TEString &label, const TEString &shortcut, bool *selected, bool enabled)
+{
+    return ForgeTimeGUIBackend::MenuItem(label, shortcut, selected, enabled);
 }
 
-void EndChild()
+void TimeGUI::OpenPopup(const TEString &strId) { ForgeTimeGUIBackend::OpenPopup(strId); }
+bool TimeGUI::IsPopupOpen(const TEString &strId) { return ForgeTimeGUIBackend::IsPopupOpen(strId); }
+bool TimeGUI::BeginPopup(const TEString &strId) { return ForgeTimeGUIBackend::BeginPopup(strId); }
+bool TimeGUI::BeginPopupContextWindow(const TEString &strId, int32_t mouseButton)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->EndChild();
+    return ForgeTimeGUIBackend::BeginPopupContextWindow(strId, mouseButton);
+}
+bool TimeGUI::BeginPopupContextItem(const TEString &strId, int32_t mouseButton)
+{
+    return ForgeTimeGUIBackend::BeginPopupContextItem(strId, mouseButton);
+}
+void TimeGUI::EndPopup() { ForgeTimeGUIBackend::EndPopup(); }
+void TimeGUI::CloseCurrentPopup() { ForgeTimeGUIBackend::CloseCurrentPopup(); }
+void TimeGUI::OpenSizedPopup(const TEString &strId, const TEVector2 &pos)
+{
+    ForgeTimeGUIBackend::OpenSizedPopup(strId, pos);
+}
+bool TimeGUI::BeginSizedPopup(const TEString &strId, const TEVector2 &size)
+{
+    return ForgeTimeGUIBackend::BeginSizedPopup(strId, size);
+}
+void TimeGUI::EndSizedPopup() { ForgeTimeGUIBackend::EndSizedPopup(); }
+void TimeGUI::CloseSizedPopup(const TEString &strId) { ForgeTimeGUIBackend::CloseSizedPopup(strId); }
+
+bool TimeGUI::BeginTooltip() { return ForgeTimeGUIBackend::BeginTooltip(); }
+void TimeGUI::EndTooltip() { ForgeTimeGUIBackend::EndTooltip(); }
+void TimeGUI::SetTooltip(const TEString &text) { ForgeTimeGUIBackend::SetTooltip(text); }
+void TimeGUI::Tooltip(const TEString &text)
+{
+    if (IsItemHovered())
+        SetTooltip(text);
 }
 
-bool BeginMenuBar()
+bool TimeGUI::BeginModalDialog(const TEString &title, bool *isOpen, UIDimension width, UIDimension height)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->BeginMenuBar();
-    return false;
+    return ForgeTimeGUIBackend::BeginModalDialog(title, isOpen, width, height);
+}
+void TimeGUI::EndModalDialog() { ForgeTimeGUIBackend::EndModalDialog(); }
+bool TimeGUI::BeginModal(const TEString &title, bool *isOpen, const TEVector2 &size)
+{
+    return ForgeTimeGUIBackend::BeginModalDialog(title, isOpen, UIDimension::Px(size.x), UIDimension::Px(size.y));
+}
+void TimeGUI::EndModal() { ForgeTimeGUIBackend::EndModalDialog(); }
+
+// Tabs, Trees & Tables
+bool TimeGUI::BeginTabBar(const TEString &id) { return ForgeTimeGUIBackend::BeginTabBar(id); }
+bool TimeGUI::BeginTabItem(const TEString &label, bool *open) { return ForgeTimeGUIBackend::BeginTabItem(label, open); }
+void TimeGUI::EndTabItem() { ForgeTimeGUIBackend::EndTabItem(); }
+void TimeGUI::EndTabBar() { ForgeTimeGUIBackend::EndTabBar(); }
+void TimeGUI::SetTabBarActiveIndex(const TEString &tabBarId, int32_t index)
+{
+    ForgeTimeGUIBackend::SetTabBarActiveIndex(tabBarId, index);
+}
+bool TimeGUI::TabBar(const TEString &id, const TEArray<TEString> &tabNames, int32_t *selectedTab)
+{
+    return ForgeTimeGUIBackend::TabBar(id, tabNames, selectedTab);
 }
 
-void EndMenuBar()
+bool TimeGUI::CollapsingHeader(const TEString &label, bool defaultOpen)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->EndMenuBar();
+    return ForgeTimeGUIBackend::CollapsingHeader(label, defaultOpen);
+}
+bool TimeGUI::CollapsingHeader(const TEString &label, bool *isExpanded)
+{
+    return ForgeTimeGUIBackend::CollapsingHeader(label, isExpanded);
+}
+void TimeGUI::SetNextItemOpen(bool isOpen) { ForgeTimeGUIBackend::SetNextItemOpen(isOpen); }
+bool TimeGUI::TreeNodeEx(const TEString &label, bool defaultOpen, bool isLeaf)
+{
+    return ForgeTimeGUIBackend::TreeNodeEx(label, defaultOpen, isLeaf);
+}
+bool TimeGUI::TreeNode(const TEString &label, bool defaultOpen, bool selected, bool leaf)
+{
+    return ForgeTimeGUIBackend::TreeNode(label, defaultOpen, selected, leaf);
+}
+void TimeGUI::TreePop() { ForgeTimeGUIBackend::TreePop(); }
+
+bool TimeGUI::BeginTable(const TEString &id, int32_t columnCount, float outerWidth)
+{
+    return ForgeTimeGUIBackend::BeginTable(id, columnCount, outerWidth);
+}
+bool TimeGUI::BeginTable(const TEString &id, const TableConfig &cfg)
+{
+    return ForgeTimeGUIBackend::BeginTable(id, cfg.ColumnCount, cfg.OuterWidth);
+}
+void TimeGUI::TableSetupColumn(const TEString &label, float initWidthOrWeight)
+{
+    ForgeTimeGUIBackend::TableSetupColumn(label, initWidthOrWeight);
+}
+void TimeGUI::TableHeadersRow() { ForgeTimeGUIBackend::TableHeadersRow(); }
+void TimeGUI::TableNextRow(float minRowHeight) { ForgeTimeGUIBackend::TableNextRow(minRowHeight); }
+bool TimeGUI::TableNextColumn() { return ForgeTimeGUIBackend::TableNextColumn(); }
+void TimeGUI::EndTable() { ForgeTimeGUIBackend::EndTable(); }
+
+// Widgets
+void TimeGUI::Label(const TEString &text, float fontSize, const TEColor &color)
+{
+    ForgeTimeGUIBackend::Label(text, fontSize, color);
+}
+void TimeGUI::Text(const TEString &text) { ForgeTimeGUIBackend::Text(text); }
+void TimeGUI::TextColored(const TEColor &color, const TEString &text) { ForgeTimeGUIBackend::TextColored(color, text); }
+void TimeGUI::TextDisabled(const TEString &text) { ForgeTimeGUIBackend::TextDisabled(text); }
+void TimeGUI::TextMuted(const TEString &text) { ForgeTimeGUIBackend::TextMuted(text); }
+void TimeGUI::TextWrapped(const TEString &text, float maxWidth) { ForgeTimeGUIBackend::TextWrapped(text, maxWidth); }
+
+bool TimeGUI::Button(const TEString &label, const ButtonConfig &cfg) { return ForgeTimeGUIBackend::Button(label, cfg); }
+bool TimeGUI::Button(const TEString &label, UIDimension width, UIDimension height)
+{
+    return ForgeTimeGUIBackend::Button(label, width, height);
+}
+bool TimeGUI::Button(const TEString &label, const TEVector2 &size)
+{
+    return ForgeTimeGUIBackend::Button(label, size.x > 0.0f ? UIDimension::Px(size.x) : UIDimension::Fit(),
+                                       size.y > 0.0f ? UIDimension::Px(size.y) : UIDimension::Fit());
+}
+bool TimeGUI::InvisibleButton(const TEString &id, const TEVector2 &size)
+{
+    return ForgeTimeGUIBackend::InvisibleButton(id, size);
+}
+bool TimeGUI::ImageButton(const TEString &id, UITextureID texture, const TEVector2 &size, const TEVector2 &uv0,
+                          const TEVector2 &uv1)
+{
+    return ForgeTimeGUIBackend::ImageButton(id, texture, size, uv0, uv1);
+}
+void TimeGUI::Image(UITextureID texture, const TEVector2 &size, const TEVector2 &uv0, const TEVector2 &uv1,
+                    const TEColor &tint)
+{
+    ForgeTimeGUIBackend::Image(texture, size, uv0, uv1, tint);
 }
 
-bool BeginMenu(const TEString &label, bool enabled)
+bool TimeGUI::Checkbox(const TEString &label, bool *value) { return ForgeTimeGUIBackend::Checkbox(label, value); }
+bool TimeGUI::ToggleSwitch(const TEString &label, bool *value, const TEVector2 &size)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->BeginMenu(label, enabled);
-    return false;
+    return ForgeTimeGUIBackend::ToggleSwitch(label, value, size);
+}
+bool TimeGUI::RadioButton(const TEString &label, bool active)
+{
+    return ForgeTimeGUIBackend::RadioButton(label, active);
+}
+bool TimeGUI::RadioButton(const TEString &label, int32_t *value, int32_t buttonValue)
+{
+    return ForgeTimeGUIBackend::RadioButton(label, value, buttonValue);
+}
+bool TimeGUI::Selectable(const TEString &label, bool selected, const TEVector2 &size)
+{
+    return ForgeTimeGUIBackend::Selectable(label, selected, size);
+}
+bool TimeGUI::Selectable(const TEString &label, bool *selected, const TEVector2 &size)
+{
+    return ForgeTimeGUIBackend::Selectable(label, selected, size);
 }
 
-void EndMenu()
+bool TimeGUI::SliderFloat(const TEString &label, float *value, const SliderConfig &cfg)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->EndMenu();
+    return ForgeTimeGUIBackend::SliderFloat(label, value, cfg);
+}
+bool TimeGUI::SliderFloat(const TEString &label, float *value, float minVal, float maxVal, UIDimension width)
+{
+    return ForgeTimeGUIBackend::SliderFloat(label, value, minVal, maxVal, width, nullptr);
+}
+bool TimeGUI::SliderFloat(const TEString &label, float *value, float minVal, float maxVal, const char *format)
+{
+    return ForgeTimeGUIBackend::SliderFloat(label, value, minVal, maxVal, UIDimension::Grow(), format);
+}
+bool TimeGUI::SliderInt(const TEString &label, int32_t *value, const SliderConfig &cfg)
+{
+    return ForgeTimeGUIBackend::SliderInt(label, value, cfg);
+}
+bool TimeGUI::SliderInt(const TEString &label, int32_t *value, int32_t minVal, int32_t maxVal, UIDimension width)
+{
+    return ForgeTimeGUIBackend::SliderInt(label, value, minVal, maxVal, width);
 }
 
-bool MenuItem(const TEString &label, const TEString &shortcut, bool selected, bool enabled)
+bool TimeGUI::DragFloat(const TEString &label, float *value, float speed, float minVal, float maxVal)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->MenuItem(label, shortcut, selected, enabled);
-    return false;
+    return ForgeTimeGUIBackend::DragFloat(label, value, speed, minVal, maxVal, "%.2f");
 }
-
-bool MenuItem(const TEString &label, const TEString &shortcut, bool *p_selected, bool enabled)
+bool TimeGUI::DragFloat(const TEString &label, float *value, const DragConfig &cfg)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->MenuItem(label, shortcut, p_selected, enabled);
-    return false;
-}
-
-// =========================================================================
-// Basic Widgets
-// =========================================================================
-
-bool Button(const TEString &label, float width, float height) { return Button(label, TEVector2(width, height)); }
-
-TEString CleanLabel(const TEString &label);
-static TEMap<TEString, NineSliceSkin> s_NineSliceSkins;
-
-void RegisterNineSliceSkin(const TEString &name, const NineSliceSkin &skin) { s_NineSliceSkins[name] = skin; }
-
-bool HasNineSliceSkin(const TEString &name) { return s_NineSliceSkins.Find(name) != nullptr; }
-
-bool DrawNineSliceSkin(const TEString &name, const TEVector2 &pos, const TEVector2 &size, const TEVector4 &tintCol)
-{
-    const NineSliceSkin *skin = s_NineSliceSkins.Find(name);
-    if (!skin || !skin->TextureID)
-        return false;
-    DrawImageNineSlice(skin->TextureID, pos, size, skin->Margins, skin->TexSize, tintCol, skin->UVMin, skin->UVMax);
-    return true;
-}
-
-void ClearNineSliceSkins() { s_NineSliceSkins.Clear(); }
-
-static TEArray<TEVector4> s_ButtonTintStack;
-static TEArray<TEPair<TimeGUICol, TEColor>> s_StyleColorStack;
-
-void PushButtonTint(const TEVector4 &tint) { s_ButtonTintStack.Add(tint); }
-
-void PopButtonTint()
-{
-    if (!s_ButtonTintStack.IsEmpty())
-        s_ButtonTintStack.PopBack();
-}
-
-bool Button(const TEString &label, const TEVector2 &size)
-{
-    auto *api = UIEngine::Get().GetUIAPI();
-    if (!api)
-        return false;
-
-    if (HasNineSliceSkin("ButtonNormal"))
-    {
-        TEString visible = CleanLabel(label);
-        TEVector2 btnSize = size;
-        const auto &style = GetStyle();
-        if (btnSize.x <= 0.0f || btnSize.y <= 0.0f)
-        {
-            TEVector2 textSize = CalcTextSize(visible.empty() ? " " : visible.c_str());
-            if (btnSize.x <= 0.0f)
-                btnSize.x = textSize.x + style.FramePadding.x * 2.0f;
-            if (btnSize.y <= 0.0f)
-                btnSize.y = textSize.y + style.FramePadding.y * 2.0f;
-        }
-
-        bool clicked = api->InvisibleButton(label, btnSize, 0);
-        TEVector2 bMin = GetItemRectMin();
-        TEVector2 bMax = GetItemRectMax();
-        TEVector2 bSize(bMax.x - bMin.x, bMax.y - bMin.y);
-
-        const char *skinName = IsItemActive() ? "ButtonPressed" : (IsItemHovered() ? "ButtonHover" : "ButtonNormal");
-        if (!HasNineSliceSkin(skinName))
-            skinName = "ButtonNormal";
-
-        if (!s_ButtonTintStack.IsEmpty())
-        {
-            const TEVector4 &t = s_ButtonTintStack.Back();
-            float mul = IsItemActive() ? 0.92f : (IsItemHovered() ? 1.12f : 1.0f);
-            TEVector4 tint(t.x * mul, t.y * mul, t.z * mul, t.w);
-            DrawNineSliceSkin(skinName, bMin, bSize, tint);
-        }
-        else
-        {
-            // Read live pushed TimeGUICol_Button color (supports transparent nav buttons and semantic green/amber/red
-            // tints)
-            unsigned int liveCol = GetColorU32(TimeGUICol_Button);
-            float a = StaticCast<float>((liveCol >> 24) & 0xFF) / 255.0f;
-            if (a > 0.05f)
-            {
-                float r = StaticCast<float>(liveCol & 0xFF) / 255.0f;
-                float g = StaticCast<float>((liveCol >> 8) & 0xFF) / 255.0f;
-                float b = StaticCast<float>((liveCol >> 16) & 0xFF) / 255.0f;
-                // Neutral slate buttons get untinted 9-slice art; semantic colored buttons
-                // (red/green/blue/amber/purple) tint the 9-slice
-                bool isSemanticTint = (g > r + 0.12f) || (r > g + 0.12f) || (b > r + 0.12f && b > g + 0.05f) ||
-                                      (r > 0.45f && g > 0.35f && b < 0.25f) || (r > g + 0.10f && b > g + 0.10f);
-                TEVector4 tint = isSemanticTint ? TEVector4(r * 1.35f + 0.2f, g * 1.35f + 0.2f, b * 1.35f + 0.2f, 1.0f)
-                                                : TEVector4(1.0f, 1.0f, 1.0f, 1.0f);
-                DrawNineSliceSkin(skinName, bMin, bSize, tint);
-            }
-        }
-
-        if (!visible.empty())
-        {
-            TEVector2 textSize = CalcTextSize(visible.c_str());
-            TEVector2 textPos(bMin.x + (bSize.x - textSize.x) * 0.5f, bMin.y + (bSize.y - textSize.y) * 0.5f);
-            unsigned int textCol = ColorConvertFloat4ToU32(style.Colors[TimeGUICol_Text]);
-            GetWindowDrawList().AddText(textPos, textCol, visible.c_str());
-        }
-        return clicked;
-    }
-
-    return api->Button(label, size);
-}
-
-bool InvisibleButton(const TEString &strId, const TEVector2 &size, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->InvisibleButton(strId, size, flags);
-    return false;
-}
-
-void TextUnformatted(const TEString &text)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->TextUnformatted(text);
-}
-
-void AlignTextToFramePadding()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->AlignTextToFramePadding();
-}
-
-void Text(const TEString &text)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->Text(text);
-}
-
-void TextDisabled(const TEString &text)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->TextDisabled(text);
-}
-
-void TextColored(const TEColor &color, const TEString &text)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->TextColored(color, text);
-}
-
-void TextColored(const TEVector4 &color, const TEString &text)
-{
-    TextColored(TEColor(color.x, color.y, color.z, color.w), text);
-}
-
-void TextWrapped(const TEString &text)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->TextWrapped(text);
-}
-
-bool Checkbox(const TEString &label, bool *checked)
-{
-    auto *api = UIEngine::Get().GetUIAPI();
-    if (!api)
-        return false;
-
-    if (checked && HasNineSliceSkin("CheckboxOn") && HasNineSliceSkin("CheckboxOff"))
-    {
-        const auto &style = GetStyle();
-        TEString visible = CleanLabel(label);
-        float boxSz = GetFrameHeight();
-        TEVector2 textSize = visible.empty() ? TEVector2(0.0f, 0.0f) : CalcTextSize(visible.c_str());
-        float totalW = boxSz + (visible.empty() ? 0.0f : style.ItemSpacing.x + textSize.x);
-
-        bool clicked = api->InvisibleButton(label, TEVector2(totalW, boxSz), 0);
-        if (clicked)
-            *checked = !(*checked);
-
-        TEVector2 rMin = GetItemRectMin();
-        DrawNineSliceSkin(*checked ? "CheckboxOn" : "CheckboxOff", rMin, TEVector2(boxSz, boxSz),
-                          IsItemHovered() ? TEVector4(1.0f, 1.0f, 1.0f, 1.0f) : TEVector4(0.92f, 0.92f, 0.92f, 1.0f));
-
-        if (!visible.empty())
-        {
-            TEVector2 textPos(rMin.x + boxSz + style.ItemSpacing.x, rMin.y + (boxSz - textSize.y) * 0.5f);
-            GetWindowDrawList().AddText(textPos, ColorConvertFloat4ToU32(style.Colors[TimeGUICol_Text]),
-                                        visible.c_str());
-        }
-        return clicked;
-    }
-
-    return api->Checkbox(label, checked);
-}
-
-bool RadioButton(const TEString &label, bool active)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-    {
-        bool pressed = api->RadioButton(label, active);
-        TEVector2 rMin = GetItemRectMin();
-        float sz = GetFrameHeight();
-        if (sz > 4.0f)
-        {
-            TEVector2 center(rMin.x + sz * 0.5f, rMin.y + sz * 0.5f);
-            float radius = (sz * 0.5f) - 2.0f;
-            TimeGUIDrawList dl = GetWindowDrawList();
-            dl.AddCircleFilled(center, radius, 0xFF1E1917, 20);
-            unsigned int borderCol = active ? 0xFFFEBE38 : (IsItemHovered() ? 0xFF907A68 : 0xFF4A423A);
-            dl.AddCircle(center, radius, borderCol, 20, 1.5f);
-            if (active)
-                dl.AddCircleFilled(center, radius * 0.46f, 0xFFFEBE38, 16);
-        }
-        return pressed;
-    }
-    return false;
-}
-
-bool RadioButton(const TEString &label, int *v, int v_button)
-{
-    bool active = (v != nullptr) && (*v == v_button);
-    bool pressed = RadioButton(label, active);
-    if (pressed && v != nullptr)
-        *v = v_button;
-    return pressed;
-}
-
-// =========================================================================
-// Sliders & Drags
-// =========================================================================
-
-bool DragFloat(const TEString &label, float *value, float speed, float min, float max, const TEString &format,
-               int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->DragFloat(label, value, speed, min, max, format, flags);
-    return false;
-}
-
-bool DragFloat2(const TEString &label, float *v, float speed, float min, float max, const TEString &format, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->DragFloat2(label, v, speed, min, max, format, flags);
-    return false;
-}
-
-bool DragFloat3(const TEString &label, float *v, float speed, float min, float max, const TEString &format, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->DragFloat3(label, v, speed, min, max, format, flags);
-    return false;
-}
-
-bool DragFloat4(const TEString &label, float *v, float speed, float min, float max, const TEString &format, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->DragFloat4(label, v, speed, min, max, format, flags);
-    return false;
-}
-
-bool DragInt(const TEString &label, int *v, float speed, int min, int max)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->DragInt(label, v, speed, min, max);
-    return false;
-}
-
-bool InputInt(const TEString &label, int *v, int step, int step_fast, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->InputInt(label, v, step, step_fast, flags);
-    return false;
-}
-
-static void DrawNineSliceSliderChrome(const TEVector2 &pos, const TEVector2 &size, float t, bool hovered, bool active)
-{
-    if (!HasNineSliceSkin("SliderTrack") || size.x <= 0.0f || size.y <= 0.0f)
-        return;
-
-    float clampedT = Clamp(t, 0.0f, 1.0f);
-    float trackH = Max(16.0f, size.y * 0.85f);
-    TEVector2 trackPos(pos.x, pos.y + (size.y - trackH) * 0.5f);
-    TEVector2 trackSize(size.x, trackH);
-    DrawNineSliceSkin("SliderTrack", trackPos, trackSize);
-
-    float fillW = trackSize.x * clampedT;
-    if (fillW > 2.0f && HasNineSliceSkin("SliderFill"))
-    {
-        TimeGUIDrawList dl = GetWindowDrawList();
-        dl.PushClipRect(trackPos, TEVector2(trackPos.x + fillW, trackPos.y + trackSize.y), true);
-        DrawNineSliceSkin("SliderFill", trackPos, trackSize);
-        dl.PopClipRect();
-    }
-
-    if (HasNineSliceSkin("SliderKnob"))
-    {
-        float knobSz = Max(14.0f, size.y - 2.0f);
-        float usableW = Max(0.0f, trackSize.x - knobSz);
-        float knobX = trackPos.x + usableW * clampedT;
-        float knobY = pos.y + (size.y - knobSz) * 0.5f;
-        TEVector4 tint = active ? TEVector4(1.15f, 1.15f, 1.15f, 1.0f)
-                                : (hovered ? TEVector4(1.08f, 1.08f, 1.08f, 1.0f) : TEVector4(1.0f, 1.0f, 1.0f, 1.0f));
-        DrawNineSliceSkin("SliderKnob", TEVector2(knobX, knobY), TEVector2(knobSz, knobSz), tint);
-    }
-}
-
-static TEString ExtractVisibleLabel(const TEString &label)
-{
-    int hashIdx = label.Find("##");
-    if (hashIdx == 0)
-        return "";
-    if (hashIdx > 0)
-        return label.Substr(0, static_cast<size_t>(hashIdx));
-    return label;
-}
-
-template <typename TApiCall, typename TParseFn>
-static bool SkinnedSliderWithReadout(const TEString &label, float t, const TEString &displayVal,
-                                     TApiCall &&apiTrackCall, TParseFn &&parseAndApply)
-{
-    const bool useSkin = HasNineSliceSkin("SliderTrack");
-    if (!useSkin)
-        return apiTrackCall(label);
-
-    TEVector2 avail = GetContentRegionAvail();
-    float totalW = CalcItemWidth();
-
-    PushID(label.c_str());
-
-    TEString visibleLabel = ExtractVisibleLabel(label);
-    if (!visibleLabel.IsEmpty())
-    {
-        TextUnformatted(visibleLabel);
-        SameLine(0.0f, 8.0f);
-        avail = GetContentRegionAvail();
-    }
-
-    float maxAvailW = Max(96.0f, avail.x);
-    float sliderTotalW = (totalW > 0.0f) ? Min(totalW, maxAvailW) : maxAvailW;
-    if (!visibleLabel.IsEmpty() && totalW > maxAvailW)
-    {
-        sliderTotalW = maxAvailW;
-    }
-
-    float measuredReadout = CalcTextSize(displayVal).x + 18.0f;
-    float maxReadout = Max(68.0f, sliderTotalW * 0.48f);
-    float readoutW = Clamp(Max(sliderTotalW * 0.28f, measuredReadout), 46.0f, maxReadout);
-    float trackW = Max(36.0f, sliderTotalW - readoutW - 6.0f);
-
-    const TEColor transparent(0.0f, 0.0f, 0.0f, 0.0f);
-    PushStyleColor(TimeGUICol_FrameBg, transparent);
-    PushStyleColor(TimeGUICol_FrameBgHovered, transparent);
-    PushStyleColor(TimeGUICol_FrameBgActive, transparent);
-    PushStyleColor(TimeGUICol_SliderGrab, transparent);
-    PushStyleColor(TimeGUICol_SliderGrabActive, transparent);
-    SetNextItemWidth(trackW);
-    bool changed = apiTrackCall("##trk");
-    PopStyleColor(5);
-
-    TEVector2 trkMin = GetItemRectMin();
-    TEVector2 trkMax = GetItemRectMax();
-    DrawNineSliceSliderChrome(trkMin, TEVector2(trkMax.x - trkMin.x, trkMax.y - trkMin.y), t, IsItemHovered(),
-                              IsItemActive());
-
-    SameLine(0.0f, 6.0f);
-    SetNextItemWidth(readoutW);
-    TEString editBuf = displayVal;
-    bool committed =
-        InputText("##val", editBuf, TimeGUIInputTextFlags_EnterReturnsTrue | TimeGUIInputTextFlags_CharsDecimal);
-    if ((committed || IsItemDeactivatedAfterEdit()) && editBuf != displayVal)
-    {
-        if (parseAndApply(editBuf))
-            changed = true;
-    }
-
-    PopID();
+    const bool changed = ForgeTimeGUIBackend::DragFloat(label, value, cfg.Speed, cfg.Min, cfg.Max, cfg.Format);
+    if (!cfg.Tooltip.IsEmpty() && IsItemHovered())
+        SetTooltip(cfg.Tooltip);
     return changed;
 }
-
-bool SliderFloat(const TEString &label, float *v, float v_min, float v_max, const TEString &format, int flags)
+bool TimeGUI::DragFloat2(const TEString &label, float values[2], float speed, float minVal, float maxVal)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
+    return ForgeTimeGUIBackend::DragFloat2(label, values, speed, minVal, maxVal);
+}
+bool TimeGUI::DragFloat2(const TEString &label, TEVector2 &value, float speed, float minVal, float maxVal)
+{
+    float v[2] = {value.x, value.y};
+    if (ForgeTimeGUIBackend::DragFloat2(label, v, speed, minVal, maxVal))
     {
-        float denom = (v_max - v_min);
-        float t = (v && denom != 0.0f) ? (*v - v_min) / denom : 0.0f;
-        const char *fmt = format.IsEmpty() ? "%.2f" : format.c_str();
-        TEString displayVal = v ? TEString::Format(fmt, *v) : "0.00";
-        return SkinnedSliderWithReadout(
-            label, t, displayVal,
-            [&](const TEString &trkLabel)
-            {
-                TEString emptyFmt = HasNineSliceSkin("SliderTrack") ? "" : format;
-                return api->SliderFloat(trkLabel, v, v_min, v_max, emptyFmt, flags);
-            },
-            [&](const TEString &text) -> bool
-            {
-                if (!v)
-                    return false;
-                float parsed = Clamp(text.ToFloat(), v_min, v_max);
-                if (parsed != *v)
-                {
-                    *v = parsed;
-                    return true;
-                }
-                return false;
-            });
+        value.x = v[0];
+        value.y = v[1];
+        return true;
     }
     return false;
 }
-
-bool SliderInt(const TEString &label, int *v, int v_min, int v_max, const TEString &format, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-    {
-        float denom = static_cast<float>(v_max - v_min);
-        float t = (v && denom != 0.0f) ? static_cast<float>(*v - v_min) / denom : 0.0f;
-        const char *fmt = format.IsEmpty() ? "%d" : format.c_str();
-        TEString displayVal = v ? TEString::Format(fmt, *v) : "0";
-        return SkinnedSliderWithReadout(
-            label, t, displayVal,
-            [&](const TEString &trkLabel)
-            {
-                TEString emptyFmt = HasNineSliceSkin("SliderTrack") ? "" : format;
-                return api->SliderInt(trkLabel, v, v_min, v_max, emptyFmt, flags);
-            },
-            [&](const TEString &text) -> bool
-            {
-                if (!v)
-                    return false;
-                int parsed = Clamp(text.ToInt(), v_min, v_max);
-                if (parsed != *v)
-                {
-                    *v = parsed;
-                    return true;
-                }
-                return false;
-            });
-    }
-    return false;
-}
-
-bool ColorEdit3(const TEString &label, float *col)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->ColorEdit3(label, col);
-    return false;
-}
-
-bool ColorEdit4(const TEString &label, float *col, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->ColorEdit4(label, col, flags);
-    return false;
-}
-
-bool ColorPicker4(const TEString &label, float *col, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->ColorPicker4(label, col, flags);
-    return false;
-}
-
-bool ColorButton(const TEString &desc_id, const TEVector4 &col, int flags, const TEVector2 &size)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->ColorButton(desc_id, col, flags, size);
-    return false;
-}
-
-bool SmallButton(const TEString &label)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->SmallButton(label);
-    return false;
-}
-
-// =========================================================================
-// Combos & Selectables
-// =========================================================================
-
-static void DrawNineSliceComboChrome(const TEVector2 &rMin, const TEVector2 &rMax, float frameW, bool opened)
-{
-    if (!HasNineSliceSkin("InputBox"))
-        return;
-
-    float boxW = (frameW > 0.0f) ? Min(rMax.x - rMin.x, frameW) : (rMax.x - rMin.x);
-    const char *skin = (opened || IsItemHovered() || IsItemActive()) ? "InputBoxFocused" : "InputBox";
-    DrawNineSliceSkin(skin, rMin, TEVector2(boxW, rMax.y - rMin.y));
-}
-
-bool Combo(const TEString &label, int *currentItem, const char *const items[], int itemsCount,
-           int popupMaxHeightInItems)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-    {
-        float frameW = CalcItemWidth();
-        bool changed = api->Combo(label, currentItem, items, itemsCount, popupMaxHeightInItems);
-        DrawNineSliceComboChrome(GetItemRectMin(), GetItemRectMax(), frameW, false);
-        return changed;
-    }
-    return false;
-}
-
-bool BeginCombo(const TEString &label, const TEString &previewValue, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-    {
-        float frameW = CalcItemWidth();
-        bool opened = api->BeginCombo(label, previewValue, flags);
-        DrawNineSliceComboChrome(GetItemRectMin(), GetItemRectMax(), frameW, opened);
-        return opened;
-    }
-    return false;
-}
-
-void EndCombo()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->EndCombo();
-}
-
-bool Selectable(const TEString &label, bool selected, int flags, const TEVector2 &size)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->Selectable(label, selected, flags, size);
-    return false;
-}
-
-bool Selectable(const TEString &label, bool *selected, int flags, const TEVector2 &size)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->Selectable(label, selected, flags, size);
-    return false;
-}
-
-// =========================================================================
-// Input Fields
-// =========================================================================
-
-bool InputText(const TEString &label, TEString &value, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-    {
-        float frameW = CalcItemWidth();
-        bool changed = api->InputText(label, value, flags);
-        if (HasNineSliceSkin("InputBox"))
-        {
-            const char *skin = (IsItemActive() || IsItemFocused()) ? "InputBoxFocused" : "InputBox";
-            TEVector2 rMin = GetItemRectMin();
-            TEVector2 rMax = GetItemRectMax();
-            float boxW = (frameW > 0.0f) ? Min(rMax.x - rMin.x, frameW) : (rMax.x - rMin.x);
-            DrawNineSliceSkin(skin, rMin, TEVector2(boxW, rMax.y - rMin.y));
-        }
-        return changed;
-    }
-    return false;
-}
-
-bool InputText(const TEString &label, char *buf, size_t bufSize)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->InputText(label, buf, bufSize, 0);
-    return false;
-}
-
-bool InputText(const TEString &label, char *buf, size_t bufSize, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->InputText(label, buf, bufSize, flags);
-    return false;
-}
-
-bool InputTextWithHint(const TEString &label, const TEString &hint, TEString &value, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-    {
-        float frameW = CalcItemWidth();
-        bool changed = api->InputTextWithHint(label, hint, value, flags);
-        if (HasNineSliceSkin("InputBox"))
-        {
-            const char *skin = (IsItemActive() || IsItemFocused()) ? "InputBoxFocused" : "InputBox";
-            TEVector2 rMin = GetItemRectMin();
-            TEVector2 rMax = GetItemRectMax();
-            float boxW = (frameW > 0.0f) ? Min(rMax.x - rMin.x, frameW) : (rMax.x - rMin.x);
-            DrawNineSliceSkin(skin, rMin, TEVector2(boxW, rMax.y - rMin.y));
-        }
-        return changed;
-    }
-    return false;
-}
-
-bool InputTextWithHint(const TEString &label, const char *hint, char *buf, size_t bufSize, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->InputTextWithHint(label, hint, buf, bufSize, flags);
-    return false;
-}
-
-bool InputTextMultiline(const TEString &label, TEString &value, const TEVector2 &size, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->InputTextMultiline(label, value, size, flags);
-    return false;
-}
-
-bool InputTextMultiline(const TEString &label, char *buf, size_t bufSize, const TEVector2 &size, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->InputTextMultiline(label, buf, bufSize, size, flags);
-    return false;
-}
-
-// =========================================================================
-// Layout & Spacing
-// =========================================================================
-
-void Separator()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->Separator();
-}
-
-void SeparatorEx(int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SeparatorEx(flags);
-}
-
-void Spacing()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->Spacing();
-}
-
-void NewLine()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->NewLine();
-}
-
-void SameLine(float offset_from_start_x, float spacing)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SameLine(offset_from_start_x, spacing);
-}
-
-void Dummy(const TEVector2 &size)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->Dummy(size);
-}
-
-void BeginGroup()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->BeginGroup();
-}
-
-void EndGroup()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->EndGroup();
-}
-
-void Indent(float indentW)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->Indent(indentW);
-}
-
-void Unindent(float indentW)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->Unindent(indentW);
-}
-
-void Columns(int count, const char *id, bool border)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->Columns(count, id, border);
-}
-
-void NextColumn()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->NextColumn();
-}
-
-void SetColumnWidth(int columnIndex, float width)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetColumnWidth(columnIndex, width);
-}
-
-// =========================================================================
-// ID & Item Width
-// =========================================================================
-
-void PushID(const TEString &strId)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->PushID(strId);
-}
-
-void PushID(int intId)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->PushID(intId);
-}
-
-void PushID(void *ptrId) { PushID(TEString::Format("%p", ptrId)); }
-
-void PopID()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->PopID();
-}
-
-unsigned int GetID(const TEString &strId)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetID(strId);
-    return 0;
-}
-
-void PushItemWidth(float itemWidth)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->PushItemWidth(itemWidth);
-}
-
-void PopItemWidth()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->PopItemWidth();
-}
-
-void PushMultiItemsWidths(int components, float width_full)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->PushMultiItemsWidths(components, width_full);
-}
-
-float CalcItemWidth()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->CalcItemWidth();
-    return 0.0f;
-}
-
-void BeginDisabled(bool disabled)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->BeginDisabled(disabled);
-}
-
-void EndDisabled()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->EndDisabled();
-}
-
-// =========================================================================
-// Styling & Fonts
-// =========================================================================
-
-void PushStyleColor(TimeGUICol idx, const TEColor &color)
-{
-    s_StyleColorStack.Add({idx, color});
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->PushStyleColor(idx, color);
-}
-
-void PopStyleColor(int count)
-{
-    for (int i = 0; i < count && !s_StyleColorStack.IsEmpty(); ++i)
-        s_StyleColorStack.PopBack();
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->PopStyleColor(count);
-}
-
-void PushStyleVar(TimeGUIStyleVar idx, float val)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->PushStyleVar(idx, val);
-}
-
-void PushStyleVar(TimeGUIStyleVar idx, const TEVector2 &val)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->PushStyleVar(idx, val);
-}
-
-void PopStyleVar(int count)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->PopStyleVar(count);
-}
-
-void PushFont(const TimeGUIFont &font)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->PushFont(font.nativeFont);
-}
-
-void PopFont()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->PopFont();
-}
-
-TimeGUIFont GetDefaultFont()
-{
-    TimeGUIFont f;
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        f.nativeFont = api->GetDefaultFont();
-    return f;
-}
-
-TimeGUITextureID GetFontAtlasTextureID()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetFontAtlasTextureID();
-    return nullptr;
-}
-
-// =========================================================================
-// Tables
-// =========================================================================
-
-bool BeginTable(const TEString &strId, int column, int flags, const TEVector2 &outerSize, float innerWidth)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->BeginTable(strId, column, flags, outerSize, innerWidth);
-    return false;
-}
-
-void EndTable()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->EndTable();
-}
-
-void TableSetupColumn(const TEString &label, int flags, float initWidthOrWeight, unsigned int userId)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->TableSetupColumn(label, flags, initWidthOrWeight, userId);
-}
-
-void TableHeadersRow()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->TableHeadersRow();
-}
-
-bool TableNextColumn()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->TableNextColumn();
-    return false;
-}
-
-void TableNextRow(float rowMinHeight, int rowFlags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->TableNextRow(rowMinHeight, rowFlags);
-}
-
-// =========================================================================
-// Trees & Collapsing Headers
-// =========================================================================
-
-bool TreeNodeEx(const TEString &label, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->TreeNodeEx(label, flags);
-    return false;
-}
-
-bool TreeNodeEx(void *ptrId, int flags, const TEString &text)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->TreeNodeEx(ptrId, flags, text);
-    return false;
-}
-
-void TreePop()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->TreePop();
-}
-
-bool CollapsingHeader(const TEString &label, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->CollapsingHeader(label, flags);
-    return false;
-}
-
-void SetNextItemOpen(bool isOpen)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetNextItemOpen(isOpen);
-}
-
-// =========================================================================
-// Popups, Tooltips, Focus & Cursor
-// =========================================================================
-
-void OpenPopup(const TEString &strId)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->OpenPopup(strId);
-}
-
-bool BeginPopup(const TEString &strId, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->BeginPopup(strId, flags);
-    return false;
-}
-
-bool BeginPopupContextWindow(const TEString &strId, int mouseButton, bool alsoOverItems)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->BeginPopupContextWindow(strId, mouseButton, alsoOverItems);
-    return false;
-}
-
-bool BeginPopupContextItem(const TEString &strId, int mouseButton)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->BeginPopupContextItem(strId, mouseButton);
-    return false;
-}
-
-bool BeginPopupModal(const TEString &name, bool *open, TimeGUIWindowFlags flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->BeginPopupModal(name, open, flags);
-    return false;
-}
-
-void EndPopup()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->EndPopup();
-}
-
-void CloseCurrentPopup()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->CloseCurrentPopup();
-}
-
-bool IsPopupOpen(const TEString &strId)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->IsPopupOpen(strId);
-    return false;
-}
-
-void BeginTooltip()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->BeginTooltip();
-}
-
-void EndTooltip()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->EndTooltip();
-}
-
-void SetTooltip(const TEString &text)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetTooltip(text);
-}
-
-void SetItemTooltip(const TEString &text)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetItemTooltip(text);
-}
-
-void SetItemDefaultFocus()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetItemDefaultFocus();
-}
-
-void SetMouseCursor(int cursorType)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetMouseCursor(cursorType);
-}
-
-// =========================================================================
-// Drag & Drop
-// =========================================================================
-
-bool BeginDragDropSource(int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->BeginDragDropSource(flags);
-    return false;
-}
-
-bool SetDragDropPayload(const TEString &type, const void *data, size_t size, int cond)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->SetDragDropPayload(type, data, size, cond);
-    return false;
-}
-
-void EndDragDropSource()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->EndDragDropSource();
-}
-
-bool BeginDragDropTarget()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->BeginDragDropTarget();
-    return false;
-}
-
-const TimeGUIPayload *AcceptDragDropPayload(const TEString &type, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->AcceptDragDropPayload(type, flags);
-    return nullptr;
-}
-
-void EndDragDropTarget()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->EndDragDropTarget();
-}
-
-const TimeGUIPayload *GetDragDropPayload()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetDragDropPayload();
-    return nullptr;
-}
-
-// =========================================================================
-// Docking
-// =========================================================================
-
-unsigned int DockSpace(unsigned int id, const TEVector2 &size, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->DockSpace(id, size, flags);
-    return 0;
-}
-
-void DockBuilderRemoveNode(unsigned int nodeId)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DockBuilderRemoveNode(nodeId);
-}
-
-void DockBuilderAddNode(unsigned int nodeId, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DockBuilderAddNode(nodeId, flags);
-}
-
-void DockBuilderSetNodeSize(unsigned int nodeId, const TEVector2 &size)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DockBuilderSetNodeSize(nodeId, size);
-}
-
-unsigned int DockBuilderSplitNode(unsigned int nodeId, int splitDir, float sizeRatio, unsigned int *outIdDir1,
-                                  unsigned int *outIdDir2)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->DockBuilderSplitNode(nodeId, splitDir, sizeRatio, outIdDir1, outIdDir2);
-    return 0;
-}
-
-void DockBuilderDockWindow(const TEString &windowName, unsigned int nodeId)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DockBuilderDockWindow(windowName, nodeId);
-}
-
-void DockBuilderFinish(unsigned int nodeId)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DockBuilderFinish(nodeId);
-}
-
-// =========================================================================
-// Tabs & Cards
-// =========================================================================
-
-bool BeginTabItem(const TEString &label, bool *open, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-    {
-        bool active = api->BeginTabItem(label, open, flags);
-        if (active && HasNineSliceSkin("TabActive"))
-        {
-            TEVector2 rMin = GetItemRectMin();
-            TEVector2 rMax = GetItemRectMax();
-            TEVector2 tabSize(rMax.x - rMin.x, rMax.y - rMin.y);
-            if (tabSize.x > 0.0f && tabSize.y > 0.0f)
-            {
-                DrawNineSliceSkin("TabActive", rMin, tabSize, TEVector4(1.0f, 1.0f, 1.0f, 0.55f));
-                TimeGUIDrawList dl = GetWindowDrawList();
-                dl.AddRectFilled(rMin, TEVector2(rMax.x, rMin.y + 2.0f), 0xFFFEBE38);
-            }
-        }
-        return active;
-    }
-    return false;
-}
-
-void EndTabItem()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->EndTabItem();
-}
-
-bool BeginTabBar(const TEString &strId, int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->BeginTabBar(strId, flags);
-    return false;
-}
-
-void EndTabBar()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->EndTabBar();
-}
-
-bool BeginProjectCard(const TEString &id, const TEVector2 &size, bool &hovered)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->BeginProjectCard(id, size, hovered);
-    return false;
-}
-
-void EndProjectCard()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->EndProjectCard();
-}
-
-// =========================================================================
-// Images
-// =========================================================================
-
-void Image(TimeGUITextureID userTextureId, const TEVector2 &size, const TEVector2 &uv0, const TEVector2 &uv1,
-           const TEVector4 &tintCol)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->Image(userTextureId, size, uv0, uv1, tintCol);
-}
-
-bool ImageButton(const TEString &strId, TimeGUITextureID userTextureId, const TEVector2 &size, const TEVector2 &uv0,
-                 const TEVector2 &uv1)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->ImageButton(strId, userTextureId, size, uv0, uv1);
-    return false;
-}
-
-void InvalidateTexture(TimeGUITextureID userTextureId)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->InvalidateTexture(userTextureId);
-}
-
-// =========================================================================
-// Next Window & Item Controls
-// =========================================================================
-
-void SetNextWindowPos(const TEVector2 &pos, TimeGUICond cond, const TEVector2 &pivot)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetNextWindowPos(pos, cond, pivot);
-}
-
-void SetNextWindowSize(const TEVector2 &size, TimeGUICond cond)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetNextWindowSize(size, cond);
-}
-
-void SetNextWindowContentSize(const TEVector2 &size)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetNextWindowContentSize(size);
-}
-
-void SetNextWindowDockID(unsigned int dockId, TimeGUICond cond)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetNextWindowDockID(dockId, cond);
-}
-
-void SetNextWindowViewport(unsigned int viewportId)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetNextWindowViewport(viewportId);
-}
-
-void SetNextItemWidth(float itemWidth)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetNextItemWidth(itemWidth);
-}
-
-void SetNextItemAllowOverlap()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetNextItemAllowOverlap();
-}
-
-// =========================================================================
-// State, Queries & Input
-// =========================================================================
-
-TEVector2 GetCursorPos()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetCursorPos();
-    return {0, 0};
-}
-
-void SetCursorPos(const TEVector2 &pos)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetCursorPos(pos);
-}
-
-float GetCursorPosX()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetCursorPosX();
-    return 0.0f;
-}
-
-float GetCursorPosY()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetCursorPosY();
-    return 0.0f;
-}
-
-void SetCursorPosX(float x)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetCursorPosX(x);
-}
-
-void SetCursorPosY(float y)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetCursorPosY(y);
-}
-
-TEVector2 GetCursorScreenPos()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetCursorScreenPos();
-    return {0, 0};
-}
-
-void SetCursorScreenPos(const TEVector2 &pos)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetCursorScreenPos(pos);
-}
-
-TEVector2 GetWindowSize()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetWindowSize();
-    return {0, 0};
-}
-
-TEVector2 GetWindowPos()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetWindowPos();
-    return {0, 0};
-}
-
-float GetWindowWidth()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetWindowWidth();
-    return 0.0f;
-}
-
-float GetWindowHeight()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetWindowHeight();
-    return 0.0f;
-}
-
-TEVector2 GetContentRegionAvail()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetContentRegionAvail();
-    return {0, 0};
-}
-
-float GetFrameHeight()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetFrameHeight();
-    return 20.0f;
-}
-
-TEVector2 GetWindowContentRegionMin()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetWindowContentRegionMin();
-    return {0, 0};
-}
-
-TEVector2 GetWindowContentRegionMax()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetWindowContentRegionMax();
-    return {0, 0};
-}
-
-void SetScrollHereY(float centerYRatio)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetScrollHereY(centerYRatio);
-}
-
-float GetScrollY()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetScrollY();
-    return 0.0f;
-}
-
-float GetScrollMaxY()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetScrollMaxY();
-    return 0.0f;
-}
-
-void SetScrollY(float scrollY)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetScrollY(scrollY);
-}
-
-TEArray<unsigned int> GetInputQueueCharacters()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetInputQueueCharacters();
-    return {};
-}
-
-void ClearInputQueueCharacters()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->ClearInputQueueCharacters();
-}
-
-TEVector2 GetMousePos()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetMousePos();
-    return {0, 0};
-}
-
-bool IsMouseDown(int button)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->IsMouseDown(button);
-    return false;
-}
-
-bool IsMouseReleased(int button)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->IsMouseReleased(button);
-    return false;
-}
-
-bool IsMouseClicked(int button, bool repeat)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->IsMouseClicked(button, repeat);
-    return false;
-}
-
-bool IsMouseDoubleClicked(int button)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->IsMouseDoubleClicked(button);
-    return false;
-}
-
-bool IsMouseDragging(int button, float lock_threshold)
+bool TimeGUI::DragFloat3(const TEString &label, float values[3], float speed, float minVal, float maxVal)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->IsMouseDragging(button, lock_threshold);
-    return false;
+    return ForgeTimeGUIBackend::DragFloat3(label, values, speed, minVal, maxVal);
 }
-
-TEVector2 GetMouseDragDelta(int button, float lock_threshold)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetMouseDragDelta(button, lock_threshold);
-    return {0, 0};
-}
-
-void ResetMouseDragDelta(int button)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->ResetMouseDragDelta(button);
-}
-
-bool IsAnyItemHovered()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->IsAnyItemHovered();
-    return false;
-}
-
-bool IsKeyPressed(int key)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->IsKeyPressed(key);
-    return false;
-}
-
-double GetTime()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetTime();
-    return 0.0;
-}
-
-TEVector2 CalcTextSize(const TEString &text)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->CalcTextSize(text);
-    return {static_cast<float>(text.Length() * 7), 14.0f};
-}
-
-bool IsItemDeactivatedAfterEdit()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->IsItemDeactivatedAfterEdit();
-    return false;
-}
-
-bool IsItemHovered(int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->IsItemHovered(flags);
-    return false;
-}
-
-bool IsItemActive()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->IsItemActive();
-    return false;
-}
-
-bool IsItemFocused()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->IsItemFocused();
-    return false;
-}
-
-bool IsItemClicked(int mouseButton)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->IsItemClicked(mouseButton);
-    return false;
-}
-
-bool IsWindowHovered(int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->IsWindowHovered(flags);
-    return false;
-}
-
-bool IsWindowFocused(int flags)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->IsWindowFocused(flags);
-    return false;
-}
-
-bool IsWindowAppearing()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->IsWindowAppearing();
-    return false;
-}
-
-TEVector2 GetItemRectMin()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetItemRectMin();
-    return {0, 0};
-}
-
-TEVector2 GetItemRectSize()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetItemRectSize();
-    return {0, 0};
-}
-
-TEVector2 GetItemRectMax()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetItemRectMax();
-    return {0, 0};
-}
-
-void SetKeyboardFocusHere(int offset)
+bool TimeGUI::DragFloat4(const TEString &label, float values[4], float speed, float minVal, float maxVal)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetKeyboardFocusHere(offset);
+    return ForgeTimeGUIBackend::DragFloat4(label, values, speed, minVal, maxVal);
 }
-
-void SetClipboardText(const TEString &text)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetClipboardText(text);
-}
-
-TEString GetClipboardText()
+bool TimeGUI::DragInt(const TEString &label, int32_t *value, float speed, int32_t minVal, int32_t maxVal)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetClipboardText();
-    return "";
+    return ForgeTimeGUIBackend::DragInt(label, value, speed, minVal, maxVal);
 }
 
-void SetCaretColor(const TEVector4 &color)
+bool TimeGUI::InputInt(const TEString &label, int32_t *value, int32_t step, int32_t stepFast)
 {
-    s_StyleInstance.Colors[TimeGUICol_InputTextCursor] = TEColor(color.x, color.y, color.z, color.w);
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SetCaretColor(color);
+    return ForgeTimeGUIBackend::InputInt(label, value, step, stepFast);
 }
-
-TEVector4 GetCaretColor()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->GetCaretColor();
-    const TEColor &c = s_StyleInstance.Colors[TimeGUICol_InputTextCursor];
-    return TEVector4(c.r, c.g, c.b, c.a);
-}
-
-TimeGUIViewport GetMainViewport()
+bool TimeGUI::InputText(const TEString &label, TEString &value, const InputConfig &cfg)
 {
-    TimeGUIViewport tvp;
-    if (auto *api = UIEngine::Get().GetUIAPI())
-    {
-        tvp.Pos = api->GetMainViewportPos();
-        tvp.Size = api->GetMainViewportSize();
-        tvp.ID = api->GetMainViewportID();
-    }
+    bool changed = false;
+    if (cfg.Multiline)
+        changed = ForgeTimeGUIBackend::InputTextMultiline(label, value, cfg.MultilineSize);
+    else if (!cfg.Hint.IsEmpty())
+        changed = ForgeTimeGUIBackend::InputTextWithHint(label, cfg.Hint, value, cfg.Width);
     else
-    {
-        tvp.Pos = TEVector2(0.0f, 0.0f);
-        tvp.Size = s_IOInstance.DisplaySize;
-        tvp.ID = 0;
-    }
-    return tvp;
+        changed = ForgeTimeGUIBackend::InputText(label, value, cfg.Width);
+    if (!cfg.Tooltip.IsEmpty() && IsItemHovered())
+        SetTooltip(cfg.Tooltip);
+    return changed;
+}
+bool TimeGUI::InputText(const TEString &label, TEString &value, UIDimension width)
+{
+    return ForgeTimeGUIBackend::InputText(label, value, width);
+}
+bool TimeGUI::InputText(const TEString &label, TEString &value, const char *hint)
+{
+    if (hint && hint[0] != '\0')
+        return ForgeTimeGUIBackend::InputTextWithHint(label, TEString(hint), value, UIDimension::Grow());
+    return ForgeTimeGUIBackend::InputText(label, value, UIDimension::Grow());
+}
+bool TimeGUI::InputTextWithHint(const TEString &label, const TEString &hint, TEString &value, UIDimension width)
+{
+    return ForgeTimeGUIBackend::InputTextWithHint(label, hint, value, width);
+}
+bool TimeGUI::InputTextMultiline(const TEString &label, TEString &value, const TEVector2 &size)
+{
+    return ForgeTimeGUIBackend::InputTextMultiline(label, value, size);
 }
 
-void PushSuspendedInput(const TEVector2 &stubMousePos) {}
-void PopSuspendedInput() {}
-
-void SaveIniSettingsToDisk(const char *ini_filename)
+bool TimeGUI::BeginCombo(const TEString &label, const TEString &previewValue, UIDimension width)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->SaveIniSettingsToDisk(ini_filename);
+    return ForgeTimeGUIBackend::BeginCombo(label, previewValue, width);
 }
-
-void LoadIniSettingsFromDisk(const char *ini_filename)
+void TimeGUI::EndCombo() { ForgeTimeGUIBackend::EndCombo(); }
+bool TimeGUI::Combo(const TEString &label, int32_t *currentItem, const TEArray<TEString> &items, UIDimension width)
 {
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->LoadIniSettingsFromDisk(ini_filename);
+    return ForgeTimeGUIBackend::Combo(label, currentItem, items, width);
 }
-
-// =========================================================================
-// Color Conversions (Pure Math)
-// =========================================================================
-
-unsigned int GetColorU32(const TEColor &color)
+bool TimeGUI::Dropdown(const TEString &label, int32_t &currentItem, const TEArray<TEString> &items,
+                       const ComboConfig &cfg)
 {
-    unsigned int r = (unsigned int)(Clamp01(color.r) * 255.0f + 0.5f);
-    unsigned int g = (unsigned int)(Clamp01(color.g) * 255.0f + 0.5f);
-    unsigned int b = (unsigned int)(Clamp01(color.b) * 255.0f + 0.5f);
-    unsigned int a = (unsigned int)(Clamp01(color.a) * 255.0f + 0.5f);
-    return (a << 24) | (b << 16) | (g << 8) | r;
-}
-
-unsigned int GetColorU32(TimeGUICol idx, float alpha_mul)
-{
-    for (int i = StaticCast<int>(s_StyleColorStack.Num()) - 1; i >= 0; --i)
-    {
-        if (s_StyleColorStack[i].Key == idx)
-        {
-            TEColor c = s_StyleColorStack[i].Value;
-            c.a *= alpha_mul;
-            return GetColorU32(c);
-        }
-    }
-    if (idx >= 0 && idx < TimeGUICol_COUNT)
-    {
-        TEColor c = s_StyleInstance.Colors[idx];
-        c.a *= alpha_mul;
-        return GetColorU32(c);
-    }
-    return 0xFFFFFFFF;
-}
-
-TEVector4 ColorConvertU32ToFloat4(unsigned int in)
-{
-    float s = 1.0f / 255.0f;
-    return TEVector4((float)(in & 0xFF) * s, (float)((in >> 8) & 0xFF) * s, (float)((in >> 16) & 0xFF) * s,
-                     (float)((in >> 24) & 0xFF) * s);
-}
-
-unsigned int ColorConvertFloat4ToU32(const TEVector4 &in)
-{
-    unsigned int r = (unsigned int)(Clamp01(in.x) * 255.0f + 0.5f);
-    unsigned int g = (unsigned int)(Clamp01(in.y) * 255.0f + 0.5f);
-    unsigned int b = (unsigned int)(Clamp01(in.z) * 255.0f + 0.5f);
-    unsigned int a = (unsigned int)(Clamp01(in.w) * 255.0f + 0.5f);
-    return (a << 24) | (b << 16) | (g << 8) | r;
-}
-
-void ColorConvertHSVtoRGB(float h, float s, float v, float &out_r, float &out_g, float &out_b)
-{
-    if (s == 0.0f)
-    {
-        out_r = out_g = out_b = v;
-        return;
-    }
-
-    h = Mod(h, 1.0f) / (60.0f / 360.0f);
-    int i = (int)h;
-    float f = h - (float)i;
-    float p = v * (1.0f - s);
-    float q = v * (1.0f - s * f);
-    float t = v * (1.0f - s * (1.0f - f));
-
-    switch (i)
-    {
-    case 0:
-        out_r = v;
-        out_g = t;
-        out_b = p;
-        break;
-    case 1:
-        out_r = q;
-        out_g = v;
-        out_b = p;
-        break;
-    case 2:
-        out_r = p;
-        out_g = v;
-        out_b = t;
-        break;
-    case 3:
-        out_r = p;
-        out_g = q;
-        out_b = v;
-        break;
-    case 4:
-        out_r = t;
-        out_g = p;
-        out_b = v;
-        break;
-    case 5:
-    default:
-        out_r = v;
-        out_g = p;
-        out_b = q;
-        break;
-    }
-}
-
-void ColorConvertRGBtoHSV(float r, float g, float b, float &out_h, float &out_s, float &out_v)
-{
-    float K = 0.f;
-    if (g < b)
-    {
-        float tmp = g;
-        g = b;
-        b = tmp;
-        K = -1.f;
-    }
-    if (r < g)
-    {
-        float tmp = r;
-        r = g;
-        g = tmp;
-        K = -2.f / 6.f - K;
-    }
-
-    float chroma = r - (g < b ? g : b);
-    out_h = Abs(K + (g - b) / (6.f * chroma + 1e-20f));
-    out_s = chroma / (r + 1e-20f);
-    out_v = r;
-}
-
-// =========================================================================
-// DrawList Commands
-// =========================================================================
-
-TimeGUIDrawList CreateDrawList()
-{
-    TimeGUIDrawList dl;
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        dl.nativeDrawList = api->DrawListCreate();
-    return dl;
-}
-
-void DestroyDrawList(TimeGUIDrawList &dl)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DrawListDestroy(dl.nativeDrawList);
-    dl.nativeDrawList = nullptr;
-}
-
-void RenderDrawList(const TimeGUIDrawList &dl, const TEVector2 &displaySize)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DrawListRender(dl.nativeDrawList, displaySize);
-}
-
-TimeGUIDrawList GetBackgroundDrawList()
-{
-    TimeGUIDrawList dl;
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        dl.nativeDrawList = api->GetBackgroundDrawList();
-    return dl;
-}
-
-TimeGUIDrawList GetForegroundDrawList()
-{
-    TimeGUIDrawList dl;
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        dl.nativeDrawList = api->GetForegroundDrawList();
-    return dl;
-}
-
-TimeGUIDrawList GetWindowDrawList()
-{
-    TimeGUIDrawList dl;
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        dl.nativeDrawList = api->GetWindowDrawList();
-    return dl;
-}
-
-void TimeGUIDrawList::AddLine(const TEVector2 &p1, const TEVector2 &p2, unsigned int color, float thickness)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DrawListAddLine(nativeDrawList, p1, p2, color, thickness);
-}
-
-void TimeGUIDrawList::AddRectFilled(const TEVector2 &p1, const TEVector2 &p2, unsigned int color, float rounding)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DrawListAddRectFilled(nativeDrawList, p1, p2, color, rounding);
-}
-
-void TimeGUIDrawList::AddText(const TEVector2 &pos, unsigned int color, const TEString &text)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DrawListAddText(nativeDrawList, pos, color, text);
-}
-
-void TimeGUIDrawList::AddText(const TimeGUIFont &font, float fontSize, const TEVector2 &pos, unsigned int color,
-                              const TEString &text)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DrawListAddText(nativeDrawList, font.nativeFont, fontSize, pos, color, text);
-}
-
-void TimeGUIDrawList::AddRect(const TEVector2 &p1, const TEVector2 &p2, unsigned int color, float rounding, int flags,
-                              float thickness)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DrawListAddRect(nativeDrawList, p1, p2, color, rounding, flags, thickness);
-}
-
-void TimeGUIDrawList::AddPolyline(const TEVector2 *points, int num_points, unsigned int color, int flags,
-                                  float thickness)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DrawListAddPolyline(nativeDrawList, points, num_points, color, flags, thickness);
-}
-
-void TimeGUIDrawList::AddConvexPolyFilled(const TEVector2 *points, int num_points, unsigned int color)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DrawListAddConvexPolyFilled(nativeDrawList, points, num_points, color);
-}
-
-void TimeGUIDrawList::AddTriangleFilled(const TEVector2 &p1, const TEVector2 &p2, const TEVector2 &p3,
-                                        unsigned int color)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DrawListAddTriangleFilled(nativeDrawList, p1, p2, p3, color);
-}
-
-void TimeGUIDrawList::AddBezierCubic(const TEVector2 &p1, const TEVector2 &p2, const TEVector2 &p3, const TEVector2 &p4,
-                                     unsigned int color, float thickness, int num_segments)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DrawListAddBezierCubic(nativeDrawList, p1, p2, p3, p4, color, thickness, num_segments);
-}
-
-void TimeGUIDrawList::AddCallback(void (*callback)(TimeGUIDrawList parent_list, const void *cmd), void *callback_data)
-{
-}
-
-void TimeGUIDrawList::AddDrawCmd() {}
-
-void TimeGUIDrawList::PushClipRect(const TEVector2 &clip_rect_min, const TEVector2 &clip_rect_max,
-                                   bool intersect_with_current_clip_rect)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DrawListPushClipRect(nativeDrawList, clip_rect_min, clip_rect_max, intersect_with_current_clip_rect);
-}
-
-void TimeGUIDrawList::PopClipRect()
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DrawListPopClipRect(nativeDrawList);
-}
-
-void TimeGUIDrawList::PushTextureID(TimeGUITextureID texture_id)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DrawListPushTextureID(nativeDrawList, texture_id);
-}
-
-void TimeGUIDrawList::ResetForNewFrame() {}
-
-void TimeGUIDrawList::AddCircle(const TEVector2 &center, float radius, unsigned int color, int num_segments,
-                                float thickness)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DrawListAddCircle(nativeDrawList, center, radius, color, num_segments, thickness);
-}
-
-void TimeGUIDrawList::AddCircleFilled(const TEVector2 &center, float radius, unsigned int color, int num_segments)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DrawListAddCircleFilled(nativeDrawList, center, radius, color, num_segments);
-}
-
-void TimeGUIDrawList::AddQuadFilled(const TEVector2 &p1, const TEVector2 &p2, const TEVector2 &p3, const TEVector2 &p4,
-                                    unsigned int color)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DrawListAddQuadFilled(nativeDrawList, p1, p2, p3, p4, color);
-}
-
-void TimeGUIDrawList::AddImage(TimeGUITextureID user_texture_id, const TEVector2 &p_min, const TEVector2 &p_max,
-                               const TEVector2 &uv_min, const TEVector2 &uv_max, unsigned int col)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DrawListAddImage(nativeDrawList, user_texture_id, p_min, p_max, uv_min, uv_max, col);
-}
-
-void TimeGUIDrawList::SetSamplerNearest(bool nearest)
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        api->DrawListSetSamplerNearest(nativeDrawList, nearest);
-}
-
-void DrawImageNineSlice(TimeGUITextureID userTextureId, const TEVector2 &pos, const TEVector2 &size,
-                        const TEVector4 &margins, const TEVector2 &texSize, const TEVector4 &tintCol,
-                        const TEVector2 &uv0, const TEVector2 &uv1)
-{
-    if (!userTextureId || size.x <= 0.0f || size.y <= 0.0f)
-        return;
-
-    auto drawList = GetWindowDrawList();
-    unsigned int col = ColorConvertFloat4ToU32(tintCol);
-
-    float tw = texSize.x > 0.0f ? texSize.x : 100.0f;
-    float th = texSize.y > 0.0f ? texSize.y : 100.0f;
-
-    if (size.x <= 0.0f || size.y <= 0.0f)
-        return;
-
-    float srcML = margins.x; // Left margin in source texels
-    float srcMT = margins.y; // Top margin in source texels
-    float srcMR = margins.z; // Right margin in source texels
-    float srcMB = margins.w; // Bottom margin in source texels
-
-    float dstML = srcML;
-    float dstMT = srcMT;
-    float dstMR = srcMR;
-    float dstMB = srcMB;
-
-    if (dstML + dstMR > size.x && (dstML + dstMR) > 0.0f)
-    {
-        float scaleX = size.x / (dstML + dstMR);
-        dstML *= scaleX;
-        dstMR *= scaleX;
-    }
-    if (dstMT + dstMB > size.y && (dstMT + dstMB) > 0.0f)
-    {
-        float scaleY = size.y / (dstMT + dstMB);
-        dstMT *= scaleY;
-        dstMB *= scaleY;
-    }
-
-    float x[4] = {pos.x, pos.x + dstML, pos.x + size.x - dstMR, pos.x + size.x};
-    float y[4] = {pos.y, pos.y + dstMT, pos.y + size.y - dstMB, pos.y + size.y};
-
-    float uvW = uv1.x - uv0.x;
-    float uvH = uv1.y - uv0.y;
-    float u[4] = {uv0.x, uv0.x + (srcML / tw) * uvW, uv1.x - (srcMR / tw) * uvW, uv1.x};
-    float v[4] = {uv0.y, uv0.y + (srcMT / th) * uvH, uv1.y - (srcMB / th) * uvH, uv1.y};
-
-    for (int row = 0; row < 3; ++row)
-    {
-        for (int colIdx = 0; colIdx < 3; ++colIdx)
-        {
-            TEVector2 pMin(x[colIdx], y[row]);
-            TEVector2 pMax(x[colIdx + 1], y[row + 1]);
-            TEVector2 uvMin(u[colIdx], v[row]);
-            TEVector2 uvMax(u[colIdx + 1], v[row + 1]);
-
-            if (pMax.x > pMin.x && pMax.y > pMin.y)
-            {
-                drawList.AddImage(userTextureId, pMin, pMax, uvMin, uvMax, col);
-            }
-        }
-    }
-}
-
-int TimeGUIDrawList::GetVertexCount() const
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->DrawListGetVertexCount(nativeDrawList);
-    return 0;
-}
-
-int TimeGUIDrawList::GetCommandCount() const
-{
-    if (auto *api = UIEngine::Get().GetUIAPI())
-        return api->DrawListGetCommandCount(nativeDrawList);
-    return 0;
-}
-
-// =========================================================================
-// Composite UI Controls (Clean Engine Facade Helpers)
-// =========================================================================
-
-TEString CleanLabel(const TEString &label)
-{
-    size_t hashPos = label.Find("##");
-    if (hashPos != TEString::npos)
-        return label.Substr(0, hashPos);
-    return label;
-}
-
-bool DrawVec3Control(const TEString &label, TEVector &values, float resetValue, float columnWidth)
-{
-    bool changed = false;
-    PushID(label);
-
-    Columns(2);
-    SetColumnWidth(0, columnWidth);
-    Text(CleanLabel(label));
-    NextColumn();
-
-    PushMultiItemsWidths(3, CalcItemWidth());
-
-    const TEVector4 axisX(0.88f, 0.24f, 0.24f, 1.0f);
-    const TEVector4 axisY(0.24f, 0.72f, 0.28f, 1.0f);
-    const TEVector4 axisZ(0.22f, 0.48f, 0.92f, 1.0f);
-
-    PushButtonTint(axisX);
-    PushStyleColor(TimeGUICol_Button, TEColor(0.85f, 0.22f, 0.22f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.95f, 0.30f, 0.30f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.75f, 0.16f, 0.16f, 1.0f));
-    if (Button("X", TEVector2(0, 0)))
-    {
-        values.x = resetValue;
-        changed = true;
-    }
-    PopStyleColor(3);
-    PopButtonTint();
-
-    SameLine();
-    if (DragFloat("##X", &values.x, 0.1f, 0.0f, 0.0f, "%.2f"))
-        changed = true;
-    PopItemWidth();
-    SameLine();
-
-    PushButtonTint(axisY);
-    PushStyleColor(TimeGUICol_Button, TEColor(0.24f, 0.68f, 0.26f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.32f, 0.78f, 0.34f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.18f, 0.58f, 0.20f, 1.0f));
-    if (Button("Y", TEVector2(0, 0)))
-    {
-        values.y = resetValue;
-        changed = true;
-    }
-    PopStyleColor(3);
-    PopButtonTint();
-
-    SameLine();
-    if (DragFloat("##Y", &values.y, 0.1f, 0.0f, 0.0f, "%.2f"))
-        changed = true;
-    PopItemWidth();
-    SameLine();
-
-    PushButtonTint(axisZ);
-    PushStyleColor(TimeGUICol_Button, TEColor(0.22f, 0.46f, 0.88f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.32f, 0.56f, 0.96f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.16f, 0.38f, 0.78f, 1.0f));
-    if (Button("Z", TEVector2(0, 0)))
-    {
-        values.z = resetValue;
-        changed = true;
-    }
-    PopStyleColor(3);
-    PopButtonTint();
-
-    SameLine();
-    if (DragFloat("##Z", &values.z, 0.1f, 0.0f, 0.0f, "%.2f"))
-        changed = true;
-    PopItemWidth();
-
-    Columns(1);
-    PopID();
+    const bool changed = ForgeTimeGUIBackend::Combo(label, &currentItem, items, cfg.Width);
+    if (!cfg.Tooltip.IsEmpty() && IsItemHovered())
+        SetTooltip(cfg.Tooltip);
     return changed;
 }
 
-bool DrawVec2Control(const TEString &label, TEVector2 &values, float resetValue, float columnWidth)
+bool TimeGUI::ColorPicker(const TEString &label, TEColor &color, UIDimension width)
 {
-    bool changed = false;
-    PushID(label);
-
-    Columns(2);
-    SetColumnWidth(0, columnWidth);
-    Text(CleanLabel(label));
-    NextColumn();
-
-    PushMultiItemsWidths(2, CalcItemWidth());
-
-    PushButtonTint(TEVector4(0.88f, 0.24f, 0.24f, 1.0f));
-    PushStyleColor(TimeGUICol_Button, TEColor(0.85f, 0.22f, 0.22f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.95f, 0.30f, 0.30f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.75f, 0.16f, 0.16f, 1.0f));
-    if (Button("X", TEVector2(0, 0)))
-    {
-        values.x = resetValue;
-        changed = true;
-    }
-    PopStyleColor(3);
-    PopButtonTint();
-
-    SameLine();
-    if (DragFloat("##X", &values.x, 0.1f, 0.0f, 0.0f, "%.2f"))
-        changed = true;
-    PopItemWidth();
-    SameLine();
-
-    PushButtonTint(TEVector4(0.24f, 0.72f, 0.28f, 1.0f));
-    PushStyleColor(TimeGUICol_Button, TEColor(0.24f, 0.68f, 0.26f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.32f, 0.78f, 0.34f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.18f, 0.58f, 0.20f, 1.0f));
-    if (Button("Y", TEVector2(0, 0)))
-    {
-        values.y = resetValue;
-        changed = true;
-    }
-    PopStyleColor(3);
-    PopButtonTint();
-
-    SameLine();
-    if (DragFloat("##Y", &values.y, 0.1f, 0.0f, 0.0f, "%.2f"))
-        changed = true;
-    PopItemWidth();
-
-    Columns(1);
-    PopID();
-    return changed;
+    return ForgeTimeGUIBackend::ColorPicker(label, color, width);
+}
+bool TimeGUI::ColorEdit4(const TEString &label, TEColor &color)
+{
+    return ForgeTimeGUIBackend::ColorEdit4(label, color);
+}
+bool TimeGUI::ColorButton(const TEString &descId, const TEColor &color, const TEVector2 &size)
+{
+    return ForgeTimeGUIBackend::ColorButton(descId, color, size);
+}
+void TimeGUI::ProgressBar(float fraction, UIDimension width, UIDimension height)
+{
+    ForgeTimeGUIBackend::ProgressBar(fraction, width, height);
 }
 
-bool DrawVec4Control(const TEString &label, TEVector4 &values, float resetValue, float columnWidth)
+// Ergonomic Property Helpers
+bool TimeGUI::PropertyBool(const TEString &label, bool &value) { return ToggleSwitch(label, &value); }
+bool TimeGUI::PropertyInt(const TEString &label, int32_t &value, int32_t minVal, int32_t maxVal)
 {
-    bool changed = false;
-    PushID(label);
-
-    Columns(2);
-    SetColumnWidth(0, columnWidth);
-    Text(CleanLabel(label));
-    NextColumn();
-
-    PushMultiItemsWidths(4, CalcItemWidth());
-
-    PushButtonTint(TEVector4(0.88f, 0.24f, 0.24f, 1.0f));
-    PushStyleColor(TimeGUICol_Button, TEColor(0.85f, 0.22f, 0.22f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.95f, 0.30f, 0.30f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.75f, 0.16f, 0.16f, 1.0f));
-    if (Button("X", TEVector2(0, 0)))
+    return DragInt(label, &value, 1.0f, minVal, maxVal);
+}
+bool TimeGUI::PropertyFloat(const TEString &label, float &value, const SliderConfig &cfg)
+{
+    if (cfg.Max > cfg.Min)
+        return SliderFloat(label, &value, cfg);
+    return DragFloat(label, &value, 0.1f, cfg.Min, cfg.Max);
+}
+bool TimeGUI::PropertyString(const TEString &label, TEString &value, const InputConfig &cfg)
+{
+    return InputText(label, value, cfg);
+}
+bool TimeGUI::PropertyVec2(const TEString &label, TEVector2 &value, float speed)
+{
+    return DragFloat2(label, value, speed);
+}
+bool TimeGUI::PropertyVec3(const TEString &label, TEVector &value, float speed)
+{
+    float v[3] = {value.x, value.y, value.z};
+    if (DragFloat3(label, v, speed))
     {
-        values.x = resetValue;
-        changed = true;
+        value.x = v[0];
+        value.y = v[1];
+        value.z = v[2];
+        return true;
     }
-    PopStyleColor(3);
-    PopButtonTint();
-
-    SameLine();
-    if (DragFloat("##X", &values.x, 0.1f, 0.0f, 0.0f, "%.2f"))
-        changed = true;
-    PopItemWidth();
-    SameLine();
-
-    PushButtonTint(TEVector4(0.24f, 0.72f, 0.28f, 1.0f));
-    PushStyleColor(TimeGUICol_Button, TEColor(0.24f, 0.68f, 0.26f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.32f, 0.78f, 0.34f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.18f, 0.58f, 0.20f, 1.0f));
-    if (Button("Y", TEVector2(0, 0)))
+    return false;
+}
+bool TimeGUI::PropertyVec4(const TEString &label, TEVector4 &value, float speed)
+{
+    float v[4] = {value.x, value.y, value.z, value.w};
+    if (DragFloat4(label, v, speed))
     {
-        values.y = resetValue;
-        changed = true;
+        value.x = v[0];
+        value.y = v[1];
+        value.z = v[2];
+        value.w = v[3];
+        return true;
     }
-    PopStyleColor(3);
-    PopButtonTint();
+    return false;
+}
+bool TimeGUI::PropertyColor(const TEString &label, TEColor &value) { return ColorEdit4(label, value); }
 
-    SameLine();
-    if (DragFloat("##Y", &values.y, 0.1f, 0.0f, 0.0f, "%.2f"))
-        changed = true;
-    PopItemWidth();
-    SameLine();
+// Drag & Drop
+bool TimeGUI::BeginDragDropSource() { return ForgeTimeGUIBackend::BeginDragDropSource(); }
+bool TimeGUI::SetDragDropPayload(const TEString &type, const void *data, size_t size)
+{
+    return ForgeTimeGUIBackend::SetDragDropPayload(type, data, size);
+}
+void TimeGUI::EndDragDropSource() { ForgeTimeGUIBackend::EndDragDropSource(); }
+bool TimeGUI::BeginDragDropTarget() { return ForgeTimeGUIBackend::BeginDragDropTarget(); }
+UIDragDropPayload TimeGUI::AcceptDragDropPayload(const TEString &type)
+{
+    return ForgeTimeGUIBackend::AcceptDragDropPayload(type);
+}
+void TimeGUI::EndDragDropTarget() { ForgeTimeGUIBackend::EndDragDropTarget(); }
+UIDragDropPayload TimeGUI::GetDragDropPayload() { return ForgeTimeGUIBackend::GetDragDropPayload(); }
 
-    PushButtonTint(TEVector4(0.22f, 0.48f, 0.92f, 1.0f));
-    PushStyleColor(TimeGUICol_Button, TEColor(0.22f, 0.46f, 0.88f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.32f, 0.56f, 0.96f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.16f, 0.38f, 0.78f, 1.0f));
-    if (Button("Z", TEVector2(0, 0)))
-    {
-        values.z = resetValue;
-        changed = true;
-    }
-    PopStyleColor(3);
-    PopButtonTint();
-
-    SameLine();
-    if (DragFloat("##Z", &values.z, 0.1f, 0.0f, 0.0f, "%.2f"))
-        changed = true;
-    PopItemWidth();
-    SameLine();
-
-    PushButtonTint(TEVector4(0.58f, 0.42f, 0.88f, 1.0f));
-    PushStyleColor(TimeGUICol_Button, TEColor(0.55f, 0.40f, 0.80f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.65f, 0.50f, 0.90f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.45f, 0.32f, 0.70f, 1.0f));
-    if (Button("W", TEVector2(0, 0)))
-    {
-        values.w = resetValue;
-        changed = true;
-    }
-    PopStyleColor(3);
-    PopButtonTint();
-
-    SameLine();
-    if (DragFloat("##W", &values.w, 0.1f, 0.0f, 0.0f, "%.2f"))
-        changed = true;
-    PopItemWidth();
-
-    Columns(1);
-    PopID();
-    return changed;
+// Item Queries, Animations & DrawList
+bool TimeGUI::IsItemHovered() { return ForgeTimeGUIBackend::IsItemHovered(); }
+bool TimeGUI::IsItemActive() { return ForgeTimeGUIBackend::IsItemActive(); }
+bool TimeGUI::IsItemFocused() { return ForgeTimeGUIBackend::IsItemFocused(); }
+bool TimeGUI::IsItemClicked(int32_t button) { return ForgeTimeGUIBackend::IsItemClicked(button); }
+bool TimeGUI::IsItemDeactivatedAfterEdit() { return ForgeTimeGUIBackend::IsItemDeactivatedAfterEdit(); }
+UIRect TimeGUI::GetItemRect() { return ForgeTimeGUIBackend::GetItemRect(); }
+void TimeGUI::SetKeyboardFocusHere(int32_t offset) { ForgeTimeGUIBackend::SetKeyboardFocusHere(offset); }
+bool TimeGUI::IsItemNavFocused() { return ForgeTimeGUIBackend::IsItemNavFocused(); }
+void TimeGUI::DrawFocusRing(const UIRect &bounds, float cornerRadius)
+{
+    ForgeTimeGUIBackend::DrawFocusRing(bounds, cornerRadius);
 }
 
-bool DrawColorControl(const TEString &label, TEColor &values, float columnWidth)
+float TimeGUI::AnimateFloat(const TEString &id, float target, float speed)
 {
-    bool changed = false;
-    PushID(label);
-
-    Columns(2);
-    SetColumnWidth(0, columnWidth);
-    Text(CleanLabel(label));
-    NextColumn();
-
-    float col[4] = {values.r, values.g, values.b, values.a};
-    if (ColorEdit4("##Color", col))
-    {
-        values = TEColor(col[0], col[1], col[2], col[3]);
-        changed = true;
-    }
-
-    Columns(1);
-    PopID();
-    return changed;
+    return ForgeTimeGUIBackend::AnimateFloat(id, target, speed);
+}
+float TimeGUI::SpringFloat(const TEString &id, float target, float stiffness, float damping)
+{
+    return ForgeTimeGUIBackend::SpringFloat(id, target, stiffness, damping);
+}
+TEColor TimeGUI::AnimateColor(const TEString &id, const TEColor &target, float speed)
+{
+    return ForgeTimeGUIBackend::AnimateColor(id, target, speed);
 }
 
-bool DrawDeleteButton(const TEString &id, float size, float fontScale)
+UIDrawList TimeGUI::GetWindowDrawList() { return ForgeTimeGUIBackend::GetDrawList(); }
+UIDrawList TimeGUI::GetDrawList() { return ForgeTimeGUIBackend::GetDrawList(); }
+
+// Textures
+UITextureID TimeGUI::CreateTexture(uint32_t width, uint32_t height, const void *pixels, bool isRGBA)
 {
-    PushID(id);
-    PushStyleColor(TimeGUICol_Button, TEColor(0.8f, 0.1f, 0.15f, 0.7f));
-    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.9f, 0.2f, 0.2f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.7f, 0.05f, 0.1f, 1.0f));
-
-    bool clicked = Button("-", TEVector2(size, size));
-
-    PopStyleColor(3);
-    PopID();
-    return clicked;
+    return ForgeTimeGUIBackend::CreateTexture(width, height, pixels, isRGBA);
 }
-
-bool DrawPlusButton(const TEString &id, float size, float fontScale)
+void TimeGUI::UpdateTexture(UITextureID texture, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
+                            const void *pixels)
 {
-    PushID(id);
-    PushStyleColor(TimeGUICol_Button, TEColor(0.2f, 0.7f, 0.2f, 0.7f));
-    PushStyleColor(TimeGUICol_ButtonHovered, TEColor(0.3f, 0.8f, 0.3f, 1.0f));
-    PushStyleColor(TimeGUICol_ButtonActive, TEColor(0.15f, 0.6f, 0.15f, 1.0f));
-
-    bool clicked = Button("+", TEVector2(size, size));
-
-    PopStyleColor(3);
-    PopID();
-    return clicked;
+    ForgeTimeGUIBackend::UpdateTexture(texture, x, y, width, height, pixels);
 }
-
-} // namespace TimeGUI
-
-// ── Register TimeGUI Scripting Built-ins via T_REGISTER_FUNCTION ────────────
+void TimeGUI::DestroyTexture(UITextureID texture) { ForgeTimeGUIBackend::DestroyTexture(texture); }

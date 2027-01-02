@@ -4,31 +4,37 @@
 #include "EntityManager.hpp"
 #include "TagComponent.hpp"
 
-// STDistanceCondition
-bool STDistanceCondition::Evaluate(Entity agent) const
+#if defined(TE_HAS_PLUGIN_GAMEPLAYTAGPLUGIN) || defined(TE_PLUGIN_GAMEPLAYTAGPLUGIN)
+#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTag.hpp"
+#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagComponent.hpp"
+#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagContainer.hpp"
+#include "../../../../../../Plugins/Experimental/GameplayTagPlugin/src/GameplayTagManager.hpp"
+#endif
+
+// =============================================================================
+// 1. STDistanceCondition
+// =============================================================================
+static bool STDistance_Evaluate(const STDistanceCondition &p, Entity agent)
 {
     if (!agent.IsValid())
         return false;
 
     Entity target;
-    if (TargetEntityID != 0)
+    if (p.TargetEntityID != 0)
     {
-        target = Entity(TargetEntityID, agent.GetEntityManager());
+        target = Entity(p.TargetEntityID, agent.GetEntityManager());
     }
-    else if (!TargetEntityName.IsEmpty())
+    else if (!p.TargetEntityName.IsEmpty())
     {
-        auto em = agent.GetEntityManager();
-        if (em)
+        if (auto *em = agent.GetEntityManager())
         {
-            auto tags = em->GetAllComponents<TagComponent>();
-            for (auto *tagComp : tags)
-            {
-                if (tagComp && tagComp->Tag == TargetEntityName)
+            ComponentQuery<TagComponent> tagQuery(*em);
+            tagQuery.ForEach(
+                [&](EntityID id, TagComponent &tagComp)
                 {
-                    target = Entity(tagComp->GetOwner(), em);
-                    break;
-                }
-            }
+                    if (!target.IsValid() && tagComp.Tag == p.TargetEntityName)
+                        target = Entity(id, em);
+                });
         }
     }
 
@@ -37,73 +43,84 @@ bool STDistanceCondition::Evaluate(Entity agent) const
 
     const auto &aT = agent.GetTransform();
     const auto &tT = target.GetTransform();
-
     float dx = tT.Position.x - aT.Position.x;
     float dy = tT.Position.y - aT.Position.y;
     float dist = Sqrt(dx * dx + dy * dy);
-
-    return (dist >= MinDistance && dist <= MaxDistance);
+    return (dist >= p.MinDistance && dist <= p.MaxDistance);
 }
 
-// STHealthCondition
-bool STHealthCondition::Evaluate(Entity agent) const
-{
-    // Evaluates true as default healthy condition unless custom health component exists
-    return true;
-}
+TE_REGISTER_STATETREE_CONDITION(STDistanceCondition,
+                                MakeStateTreeConditionDesc<STDistanceCondition>("STDistanceCondition", "Distance Check",
+                                                                                "Spatial", "STDistanceCondition",
+                                                                                &STDistance_Evaluate))
 
-// STHasTagCondition
-bool STHasTagCondition::Evaluate(Entity agent) const
+// =============================================================================
+// 2. STHealthCondition
+// =============================================================================
+static bool STHealth_Evaluate(const STHealthCondition &, Entity) { return true; }
+
+TE_REGISTER_STATETREE_CONDITION(STHealthCondition,
+                                MakeStateTreeConditionDesc<STHealthCondition>("STHealthCondition", "Health Range",
+                                                                              "Gameplay", "STHealthCondition",
+                                                                              &STHealth_Evaluate))
+
+// =============================================================================
+// 3. STHasTagCondition
+// =============================================================================
+static bool STHasTag_Evaluate(const STHasTagCondition &p, Entity agent)
 {
+    (void)p;
+    (void)agent;
 #if defined(TE_HAS_PLUGIN_GAMEPLAYTAGPLUGIN) || defined(TE_PLUGIN_GAMEPLAYTAGPLUGIN)
     if (!agent.IsValid())
         return false;
-
-    Entity target = agent;
-    auto tagComp = target.GetComponent<GameplayTagComponent>();
-    if (tagComp)
-    {
-        return tagComp->has_tag(TagPath.c_str());
-    }
+    if (auto *tagComp = agent.GetComponent<GameplayTagComponent>())
+        return tagComp->has_tag(p.TagPath.c_str());
 #endif
     return false;
 }
 
-// STHasLineOfSightCondition
-bool STHasLineOfSightCondition::Evaluate(Entity agent) const
+TE_REGISTER_STATETREE_CONDITION(STHasTagCondition,
+                                MakeStateTreeConditionDesc<STHasTagCondition>("STHasTagCondition", "Has Gameplay Tag",
+                                                                              "Tags", "STHasTagCondition",
+                                                                              &STHasTag_Evaluate))
+
+// =============================================================================
+// 4. STHasLineOfSightCondition
+// =============================================================================
+static bool STHasLineOfSight_Evaluate(const STHasLineOfSightCondition &, Entity agent) { return agent.IsValid(); }
+
+TE_REGISTER_STATETREE_CONDITION(STHasLineOfSightCondition,
+                                MakeStateTreeConditionDesc<STHasLineOfSightCondition>("STHasLineOfSightCondition",
+                                                                                      "Has Line of Sight", "Perception",
+                                                                                      "STHasLineOfSightCondition",
+                                                                                      &STHasLineOfSight_Evaluate))
+
+// =============================================================================
+// 5. STTimerCondition
+// =============================================================================
+static bool STTimer_Evaluate(const STTimerCondition &, Entity) { return true; }
+
+TE_REGISTER_STATETREE_CONDITION(STTimerCondition,
+                                MakeStateTreeConditionDesc<STTimerCondition>("STTimerCondition", "Timer Elapsed",
+                                                                             "Timing", "STTimerCondition",
+                                                                             &STTimer_Evaluate))
+
+// =============================================================================
+// 6. STTScriptCondition
+// =============================================================================
+static bool STTScript_Evaluate(const STTScriptCondition &, Entity) { return true; }
+
+TE_REGISTER_STATETREE_CONDITION(STTScriptCondition, MakeStateTreeConditionDesc<STTScriptCondition>(
+                                                        "STTScriptCondition", "TScript Predicate", "Scripting",
+                                                        "STTScriptCondition", &STTScript_Evaluate))
+
+// =============================================================================
+// Zero-Hardcode Table-Driven Wrappers
+// =============================================================================
+TEArray<TEString> GetRegisteredStateConditionTypes() { return StateTreeNodeRegistry::GetRegisteredConditionTypes(); }
+
+StateTreeConditionInstance CreateStateConditionByType(const TEString &typeName)
 {
-    if (!agent.IsValid())
-        return false;
-
-    // Line of sight raycast check (default true if in range)
-    return true;
-}
-
-// STTimerCondition
-bool STTimerCondition::Evaluate(Entity agent) const { return true; }
-
-// STTScriptCondition
-bool STTScriptCondition::Evaluate(Entity agent) const { return true; }
-
-TEArray<TEString> GetRegisteredStateConditionTypes()
-{
-    return {"STDistanceCondition",       "STHealthCondition", "STHasTagCondition",
-            "STHasLineOfSightCondition", "STTimerCondition",  "STTScriptCondition"};
-}
-
-TERef<IStateCondition> CreateStateConditionByType(const TEString &typeName)
-{
-    if (typeName == "STDistanceCondition")
-        return CreateRef<STDistanceCondition>();
-    if (typeName == "STHealthCondition")
-        return CreateRef<STHealthCondition>();
-    if (typeName == "STHasTagCondition")
-        return CreateRef<STHasTagCondition>();
-    if (typeName == "STHasLineOfSightCondition")
-        return CreateRef<STHasLineOfSightCondition>();
-    if (typeName == "STTimerCondition")
-        return CreateRef<STTimerCondition>();
-    if (typeName == "STTScriptCondition")
-        return CreateRef<STTScriptCondition>();
-    return nullptr;
+    return StateTreeNodeRegistry::CreateConditionInstance(typeName);
 }

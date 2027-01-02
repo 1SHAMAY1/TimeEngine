@@ -2,24 +2,27 @@
 
 #include "PreRequisites.h"
 #include "ComponentRegistry.hpp"
-#include "TComponent.hpp"
 #include "SkeletalMesh2DComponent.hpp"
 #include "MathUtils.hpp"
 
-class BoneSocket2DComponent : public TComponent
+class BoneSocket2DComponent
 {
 public:
     GENERATED_BODY(BoneSocket2DComponent)
 
-    TE_PROPERTY(TEString, TargetBoneName, "Target Bone", "hand_r")
-    TE_PROPERTY(TEVector, LocalOffset, "Local Offset", TEVector(0.0f, 0.0f, 0.0f))
-    TE_PROPERTY(float, RotationOffset, "Rotation Offset", 0.0f)
-    TE_PROPERTY(bool, InheritScale, "Inherit Scale", true)
+    TE_PROPERTY(DisplayName = "Target Bone")
+    TEString TargetBoneName = "hand_r";
+    TE_PROPERTY(DisplayName = "Local Offset")
+    TEVector LocalOffset = TEVector(0.0f, 0.0f, 0.0f);
+    TE_PROPERTY(DisplayName = "Rotation Offset")
+    float RotationOffset = 0.0f;
+    TE_PROPERTY(DisplayName = "Inherit Scale")
+    bool InheritScale = true;
 
     BoneSocket2DComponent() = default;
-    virtual ~BoneSocket2DComponent() = default;
+    ~BoneSocket2DComponent() = default;
 
-    void OnUpdate(float dt);
+    void OnUpdate(float dt, EntityManager *em = nullptr, EntityID ownerID = NullEntity);
 
     void SetTargetSkeletalComponent(SkeletalMesh2DComponent *skeletalComp) { m_TargetSkeletalComp = skeletalComp; }
     SkeletalMesh2DComponent *GetTargetSkeletalComponent() const { return m_TargetSkeletalComp; }

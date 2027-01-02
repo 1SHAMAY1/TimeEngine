@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PreRequisites.h"
+#include "Reflection/TEReflection.hpp"
 
 class GameplayTag
 {
@@ -159,3 +160,5 @@ template <> struct TEHash<GameplayTag>
 {
     size_t operator()(const GameplayTag &tag) const noexcept { return tag.ToString().GetHash(); }
 };
+
+TE_NATIVE_TYPE(GameplayTag)

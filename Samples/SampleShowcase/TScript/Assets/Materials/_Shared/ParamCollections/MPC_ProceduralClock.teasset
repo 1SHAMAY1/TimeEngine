@@ -1,0 +1,4 @@
+MaterialParamCollection: MPC_ProceduralClock
+Property: GlobalTimeScale|Float|1.000
+Property: BeatPulse|Float|0.000
+Property: NoiseSeed|Float|42.000

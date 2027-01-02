@@ -7,9 +7,11 @@ cd /d "%~dp0\..\..\.."
 set "ROOT_DIR=%CD%"
 
 :: Check for Solution
-if not exist "TimeEngine.sln" (
-    echo [ERROR] Solution file not found. Please run Clang\GenerateProjectFiles.bat first.
-    pause
+set "SLN_PATH=%ROOT_DIR%\Artifacts\Intermediate\ProjectFiles\vs2022\TimeEngine.sln"
+if not exist "%SLN_PATH%" if exist "%ROOT_DIR%\TimeEngine.sln" set "SLN_PATH=%ROOT_DIR%\TimeEngine.sln"
+if not exist "%SLN_PATH%" (
+    echo [ERROR] Solution file not found. Please run Scripts\Windows\Clang\Build.bat first.
+    if not defined CI pause
     exit /b 1
 )
 
@@ -19,9 +21,10 @@ if exist "ThirdParty\Premake\Windows\premake5.exe" (
     "ThirdParty\Premake\Windows\premake5.exe" --file="Premake5.lua" check-rules
     if %errorlevel% neq 0 (
         echo [ERROR] Rule check failed! Build aborted.
-        pause
+        if not defined CI pause
         exit /b 1
     )
+    set "TE_RULES_CHECKED=1"
 )
 
 :: Find MSBuild path using vswhere dynamically via environment, registry & mounted drives
@@ -79,12 +82,15 @@ echo [INFO] Setting up Build Environment...
 call "%VS_INSTALL_DIR%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 -no_logo
 
 :: Build Solution
-echo [=== Building TimeEngine.sln (Clang Dist|x64)... ===]
+set /a BUILD_JOBS=%NUMBER_OF_PROCESSORS% / 2
+if %BUILD_JOBS% lss 1 set BUILD_JOBS=1
+if %BUILD_JOBS% gtr 4 set BUILD_JOBS=4
+echo [=== Building TimeEngine.sln (Clang Dist|x64, max %BUILD_JOBS% parallel jobs)... ===]
 echo [Note: This may take a few minutes...]
-msbuild TimeEngine.sln /p:Configuration=Dist /p:Platform=x64 /p:PlatformToolset=ClangCL /t:Rebuild /m
+msbuild "%SLN_PATH%" /p:Configuration=Dist /p:Platform=x64 /p:PlatformToolset=ClangCL /p:UseMultiToolTask=true /p:CL_MPCount=%BUILD_JOBS% /t:Rebuild /m:%BUILD_JOBS%
 if %errorlevel% neq 0 (
     echo [ERROR] Build Failed!
-    pause
+    if not defined CI pause
     exit /b 1
 )
 
@@ -99,7 +105,9 @@ if exist "%DIST_DIR%" rd /s /q "%DIST_DIR%"
 mkdir "%DIST_DIR%"
 
 :: Copy Exe and DLLs
-set "BUILD_OUTPUT=%ROOT_DIR%\Artifacts\Artifacts\Bin\Dist-windows-x86_64\TimeEditor"
+set "BUILD_OUTPUT=%ROOT_DIR%\Artifacts\Bin\Dist-windows-x86_64-clangcl\TimeEditor"
+if not exist "%BUILD_OUTPUT%\TimeEditor.exe" set "BUILD_OUTPUT=%ROOT_DIR%\Artifacts\Bin\Dist-windows-x86_64-vs2022\TimeEditor"
+if not exist "%BUILD_OUTPUT%\TimeEditor.exe" set "BUILD_OUTPUT=%ROOT_DIR%\Artifacts\Bin\Dist-windows-x86_64\TimeEditor"
 
 if not exist "%BUILD_OUTPUT%\TimeEditor.exe" (
     echo [ERROR] Build output not found at %BUILD_OUTPUT%\TimeEditor.exe

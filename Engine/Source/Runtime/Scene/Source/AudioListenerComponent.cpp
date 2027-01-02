@@ -5,21 +5,21 @@
 
 AudioListenerComponent::~AudioListenerComponent() {}
 
-void AudioListenerComponent::OnInitialize() { TComponent::OnInitialize(); }
+void AudioListenerComponent::OnInitialize() {}
 
-void AudioListenerComponent::OnAttach() { TComponent::OnAttach(); }
+void AudioListenerComponent::OnAttach() {}
 
-void AudioListenerComponent::OnDetach() { TComponent::OnDetach(); }
+void AudioListenerComponent::OnDetach() {}
 
-void AudioListenerComponent::Tick(float deltaTime)
+void AudioListenerComponent::Tick(float deltaTime, EntityManager *em, EntityID ownerID)
 {
+    (void)deltaTime;
     if (!Active)
         return;
 
-    if (Manager && Owner)
+    if (em && em->IsValid(ownerID))
     {
-        Entity e = GetOwnerEntity();
-        if (auto *transform = Manager->GetComponent<TransformComponent>(e))
+        if (auto *transform = em->GetComponent<TransformComponent>(ownerID))
         {
             TEVector2 pos = {transform->Transform.Position.x, transform->Transform.Position.y};
             AudioEngine::SetListenerPosition(pos);

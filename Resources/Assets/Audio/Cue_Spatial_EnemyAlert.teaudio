@@ -1,9 +1,0 @@
----BeginTScript---
-sound_cue "Cue_Spatial_EnemyAlert" {
-    clip = "Resources/Audio/SFX/SFX_EnemyAlert.wav"
-    volume = 0.90
-    pitch = 1.00
-    loop = false
-    spatial = true
-}
----EndTScript---

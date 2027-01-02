@@ -8,7 +8,7 @@ class TFunctionLibrary
 {
 public:
     // Base for stateless utility classes
-    inline static const TEString StaticClassName = "TFunctionLibrary";
+    inline static const TEStringView StaticClassName = "TFunctionLibrary";
 };
 
 #endif // TE_TFUNCTIONLIBRARY_HPP

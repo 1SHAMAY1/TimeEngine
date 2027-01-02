@@ -1,56 +1,43 @@
 #pragma once
 
-#include "Asset.hpp"
+#include "PreRequisites.h"
 #include "Audio/AudioEngine.hpp"
 #include "EngineTypes/TEString.hpp"
 
-TE_CLASS()
-class TE_API TEAudioClipAsset : public Asset
+// Pure-data AudioClip asset component stored directly in AssetWorld ECS chunks.
+// Heavy PCM audio buffers stay in AudioEngine's handle-backed pool.
+TE_STRUCT()
+struct TE_API TEAudioClipAsset
 {
-public:
     GENERATED_BODY(TEAudioClipAsset)
 
-    TEAudioClipAsset();
-    TEAudioClipAsset(const TEString &filePath);
-    virtual ~TEAudioClipAsset();
+    TE_PROPERTY(DisplayName = "Name")
+    TEString Name = "NewAudioClip";
+    TE_PROPERTY(DisplayName = "Source File Path")
+    TEString SourceFilePath = "";
+    TE_PROPERTY(DisplayName = "Audio Bus")
+    TEString BusName = "";
+    TE_PROPERTY(DisplayName = "Duration")
+    float32 Duration = 0.0f;
+    TE_PROPERTY(DisplayName = "Sample Rate")
+    uint32 SampleRate = 44100;
+    TE_PROPERTY(DisplayName = "Channels")
+    uint32 Channels = 2;
+    TE_PROPERTY(DisplayName = "Volume", ClampMin = "0.0", ClampMax = "2.0")
+    float32 Volume = 1.0f;
+    TE_PROPERTY(DisplayName = "Pitch", ClampMin = "0.2", ClampMax = "3.0")
+    float32 Pitch = 1.0f;
+    TE_PROPERTY(DisplayName = "Loop")
+    bool Loop = false;
+    TE_PROPERTY(DisplayName = "Spatial")
+    bool Spatial = false;
+    TE_PROPERTY(DisplayName = "Stream")
+    bool Stream = false;
+    TE_PROPERTY(DisplayName = "Normalize")
+    bool Normalize = false;
 
-    virtual AssetHandle GetHandle() const override { return m_Handle; }
-    virtual const TEString &GetType() const override { return m_AssetTypeName; }
-    virtual const TEString &GetName() const override { return m_Name; }
-    virtual const TEString &GetHoverDescription() const override { return m_Description; }
+    AudioClipHandle ClipHandle = InvalidAudioClip;
 
-    virtual TEString GetDefaultIconPath() const override { return "Resources/Editor/Icons/Assets/Core/AudioIcon.png"; }
-
-    virtual TERef<Asset> Clone() const override;
-    virtual bool LoadFromFile(const TEString &path) override;
-    virtual bool SaveToFile(const TEString &path);
-    virtual void OnContentBrowserCreate(const TEString &path) override;
-
-    virtual TEArray<TEString> GetSupportedImportExtensions() const override
-    {
-        return {".wav", ".mp3", ".ogg", ".flac"};
-    }
-    virtual bool ImportFromSource(const TEString &sourceFilePath, const struct AssetImportConfig &config,
-                                  const TEString &destinationAssetPath) override;
-
-    AudioClipHandle GetAudioClipHandle() const { return m_ClipHandle; }
-    const TEString &GetSourceFilePath() const { return m_SourceFilePath; }
-    float GetDuration() const { return m_Duration; }
-    uint32_t GetSampleRate() const { return m_SampleRate; }
-    uint32_t GetChannels() const { return m_Channels; }
-
-    void SetName(const TEString &name) { m_Name = name; }
-    void SetHandle(AssetHandle handle) { m_Handle = handle; }
-
-private:
-    AssetHandle m_Handle = 0;
-    AudioClipHandle m_ClipHandle = InvalidAudioClip;
-    TEString m_Name = "NewAudioClip";
-    TEString m_AssetTypeName = "AudioClip";
-    TEString m_Description = "TimeEngine sound asset (.wav, .ogg, .mp3, .flac, .teaudio)";
-    TEString m_SourceFilePath;
-
-    float m_Duration = 0.0f;
-    uint32_t m_SampleRate = 44100;
-    uint32_t m_Channels = 2;
+    static bool LoadFromFile(TEAudioClipAsset &outAsset, const TEString &path);
+    static bool SaveToFile(const TEAudioClipAsset &asset, const TEString &path);
 };

@@ -108,7 +108,7 @@ void MacWindow::Init(const WindowProps &props)
 
     glfwSetWindowUserPointer(m_Window, &m_Data);
     Input::Init(m_Window);
-    SetVSync(true);
+    SetVSyncMode(EVSyncMode::Off);
 
     // === EVENT CALLBACKS ===
     glfwSetWindowSizeCallback(m_Window,
@@ -255,14 +255,29 @@ void MacWindow::OnUpdate()
     glfwPollEvents();
 }
 
-void MacWindow::SetVSync(bool enabled)
+void MacWindow::SetVSyncMode(EVSyncMode mode)
 {
     if (m_Window)
-        glfwSwapInterval(enabled ? 1 : 0);
-    m_Data.VSync = enabled;
+    {
+        int interval = 0;
+        switch (mode)
+        {
+        case EVSyncMode::Off:
+            interval = 0;
+            break;
+        case EVSyncMode::On:
+            interval = 1;
+            break;
+        case EVSyncMode::Half:
+            interval = 2;
+            break;
+        }
+        glfwSwapInterval(interval);
+    }
+    m_Data.VSyncMode = mode;
 }
 
-bool MacWindow::IsVSync() const { return m_Data.VSync; }
+EVSyncMode MacWindow::GetVSyncMode() const { return m_Data.VSyncMode; }
 
 void MacWindow::ShowWindow()
 {

@@ -1,6 +1,10 @@
 #pragma once
 
-#include "UIWidget.hpp"
+#include "PreRequisites.h"
+#include "EngineTypes/TEString.hpp"
+#include "EngineTypes/TEFunction.hpp"
+#include "EngineTypes/TEOption.hpp"
+#include "MathUtils.hpp"
 
 enum class ETextBoxMode
 {
@@ -9,13 +13,24 @@ enum class ETextBoxMode
     Password
 };
 
-class TE_API UITextBox : public UIWidget
+class TE_API UITextBox
 {
 public:
     UITextBox(const TEString &placeholder = "", const TEString &id = "##UITextBox");
-    virtual ~UITextBox();
+    ~UITextBox();
 
-    void DrawSelf() override;
+    void Draw()
+    {
+        if (m_Visible)
+            DrawSelf();
+    }
+    void DrawSelf();
+
+    const TEString &GetID() const { return m_ID; }
+    void SetSize(const TEVector2 &size) { m_Size = size; }
+    const TEVector2 &GetSize() const { return m_Size; }
+    void SetVisible(bool visible) { m_Visible = visible; }
+    bool IsVisible() const { return m_Visible; }
 
     // Value Management
     const TEString &GetText() const { return m_Text; }
@@ -69,6 +84,9 @@ private:
     void SetupShortcutListener();
     void RemoveShortcutListener();
 
+    TEString m_ID;
+    TEVector2 m_Size = {0.0f, 0.0f};
+    bool m_Visible = true;
     TEString m_Text;
     TEString m_Placeholder;
     ETextBoxMode m_Mode = ETextBoxMode::SingleLine;

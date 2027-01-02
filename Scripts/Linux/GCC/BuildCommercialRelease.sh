@@ -8,14 +8,33 @@ echo "[≡ Building TimeEngine Commercial Release (GCC Dist)]"
 
 cd "$ROOT_DIR"
 
-if [ ! -f "Makefile" ]; then
-    echo "[!] Makefile not found. Please run GCC/GenerateProjectFiles.sh first."
+MAKEFILE_DIR="$ROOT_DIR/Artifacts/Intermediate/ProjectFiles/gmake2"
+if [ ! -f "$MAKEFILE_DIR/Makefile" ] && [ -f "$ROOT_DIR/Makefile" ]; then
+    MAKEFILE_DIR="$ROOT_DIR"
+fi
+if [ ! -f "$MAKEFILE_DIR/Makefile" ]; then
+    echo "[!] Makefile not found. Please run Scripts/Linux/GCC/Build.sh first."
     read -p "Press Enter to exit..."
     exit 1
 fi
 
+if [ -x "$ROOT_DIR/ThirdParty/Premake/Linux/premake5" ]; then
+    echo "[≡ Running architecture and code safety rule check...]"
+    "$ROOT_DIR/ThirdParty/Premake/Linux/premake5" --file="$ROOT_DIR/Premake5.lua" check-rules
+    if [ $? -ne 0 ]; then
+        echo "[✖ Rule check failed! Build aborted.]"
+        read -p "Press Enter to exit..."
+        exit 1
+    fi
+    export TE_RULES_CHECKED=1
+fi
+
 echo "[≡ Building project with GCC (Dist)...]"
-make config=dist -j$(nproc 2>/dev/null || echo 4) CC=gcc CXX=g++
+BUILD_JOBS=$(( $(nproc 2>/dev/null || echo 4) / 2 ))
+[ "$BUILD_JOBS" -lt 1 ] && BUILD_JOBS=1
+[ "$BUILD_JOBS" -gt 4 ] && BUILD_JOBS=4
+echo "[INFO] Using ${BUILD_JOBS} parallel build job(s) (thermal-safe cap)."
+make -C "$MAKEFILE_DIR" config=dist -j"$BUILD_JOBS" CC=gcc CXX=g++
 if [ $? -ne 0 ]; then
     echo "[✖ Build Failed!]"
     read -p "Press Enter to exit..."
@@ -32,7 +51,7 @@ rm -rf "$DIST_DIR"
 mkdir -p "$DIST_DIR"
 
 # Find build output
-BUILD_OUTPUT="$ROOT_DIR/Artifacts/Artifacts/Bin/Dist-linux-x86_64/TimeEditor"
+BUILD_OUTPUT="$ROOT_DIR/Artifacts/Bin/Dist-linux-x86_64-gmake2/TimeEditor"
 if [ ! -d "$BUILD_OUTPUT" ]; then
     BUILD_OUTPUT=$(find "$ROOT_DIR/Artifacts/Bin" -type d -path "*/Dist-*/TimeEditor" | head -n 1)
 fi

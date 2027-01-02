@@ -1,37 +1,50 @@
 #pragma once
 #include "TriangleColliderComponent.hpp"
 #include "ComponentRegistry.hpp"
-#include "ProceduralSpriteComponent.hpp"
+#include "TEColor.hpp"
 #include "Material.hpp"
 #include "Renderer2D.hpp"
 #include "MathUtils.hpp"
 
-TE_CLASS(Component, DisplayName = "Triangle Component")
-class TriangleComponent : public ProceduralSpriteComponent
+TE_CLASS(Component, DisplayName = "Triangle Component", Category = "Shapes", IconKey = "SpriteTools/TriangleIcon")
+class TriangleComponent
 {
 public:
     GENERATED_BODY(TriangleComponent)
 
-    TE_PROPERTY(TEVector2, Point1, "Point 1", TEVector2(-0.5f, -0.5f))
-    TE_PROPERTY(TEVector2, Point2, "Point 2", TEVector2(0.5f, -0.5f))
-    TE_PROPERTY(TEVector2, Point3, "Point 3", TEVector2(0.0f, 0.5f))
-    TE_PROPERTY(TEColor, BaseColor, "Base Color", TEColor::White())
-    TE_PROPERTY(bool, bIsVisible, "Visible", true)
+    TE_PROPERTY(DisplayName = "Point 1")
+    TEVector2 Point1 = TEVector2(-0.5f, -0.5f);
+    TE_PROPERTY(DisplayName = "Point 2")
+    TEVector2 Point2 = TEVector2(0.5f, -0.5f);
+    TE_PROPERTY(DisplayName = "Point 3")
+    TEVector2 Point3 = TEVector2(0.0f, 0.5f);
+    TE_PROPERTY(DisplayName = "Base Color")
+    TEColor BaseColor = TEColor::White();
+    TE_PROPERTY(DisplayName = "Visible")
+    bool bIsVisible = true;
+    TE_PROPERTY(DisplayName = "Outline Only")
+    bool bOutlineOnly = false;
+    TE_PROPERTY(DisplayName = "Outline Thickness")
+    float OutlineThickness = 0.04f;
 
-    virtual void OnInitialize() override
+    void OnInitialize(EntityManager *em, EntityID ownerID)
     {
-        ProceduralSpriteComponent::OnInitialize();
-        auto *collider = GetOwnerEntity().AddComponent<TriangleColliderComponent>();
-        collider->Vertices0 = Point1;
-        collider->Vertices1 = Point2;
-        collider->Vertices2 = Point3;
+        if (!em)
+            return;
+        auto *collider = em->AddComponent<TriangleColliderComponent>(ownerID);
+        if (collider)
+        {
+            collider->Vertices0 = Point1;
+            collider->Vertices1 = Point2;
+            collider->Vertices2 = Point3;
+        }
     }
 
-    virtual void OnPropertyChanged(const TEString &propertyName) override
+    void OnPropertyChanged(EntityManager *em, EntityID ownerID, const TEString &propertyName)
     {
-        if (propertyName == "Point1" || propertyName == "Point2" || propertyName == "Point3")
+        if (em && (propertyName == "Point1" || propertyName == "Point2" || propertyName == "Point3"))
         {
-            if (auto *collider = GetOwnerEntity().GetComponent<TriangleColliderComponent>())
+            if (auto *collider = em->GetComponent<TriangleColliderComponent>(ownerID))
             {
                 collider->Vertices0 = Point1;
                 collider->Vertices1 = Point2;
@@ -40,9 +53,7 @@ public:
         }
     }
 
-    virtual TEString GetClassName() const override { return StaticClassName; }
-
-    TEArray<TEVector2> GetWorldVertices(const TEMatrix4 &worldModel) const override
+    TEArray<TEVector2> GetWorldVertices(const TEMatrix4 &worldModel) const
     {
         TEArray<TEVector2> v;
         TEVector4 w1 = worldModel * TEVector4(Point1.x, Point1.y, 0, 1);
@@ -54,9 +65,9 @@ public:
         return v;
     }
 
-    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel,
-                  const TERef<class Material> &material) const override
+    void OnRender(class Renderer2D *renderer, const TEMatrix4 &worldModel, const TERef<class Material> &material) const
     {
+        (void)material;
         if (!bIsVisible || !renderer)
             return;
 
@@ -67,8 +78,3 @@ public:
         renderer->DrawTriangle(TEVector2(w1.x, w1.y), TEVector2(w2.x, w2.y), TEVector2(w3.x, w3.y), BaseColor);
     }
 };
-
-#ifdef TE_EDITOR
-TE_REGISTER_PRESET(Triangle, "Triangle", "Shapes",
-                   ([](EntityID id, EntityManager *em) { em->AddComponent<TriangleComponent>(id); }))
-#endif

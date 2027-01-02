@@ -21,6 +21,9 @@ public:
     static TERef<DirectX11Shader> CreateDirectX11AmbientGradientShader();
     static TERef<DirectX11Shader> CreateDirectX11LightBlendShader();
     static TERef<DirectX11Shader> CreateDirectX11Batch2DShader();
+    static TERef<DirectX11Shader> CreateDirectX11Instanced2DShader();
+    static TERef<DirectX11Shader> CreateDirectX11InstancedCircle2DShader();
+    static TERef<DirectX11Shader> CreateDirectX11Material2DUberShader();
 
     // ===== HLSL Shader Sources =====
     static TEString GetHLSLBasicVertexShader();
@@ -41,6 +44,11 @@ public:
 
     static TEString GetHLSLBatch2DVertexShader();
     static TEString GetHLSLBatch2DPixelShader();
+    static TEString GetHLSLInstanced2DVertexShader();
+    static TEString GetHLSLInstanced2DPixelShader();
+    static TEString GetHLSLInstancedCircle2DVertexShader();
+    static TEString GetHLSLInstancedCircle2DPixelShader();
+    static TEString GetHLSLMaterial2DUberPixelShader();
 };
 
 #endif // TE_SUPPORT_DIRECTX11 && TE_PLATFORM_WINDOWS

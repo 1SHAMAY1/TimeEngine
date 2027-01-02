@@ -7,6 +7,7 @@ class TE_API NavigationMesh2D : public INavMesh
 {
 public:
     static NavigationMesh2D &Get();
+    static void SetActiveInstance(NavigationMesh2D *instance);
 
     NavigationMesh2D();
     virtual ~NavigationMesh2D() override = default;

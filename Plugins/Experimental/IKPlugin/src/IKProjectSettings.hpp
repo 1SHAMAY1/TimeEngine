@@ -1,14 +1,26 @@
 #pragma once
 #include "PreRequisites.h"
-#include "ProjectSettingsRegistry.hpp"
+#include "Reflection/TEReflection.hpp"
 
-class IKProjectSettings : public TEProjectSettings
+TE_STRUCT()
+struct IKPluginSettingsConfig
 {
-public:
-    IKProjectSettings() = default;
-    virtual ~IKProjectSettings() override = default;
+    GENERATED_BODY(IKPluginSettingsConfig)
 
-    virtual TEString GetCategory() const override { return "Animation"; }
-    virtual TEString GetDisplayName() const override { return "Inverse Kinematics"; }
-    virtual void OnDrawSettingsUI(TERef<EditorLayer> editor) override;
+    TE_PROPERTY(DisplayName = "Max Solver Iterations", Category = "IK Solver Parameters")
+    int32 MaxSolverIterations = 15;
+
+    TE_PROPERTY(DisplayName = "Convergence Tolerance", Category = "IK Solver Parameters")
+    float32 ConvergenceTolerance = 0.001f;
+
+    TE_PROPERTY(DisplayName = "Enforce Joint Angle Limits", Category = "IK Solver Parameters")
+    bool EnforceAngleConstraints = true;
+
+    TE_PROPERTY(DisplayName = "Foot Placement Ray Distance", Category = "Foot Grounder & Debugging")
+    float32 FootRaycastDistance = 1.5f;
+
+    TE_PROPERTY(DisplayName = "Draw Runtime Debug Skeleton", Category = "Foot Grounder & Debugging")
+    bool DrawDebugBones = false;
+
+    static IKPluginSettingsConfig &Get();
 };

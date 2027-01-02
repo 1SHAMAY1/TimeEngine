@@ -112,6 +112,7 @@ inline int RunEngine(int argc, char **argv)
         SetCurrentProcessExplicitAppUserModelID(L"TimeEngine.TimeEditor");
 #endif
 
+        int appExitCode = 0;
         auto project = CreateApplication(argc, argv);
         if (project)
         {
@@ -120,9 +121,12 @@ inline int RunEngine(int argc, char **argv)
                 project->SetGame(TEMove(game));
             }
             project->Run();
+            appExitCode = project->GetExitCode();
             project.reset();
         }
         Log::Shutdown();
+        if (appExitCode != 0)
+            return appExitCode;
     }
     catch (...)
     {

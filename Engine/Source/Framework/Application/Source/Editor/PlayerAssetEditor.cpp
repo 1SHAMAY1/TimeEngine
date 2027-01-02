@@ -1,128 +1,140 @@
 #include "PreRequisites.h"
-#include "PlayerAssetEditor.hpp"
-#include "AssetEditorRegistry.hpp"
+#include "Editor/ECS/EditorWorld.hpp"
+#include "Editor/Traits/DualViewTrait.hpp"
 #include "Editor/UIIconAtlas.hpp"
+#include "EngineTypes/TEMap.hpp"
+#include "PlayerAsset.hpp"
 #include "TimeGUI.hpp"
 
-TERef<PlayerAsset> PlayerAssetEditor::GetOrCreateAsset(EditorTab &tab)
+static TEMap<TEString, TERef<PlayerAsset>> &GetPlayerEditorAssets()
 {
-    auto *existing = m_Assets.Find(tab.AssetPath);
-    if (existing && *existing)
-    {
+    static TEMap<TEString, TERef<PlayerAsset>> s_Assets;
+    return s_Assets;
+}
+
+static TERef<PlayerAsset> GetOrCreatePlayerAsset(AssetEditorTabComponent &tab)
+{
+    auto &assets = GetPlayerEditorAssets();
+    if (auto *existing = assets.Find(tab.AssetPath); existing && *existing)
         return *existing;
-    }
+
     auto asset = CreateRef<PlayerAsset>();
     if (!tab.AssetPath.IsEmpty())
-    {
         asset->LoadFromFile(tab.AssetPath);
-    }
-    m_Assets[tab.AssetPath] = asset;
+    assets[tab.AssetPath] = asset;
     return asset;
 }
 
-Asset *PlayerAssetEditor::GetClassDefaultsAsset(EditorTab &tab) { return GetOrCreateAsset(tab).get(); }
-
-AssetComponentContainer *PlayerAssetEditor::GetAssetComponentContainer(EditorTab &tab)
+static AssetEditorDescriptorComponent BuildPlayerEditorDesc()
 {
-    auto asset = GetOrCreateAsset(tab);
-    return asset ? &asset->GetComponents() : nullptr;
-}
+    DualViewTraitConfig cfg;
+    cfg.AssetType = "Player";
+    cfg.Category = "Gameplay";
+    cfg.Description = "TScript-driven playable character asset";
+    cfg.IconKey = "Assets/Gameplay/PlayerIcon";
+    cfg.ReflectedClassName = "PlayerAsset";
+    cfg.DefaultParentClassName = "PlayerAsset";
+    cfg.UsesMultiPaneLayout = true;
+    cfg.UsesECSTree = true;
+    cfg.HasPreview = true;
+    cfg.AllowClassDeclInCode = false;
+    cfg.AllowTopLevelVarInCode = false;
 
-bool PlayerAssetEditor::LoadSource(EditorTab &tab, TEString &outSource)
-{
-    auto asset = GetOrCreateAsset(tab);
-    if (asset && !asset->GetSourceText().IsEmpty())
+    cfg.GetClassDefaultsDataFn = [](AssetEditorTabComponent &tab) -> void *
+    { return GetOrCreatePlayerAsset(tab).get(); };
+    cfg.GetAssetComponentContainerFn = [](AssetEditorTabComponent &tab) -> AssetComponentContainer *
     {
-        outSource = asset->GetSourceText();
-        return true;
-    }
-    return false;
-}
-
-bool PlayerAssetEditor::SaveSource(EditorTab &tab, const TEString &source)
-{
-    auto asset = GetOrCreateAsset(tab);
-    if (!asset || tab.AssetPath.IsEmpty())
+        auto asset = GetOrCreatePlayerAsset(tab);
+        return asset ? &asset->GetComponents() : nullptr;
+    };
+    cfg.LoadSourceFn = [](AssetEditorTabComponent &tab, TEString &outSource) -> bool
+    {
+        auto asset = GetOrCreatePlayerAsset(tab);
+        if (asset && !asset->GetSourceText().IsEmpty())
+        {
+            outSource = asset->GetSourceText();
+            return true;
+        }
         return false;
-
-    asset->SetSourceText(source);
-    return asset->SaveToFile(tab.AssetPath);
-}
-
-TEString PlayerAssetEditor::CreateDefaultTemplate(const TEString &name) const
-{
-    TEString s;
-    s += "// Player - " + name + "\n";
-    s += "// Variables are declared in the Variables panel (Bottom-Left).\n";
-    s += "// ECS components (PlayerMovementComponent2D, CapsuleColliderComponent, etc.) are managed in the ECS "
-         "Hierarchy (Top-Left).\n\n";
-    s += "on_ready() {\n";
-    s += "    Health = MaxHealth;\n";
-    s += "}\n\n";
-    s += "on_update(float dt) {\n";
-    s += "    // Deterministic per-tick gameplay logic\n";
-    s += "}\n\n";
-    s += "on_collision(other) {\n";
-    s += "    // Handle ground contact, pickups, or damage\n";
-    s += "}\n";
-    return s;
-}
-
-void PlayerAssetEditor::OnInitPreviewScene(EditorTab &tab, DualViewTabState &state)
-{
-    (void)tab;
-    state.SelectedComponentClass = "";
-    AppendOutputLog(state, "[Player] Ready");
-}
-
-void PlayerAssetEditor::OnInitVariables(EditorTab &tab, DualViewTabState &state)
-{
-    (void)tab;
-    if (!state.Variables.IsEmpty())
-        return;
-
-    DualViewVariable maxHealth;
-    maxHealth.Name = "MaxHealth";
-    maxHealth.TypeName = "float";
-    maxHealth.Value = DataPropertyValue::CreateDefaultForType("float");
-    maxHealth.Value.FloatVal = 100.0f;
-    state.Variables.Add(maxHealth);
-
-    DualViewVariable health;
-    health.Name = "Health";
-    health.TypeName = "float";
-    health.Value = DataPropertyValue::CreateDefaultForType("float");
-    health.Value.FloatVal = 100.0f;
-    state.Variables.Add(health);
-
-    DualViewVariable isGrounded;
-    isGrounded.Name = "IsGrounded";
-    isGrounded.TypeName = "bool";
-    isGrounded.Value = DataPropertyValue::CreateDefaultForType("bool");
-    isGrounded.Value.BoolVal = true;
-    state.Variables.Add(isGrounded);
-}
-
-void PlayerAssetEditor::OnDrawPreview(EditorTab &tab, DualViewTabState &state)
-{
-    DrawECSViewportPreview(tab, state, "2D Character Preview", 150.0f);
-}
-
-void PlayerAssetEditor::OnDrawBottomRight(EditorTab &tab, DualViewTabState &state)
-{
-    if (!state.SelectedComponentClass.IsEmpty())
+    };
+    cfg.SaveSourceFn = [](AssetEditorTabComponent &tab, const TEString &source) -> bool
     {
-        DrawSelectedComponentInspector(tab, state);
-        return;
-    }
+        auto asset = GetOrCreatePlayerAsset(tab);
+        if (!asset || tab.AssetPath.IsEmpty())
+            return false;
+        asset->SetSourceText(source);
+        return asset->SaveToFile(tab.AssetPath);
+    };
+    cfg.CreateDefaultTemplateFn = [](const TEString &name) -> TEString
+    {
+        TEString s;
+        s += "// Player - " + name + "\n";
+        s += "// Variables are declared in the Variables panel (Bottom-Left).\n";
+        s += "// ECS components (PlayerMovementComponent2D, CapsuleColliderComponent, etc.) are managed in the ECS "
+             "Hierarchy (Top-Left).\n\n";
+        s += "on_ready() {\n";
+        s += "    Health = MaxHealth;\n";
+        s += "}\n\n";
+        s += "on_update(float dt) {\n";
+        s += "    // Deterministic per-tick gameplay logic\n";
+        s += "}\n\n";
+        s += "on_collision(other) {\n";
+        s += "    // Handle ground contact, pickups, or damage\n";
+        s += "}\n";
+        return s;
+    };
+    cfg.OnInitPreviewSceneFn = [](AssetEditorTabComponent &, DualViewTabState &state)
+    {
+        state.SelectedComponentClass = "";
+        DualViewTrait::AppendOutputLog(state, "[Player] Ready");
+    };
+    cfg.OnInitVariablesFn = [](AssetEditorTabComponent &, DualViewTabState &state)
+    {
+        if (!state.Variables.IsEmpty())
+            return;
 
-    DrawClassDefaults(tab, state);
+        DualViewVariable maxHealth;
+        maxHealth.Name = "MaxHealth";
+        maxHealth.TypeName = "float";
+        maxHealth.Value = DataPropertyValue::CreateDefaultForType("float");
+        maxHealth.Value.FloatVal = 100.0f;
+        state.Variables.Add(maxHealth);
+
+        DualViewVariable health;
+        health.Name = "Health";
+        health.TypeName = "float";
+        health.Value = DataPropertyValue::CreateDefaultForType("float");
+        health.Value.FloatVal = 100.0f;
+        state.Variables.Add(health);
+
+        DualViewVariable isGrounded;
+        isGrounded.Name = "IsGrounded";
+        isGrounded.TypeName = "bool";
+        isGrounded.Value = DataPropertyValue::CreateDefaultForType("bool");
+        isGrounded.Value.BoolVal = true;
+        state.Variables.Add(isGrounded);
+    };
+    cfg.OnDrawPreviewFn = [](AssetEditorTabComponent &tab, DualViewTabState &state)
+    { DualViewTrait::DrawECSViewportPreview(tab, state, "2D Character Preview", 150.0f); };
+    cfg.OnDrawBottomRightFn = [cfg](AssetEditorTabComponent &tab, DualViewTabState &state)
+    {
+        if (!state.SelectedComponentClass.IsEmpty())
+        {
+            DualViewTrait::DrawSelectedComponentInspector(tab, state, cfg);
+            return;
+        }
+        DualViewTrait::DrawClassDefaults(tab, state, cfg);
+    };
+    cfg.DrawIconFn = [](UIDrawList &dl, const TEVector2 &min, const TEVector2 &max)
+    { UIIconAtlas::Get().DrawIcon(dl, "Assets/Gameplay/PlayerIcon", min, max); };
+
+    AssetEditorDescriptorComponent desc = DualViewTrait::BuildDescriptor(cfg);
+    desc.OnCloseTabFn = [](const TEString &assetPath)
+    {
+        DualViewTrait::CloseTab(assetPath);
+        GetPlayerEditorAssets().Remove(assetPath);
+    };
+    return desc;
 }
 
-void PlayerAssetEditor::DrawIcon(const TEVector2 &min, const TEVector2 &max) const
-{
-    TimeGUI::TimeGUIDrawList dl = TimeGUI::GetWindowDrawList();
-    UIIconAtlas::Get().DrawIcon(dl, "Assets/Gameplay/PlayerIcon", min, max);
-}
-
-TE_REGISTER_ASSET_EDITOR(PlayerAssetEditor);
+TE_REGISTER_ASSET_EDITOR_EXT(Player, BuildPlayerEditorDesc)

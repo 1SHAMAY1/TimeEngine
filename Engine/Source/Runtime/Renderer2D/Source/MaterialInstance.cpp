@@ -1,11 +1,11 @@
 #include "PreRequisites.h"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "MaterialInstance.hpp"
 #include "AssetManager.hpp"
 #include "MaterialSerializer.hpp"
 #include "ShaderLibrary.hpp"
 #include "Utils/TEFileSystem.hpp"
-
-TE_REGISTER_ASSET(MaterialInstance)
 
 MaterialInstance::MaterialInstance() = default;
 
@@ -47,10 +47,21 @@ void MaterialInstance::SetColor(const TEColor &color)
     m_HasOverrideColor = true;
 }
 
+TERef<Material> MaterialInstance::ResolveRootMaterial(int32 maxDepth) const
+{
+    if (m_BaseMaterial)
+        return m_BaseMaterial;
+    if (m_ParentInstance && maxDepth > 0)
+        return m_ParentInstance->ResolveRootMaterial(maxDepth - 1);
+    return nullptr;
+}
+
 const TEColor &MaterialInstance::GetColor() const
 {
     if (m_HasOverrideColor)
         return m_OverrideColor;
+    if (m_ParentInstance)
+        return m_ParentInstance->GetColor();
     if (m_BaseMaterial)
         return m_BaseMaterial->GetColor();
     return m_OverrideColor;
@@ -102,6 +113,8 @@ float32 MaterialInstance::GetFloat(const TEString &name, float32 fallback) const
 {
     if (const auto *p = FindOverride(name))
         return p->Type == EMaterialParamType::Float ? p->FloatVal : fallback;
+    if (m_ParentInstance)
+        return m_ParentInstance->GetFloat(name, fallback);
     if (m_BaseMaterial)
         return m_BaseMaterial->GetFloat(name, fallback);
     return fallback;
@@ -111,6 +124,8 @@ TEColor MaterialInstance::GetColorParam(const TEString &name, const TEColor &fal
 {
     if (const auto *p = FindOverride(name))
         return p->Type == EMaterialParamType::Color ? p->ColorVal : fallback;
+    if (m_ParentInstance)
+        return m_ParentInstance->GetColorParam(name, fallback);
     if (m_BaseMaterial)
         return m_BaseMaterial->GetColorParam(name, fallback);
     return fallback;
@@ -139,13 +154,17 @@ void MaterialInstance::ResetAll()
 
 void MaterialInstance::ApplyUniforms(float32 timeSeconds)
 {
-    if (!m_BaseMaterial)
+    // 1. Apply parent chain (supports nested MI -> MI -> MAT)
+    if (m_ParentInstance)
+        m_ParentInstance->ApplyUniforms(timeSeconds);
+    else if (m_BaseMaterial)
+        m_BaseMaterial->ApplyUniforms(timeSeconds);
+
+    auto rootMat = ResolveRootMaterial();
+    if (!rootMat)
         return;
 
-    // 1. Apply parent material defaults
-    m_BaseMaterial->ApplyUniforms(timeSeconds);
-
-    auto shader = m_BaseMaterial->GetShader();
+    auto shader = rootMat->GetShader();
     if (!shader)
         return;
 
@@ -183,21 +202,25 @@ void MaterialInstance::ApplyUniforms(float32 timeSeconds)
             shader->SetUniform4f(p.Name, TEVector4(c.r, c.g, c.b, c.a));
             break;
         }
+        case EMaterialParamType::Texture:
+        {
+            if (!p.TexturePath.IsEmpty())
+            {
+                int32 slot = p.TextureSlot >= 0 ? p.TextureSlot : 0;
+                AssetHandle h = AssetManager::LoadAsset(p.TexturePath);
+                TERef<Texture> tex = (h != 0) ? AssetManager::GetAsset<Texture>(h) : nullptr;
+                if (tex)
+                {
+                    tex->Bind(static_cast<uint32>(slot));
+                    shader->SetUniform1i(p.Name, slot);
+                }
+            }
+            break;
+        }
         default:
             break;
         }
     }
-}
-
-TERef<Asset> MaterialInstance::Clone() const
-{
-    auto copy = CreateRef<MaterialInstance>(m_BaseMaterial);
-    copy->m_Name = m_Name;
-    copy->m_ParentPath = m_ParentPath;
-    copy->m_OverrideColor = m_OverrideColor;
-    copy->m_HasOverrideColor = m_HasOverrideColor;
-    copy->m_Overrides = m_Overrides;
-    return copy;
 }
 
 bool MaterialInstance::LoadFromFile(const TEString &path)
@@ -205,7 +228,7 @@ bool MaterialInstance::LoadFromFile(const TEString &path)
     return MaterialSerializer::DeserializeInstance(path, *this);
 }
 
-void MaterialInstance::OnContentBrowserCreate(const TEString &path)
+void MaterialInstance::CreateDefaultOnDisk(const TEString &path)
 {
     TEFileSystem::CreateDirectories(path);
     TEString baseName = "MI_NewInstance";
@@ -218,6 +241,53 @@ void MaterialInstance::OnContentBrowserCreate(const TEString &path)
 
     MaterialInstance inst;
     inst.SetName(finalPath.GetStem());
-    inst.SetParentPath("Resources/Assets/Materials/Mat_Sprite_Default.teasset");
+    inst.SetParentPath("Samples/SampleShowcase/TScript/Assets/Materials/_Shared/Mat_Sprite_Default.teasset");
     MaterialSerializer::SerializeInstance(finalPath, inst);
 }
+
+static AssetTypeDescriptor MakeMaterialInstanceAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "MaterialInstance";
+    desc.OwnerModule = "Engine";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<MaterialInstance>>();
+#if !defined(TE_DIST)
+    desc.DefaultIconPath = "Resources/Editor/Icons/Assets/Core/MaterialIcon.png";
+    desc.DefaultHoverDescription = "Material Instance Asset (.teasset)";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto inst = CreateRef<MaterialInstance>();
+        if (!inst->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<MaterialInstance>(h, inst);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto inst = w.GetPayloadRef<MaterialInstance>(h);
+        return inst && MaterialSerializer::SerializeInstance(path, *inst);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        auto srcInst = w.GetPayloadRef<MaterialInstance>(src);
+        if (!srcInst)
+            return false;
+        auto copy = CreateRef<MaterialInstance>(srcInst->GetBaseMaterial());
+        *copy = *srcInst;
+        w.SetPayloadRef<MaterialInstance>(dst, copy);
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto inst = CreateRef<MaterialInstance>();
+        inst->SetName(name.IsEmpty() ? "MI_NewInstance" : name);
+        w.SetPayloadRef<MaterialInstance>(h, inst);
+        return true;
+    };
+    desc.OnContentBrowserCreateFn = [](AssetWorld &, AssetHandle, const TEString &path)
+    { MaterialInstance::CreateDefaultOnDisk(path); };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(MaterialInstance, MakeMaterialInstanceAssetDescriptor())

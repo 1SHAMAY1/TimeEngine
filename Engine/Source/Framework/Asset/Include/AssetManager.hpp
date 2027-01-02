@@ -1,5 +1,7 @@
 #pragma once
-#include "Asset.hpp"
+#include "AssetWorld.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetSystems.hpp"
 #include "GameplayUtils.hpp"
 #include "MathUtils.hpp"
 #include "TimeGUI.hpp"
@@ -42,15 +44,6 @@ struct TE_API ImageData
     const void *GetData() const { return Pixels.GetData(); }
 };
 
-struct AssetTypeMetadata
-{
-    TEString Type;
-    TEString Extension;
-    TEString IconPath;
-    TEVector2 IconSize = {64.0f, 64.0f};
-    TERef<Asset> Prototype;
-};
-
 struct AssetImportConfig
 {
     TEString SourceFilePath;
@@ -72,6 +65,9 @@ struct AssetImportConfig
 
     // Table Options
     bool IsDataTable = true;
+
+    // Decentralized key/value import options owned by each asset/plugin descriptor
+    TEMap<TEString, TEString> CustomSettings;
 };
 
 class TE_API AssetManager
@@ -80,16 +76,26 @@ public:
     static void Init();
     static void Shutdown();
 
-    static TERef<Asset> GetAssetRaw(AssetHandle handle);
-
     template <typename T> static TERef<T> GetAsset(AssetHandle handle)
     {
-        auto asset = GetAssetRaw(handle);
-        if (asset)
+        return AssetWorld::Get().GetPayloadRef<T>(handle);
+    }
+
+    template <typename T> static T *GetAssetData(AssetHandle handle) { return AssetWorld::Get().GetData<T>(handle); }
+
+    template <typename T>
+    static void AddAssetPayload(AssetHandle handle, const TERef<T> &payload, const TEString &typeName,
+                                const TEString &name = "", const TEString &path = "")
+    {
+        if (handle == NullAssetHandle || !payload)
+            return;
+        AssetTypeID typeID = AssetTypeRegistry::ComputeTypeID(typeName);
+        AssetWorld::Get().CreateAssetEntity(handle, typeID, typeName, name, path);
+        AssetWorld::Get().SetPayloadRef<T>(handle, payload);
+        if (auto *meta = AssetWorld::Get().GetMeta(handle))
         {
-            return StaticCastRef<T>(asset);
+            meta->LoadState = EAssetLoadState::Loaded;
         }
-        return nullptr;
     }
 
     static AssetHandle LoadAsset(const TEString &path);
@@ -97,16 +103,11 @@ public:
     static void UnloadAsset(AssetHandle handle);
     static bool DeleteAsset(const TEString &path);
 
-    static void AddAsset(AssetHandle handle, const TERef<Asset> &asset);
     static bool HasAsset(AssetHandle handle);
+    static uint64_t GetCacheEpoch();
+    static void InvalidatePathCache();
 
-    // Modular Registration
-    static void RegisterAssetType(TERef<Asset> prototype);
-    static const TEMap<TEString, AssetTypeMetadata> &GetRegisteredAssetTypes();
-    static TERef<Asset> CreateFromPrototype(const TEString &extension);
-    static TERef<Asset> CreateFromPrototypeByType(const TEString &assetType);
     static TEString ParseTeAssetLine1Type(const TEString &filePath);
-    static TERef<Asset> FindPrototypeForSourceExtension(const TEString &sourceExt);
 
     static TERef<class Texture> GetDefaultIcon(const TEString &type);
     static TERef<class Texture> GetIconForExtension(const TEString &extension);
@@ -125,13 +126,4 @@ public:
     static bool ImportAsset(const AssetImportConfig &config, TEString &outCreatedAssetPath);
     static bool ReimportAsset(const TEString &assetPath);
     static bool ReimportAssetWithNewSource(const TEString &assetPath, const TEString &newSourcePath);
-
-private:
-    static TEMap<AssetHandle, TERef<Asset>> s_LoadedAssets;
 };
-
-#define TE_REGISTER_ASSET(type)                                                                                        \
-    static struct TEAssetRegistrar_##type                                                                              \
-    {                                                                                                                  \
-        TEAssetRegistrar_##type() { AssetManager::RegisterAssetType(CreateRef<type>()); }                              \
-    } g_TEAssetRegistrar_##type;

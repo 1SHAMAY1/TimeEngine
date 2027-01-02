@@ -1,0 +1,13 @@
+PCGModule: Mod_SideScrollerAutoTiles
+Category: Topology
+Description: Registers side-scroller ledge, surface, overhang and one-way platform rules
+---TSCRIPT---
+on_apply() {
+    ClearAutoTileRules();
+    AddAutoTileRule("Ledge_Left", 1, 20, 65, -99, 99, "Ledge_Left", 35);
+    AddAutoTileRule("Ledge_Right", 1, 80, 5, -99, 99, "Ledge_Right", 35);
+    AddAutoTileRule("Surface_Top", 1, 16, 1, -99, 99, "Surface_Top", 3);
+    AddAutoTileRule("Overhang_Bottom", 1, 1, 16, -99, 99, "Overhang_Bottom", 2);
+    AddAutoTileRule("Platform_OneWay", 1, 0, 17, -99, 99, "Platform_OneWay", 129);
+    ApplyAutoTileRules();
+}

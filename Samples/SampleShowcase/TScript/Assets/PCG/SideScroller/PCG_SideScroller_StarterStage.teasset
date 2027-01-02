@@ -1,0 +1,24 @@
+PCGAsset: PCG_SideScroller_StarterStage
+ModeId: SideScroller
+GeneratorMode: 0
+QualityTier: 2
+Seed: 1200
+Bounds: -256.00|-128.00|256.00|128.00
+Grid: 40|20
+PlatformDensity: 0.350
+Module: ../_Shared/Modules/Mod_SideScrollerAutoTiles.teasset
+---TSCRIPT---
+// Carve a safe flat spawn deck on the left edge
+on_generate() {
+    var x = 0;
+    while (x < 8) {
+        SetCell(x, 12, 1, 1, 3);
+        SetCell(x, 13, 1, 1, 3);
+        SetCell(x, 14, 1, 1, 3);
+        SetCell(x, 10, 0, 0, 0);
+        SetCell(x, 11, 0, 0, 0);
+        x = x + 1;
+    }
+    ApplyAutoTileRules();
+    AddPoint(-210.0, -32.0, 1.0, 0.0, "SpawnPoint");
+}

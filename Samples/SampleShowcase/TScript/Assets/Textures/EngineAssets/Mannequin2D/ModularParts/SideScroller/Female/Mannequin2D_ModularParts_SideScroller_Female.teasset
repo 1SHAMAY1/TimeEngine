@@ -1,0 +1,9 @@
+Texture2D: Mannequin2D_ModularParts_SideScroller_Female
+ImagePath: Mannequin2D_ModularParts_SideScroller_Female.png
+Width: 1152
+Height: 864
+Channels: 4
+FilterMode: Linear
+WrapMode: Repeat
+GenerateMipmaps: false
+PremultipliedAlpha: false

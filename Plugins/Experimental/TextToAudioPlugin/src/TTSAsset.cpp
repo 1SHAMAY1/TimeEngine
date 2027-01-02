@@ -1,9 +1,49 @@
 #include "TTSAsset.hpp"
-#include "AssetManager.hpp"
+#include "AssetTypeRegistry.hpp"
+#include "AssetWorld.hpp"
 #include "Utils/TEFileSystem.hpp"
 #include "Log.h"
 
-TE_REGISTER_ASSET(TTSAsset);
+static AssetTypeDescriptor MakeTTSAssetDescriptor()
+{
+    AssetTypeDescriptor desc;
+    desc.TypeName = "TTSAsset";
+    desc.OwnerModule = "TextToAudioPlugin";
+    desc.DataComponentID = ComponentTypeID::Get<AssetPayloadRef<TTSAsset>>();
+#if !defined(TE_DIST)
+    desc.DefaultHoverDescription = "Text-to-Audio Speech Synthesis Asset";
+#endif
+    desc.LoadFn = [](AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = CreateRef<TTSAsset>();
+        if (!asset->LoadFromFile(path))
+            return false;
+        w.SetPayloadRef<TTSAsset>(h, asset);
+        return true;
+    };
+    desc.SaveFn = [](const AssetWorld &w, AssetHandle h, const TEString &path) -> bool
+    {
+        auto asset = w.GetPayloadRef<TTSAsset>(h);
+        return asset && asset->SaveToFile(path);
+    };
+    desc.CloneFn = [](AssetWorld &w, AssetHandle src, AssetHandle dst) -> bool
+    {
+        auto srcAsset = w.GetPayloadRef<TTSAsset>(src);
+        if (!srcAsset)
+            return false;
+        w.SetPayloadRef<TTSAsset>(dst, srcAsset->Clone());
+        return true;
+    };
+    desc.CreateDefaultFn = [](AssetWorld &w, AssetHandle h, const TEString &name) -> bool
+    {
+        auto asset = CreateRef<TTSAsset>(name.IsEmpty() ? "NewTTSAsset" : name);
+        w.SetPayloadRef<TTSAsset>(h, asset);
+        return true;
+    };
+    return desc;
+}
+
+TE_REGISTER_ASSET_TYPE(TTSAsset, MakeTTSAssetDescriptor())
 
 TEString TTSAsset::SerializeToText() const
 {
@@ -17,11 +57,7 @@ TEString TTSAsset::SerializeToText() const
     return out;
 }
 
-bool TTSAsset::SaveToFile(const TEString &path)
-{
-    m_AssetPath = path;
-    return TEFileSystem::WriteAllText(path, SerializeToText());
-}
+bool TTSAsset::SaveToFile(const TEString &path) { return TEFileSystem::WriteAllText(path, SerializeToText()); }
 
 bool TTSAsset::LoadFromFile(const TEString &path)
 {
@@ -31,7 +67,6 @@ bool TTSAsset::LoadFromFile(const TEString &path)
         return false;
     }
 
-    m_AssetPath = path;
     TEFileSystem::ForEachLine(path,
                               [&](const TEString &rawLine)
                               {
